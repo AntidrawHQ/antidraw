@@ -284,7 +284,16 @@ describe("checkoutSource", () => {
           repo,
           await commitTree([
             { path: "E", mode: "040000", oid: folder, type: "tree" },
-            { path: "e", mode: "040000", oid: folder, type: "tree" },
+            {
+              path: "e",
+              mode: "040000",
+              oid: await git.writeTree({
+                fs: nodeFs,
+                gitdir: repo.gitDir,
+                tree: [{ path: "y.ts", mode: "100644", oid: other, type: "blob" }],
+              }),
+              type: "tree",
+            },
           ]),
           1,
         ),

@@ -1385,3 +1385,28 @@ it("signs out with a fork that finds the user signed out, its dialog up over the
     }
   `);
 });
+
+it("drops the account with a fork from the viewer that finds the user signed out", async () => {
+  api.getFeatures.mockResolvedValue(ok({ publish: true }));
+  api.getAccount.mockResolvedValue(ok(ACCOUNT));
+  api.getPublishedSites.mockResolvedValue(ok(SITES));
+  api.forkSite.mockImplementation(async function* () {
+    yield { type: "status", status: "FETCHING_SOURCE" };
+    yield { type: "error", error: { code: "SIGNED_OUT", message: "Sign in to fork this site." } };
+  });
+  await launch("");
+  await click(section(/^Published/));
+  await click(rows()[0]!);
+  const by = () => (text(document.querySelector("#viewer")) ?? "").includes("Published by Ada Lovelace");
+  const before = by();
+  // The account is never asked again by itself: only the fork's sign-out drops it.
+  await click(button(/^Fork Paper Shaders$/));
+  await settle();
+  expect({ before, after: by(), accountAsked: api.getAccount.mock.calls.length }).toMatchInlineSnapshot(`
+    {
+      "accountAsked": 1,
+      "after": false,
+      "before": true,
+    }
+  `);
+});
