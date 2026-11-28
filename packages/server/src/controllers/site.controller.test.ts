@@ -566,28 +566,22 @@ describe("GET /api/sites", () => {
     const second = await createSite(user, "Second");
     // Made, never published: nothing to show.
     await createSite(user, "Draft");
-    await publishOnce(user, first.id, "one");
+    // Second goes live last, so it leads though it sorts after First by
+    // title, slug and creation: the order can only come from the publishes.
     await publishOnce(user, second.id, "one");
-    const firstAt = await publishOnce(user, first.id, "two");
+    const firstAt = await publishOnce(user, first.id, "one");
+    // A commit in the same millisecond would tie, and the tie goes by slug.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const secondAt = await publishOnce(user, second.id, "two");
 
     const listed = await answer(await list(user));
-    expect(listed.body.sites[0].publishedAt).toBe(firstAt);
-    expect(listed.body.sites[0].publishedAt).toBeGreaterThanOrEqual(listed.body.sites[1].publishedAt);
+    expect(listed.body.sites.map((s: { publishedAt: number }) => s.publishedAt)).toEqual([secondAt, firstAt]);
+    expect(secondAt).toBeGreaterThan(firstAt);
     for (const site of listed.body.sites) site.publishedAt = "<when>";
     expect(readable(listed, { [first.id]: "<first>", [second.id]: "<second>" })).toMatchInlineSnapshot(`
       {
         "body": {
           "sites": [
-            {
-              "filesUrl": "https://first.sites.test",
-              "forkable": true,
-              "id": "<first>",
-              "publishedAt": "<when>",
-              "slug": "first",
-              "title": "First",
-              "url": "https://share.test/s/first",
-              "version": 2,
-            },
             {
               "filesUrl": "https://second.sites.test",
               "forkable": true,
@@ -596,6 +590,16 @@ describe("GET /api/sites", () => {
               "slug": "second",
               "title": "Second",
               "url": "https://share.test/s/second",
+              "version": 2,
+            },
+            {
+              "filesUrl": "https://first.sites.test",
+              "forkable": true,
+              "id": "<first>",
+              "publishedAt": "<when>",
+              "slug": "first",
+              "title": "First",
+              "url": "https://share.test/s/first",
               "version": 1,
             },
           ],
