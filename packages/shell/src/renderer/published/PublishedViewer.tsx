@@ -7,7 +7,6 @@ import { Canvas } from "@/renderer/canvas/Canvas";
 import type { CanvasFile } from "@/renderer/canvas/canvas-file";
 import { Btn, Chip, Svg, ic } from "@/renderer/dashboard/kit";
 import { ago } from "@/renderer/dashboard/LocalList";
-import { useAccount } from "@/renderer/lib/account-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { ForkButton, useFork } from "./Fork";
@@ -101,19 +100,9 @@ const SiteCanvas = ({ site }: { site: PublishedSite }) => {
   );
 };
 
-// Two letters for the account's badge: its first and last names', or the
-// first two of a single name.
-const initials = (name: string) => {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0]![0]! + words.at(-1)![0]! : (words[0] ?? "").slice(0, 2);
-  return letters.toUpperCase();
-};
-
 const COPIED_MS = 2200;
 
 export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
-  // The list is the account's own, so the account is who published it.
-  const { data: account } = useAccount();
   const [copied, setCopied] = useState(false);
   const { fork, dialog } = useFork();
 
@@ -136,18 +125,8 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
         </Svg>
         <span className="min-w-0 shrink truncate text-[14px] text-[#EBEBEB]">{site.title}</span>
         <Chip>View only</Chip>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-[#B2B2B2]">
-          {account && (
-            <span
-              aria-hidden
-              className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[#D9A066] text-[8px] font-semibold text-[#1C1C1C] shadow-[0_0_0_2px_#222222]"
-            >
-              {initials(account.name)}
-            </span>
-          )}
-          <span className="truncate">
-            {account ? `Published by ${account.name}` : "Published"} · v{site.version} · {ago(site.publishedAt)}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-[#B2B2B2]">
+          Published · v{site.version} · {ago(site.publishedAt)}
         </span>
         <Btn kind="ghost" small onClick={copyLink}>
           <Svg size={13}>{ic.link}</Svg> Copy link

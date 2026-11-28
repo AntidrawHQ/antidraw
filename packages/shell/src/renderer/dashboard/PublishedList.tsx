@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PublishedSite } from "@/main/api";
 import { ForkButton } from "@/renderer/published/Fork";
 import { cn } from "@/renderer/lib/utils";
@@ -19,22 +19,54 @@ type Props = {
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_88px]";
 
 // The site's preview image: a picture of its canvas, taken by the server
-// when the version went live and served with the site's files (og.jpg). On
-// the canvas's grey: a site that has no picture yet, or whose picture can't
-// be loaded, is that grey alone. The version in the address is for the
-// cache: a new version's picture has a new address.
+// soon after the version went live and served with the site's files
+// (_antidraw/og.jpg). On the canvas's grey: a site that has no picture yet,
+// or whose picture can't be loaded, is that grey alone. The version in the
+// address is for the cache: a new version's picture has a new address.
+//
+// The picture takes a minute or so to be taken, longer if the server has to
+// try again. Until then its address answers 404 (a first version) or with the
+// last version's picture (a republish). So while a version is new, the tile
+// asks at a new address every 15 s (`try`, the 15 s since it went live), each
+// one not yet cached. The plain address is asked for only after that, so it
+// holds the new picture unless the server took longer than that to take it.
+const FRESH_MS = 3 * 60_000;
+const RETRY_MS = 15_000;
+
 const SiteThumb = ({ site, className }: { site: PublishedSite; className: string }) => {
-  const src = `${site.filesUrl}/og.jpg?v=${site.version}`;
+  // When this version's asking began: when it went live, or now, if the
+  // server's clock is ahead of this one's, so it can't go on for longer.
+  const start = useMemo(() => Math.min(site.publishedAt, Date.now()), [site.publishedAt]);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    // Now, before anything: a version listed after its asking is over is
+    // still to be shown at its plain address, not at the try for an old now.
+    setNow(Date.now());
+    if (Date.now() - start >= FRESH_MS) return;
+    const every = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() - start >= FRESH_MS) clearInterval(every);
+    }, RETRY_MS);
+    return () => clearInterval(every);
+  }, [start]);
+  const age = Math.max(0, now - start);
+  const attempt = age < FRESH_MS ? Math.floor(age / RETRY_MS) + 1 : 0;
+  const src = `${site.filesUrl}/_antidraw/og.jpg?v=${site.version}${attempt ? `&try=${attempt}` : ""}`;
+
+  // A try that fails leaves the last picture that loaded, if there is one.
+  const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<string>();
+  const showing = failed === src ? loaded : src;
   return (
     <div className={cn(className, "relative overflow-hidden bg-[#282828]")}>
-      {failed !== src && (
+      {showing && (
         <img
-          src={src}
+          src={showing}
           alt=""
           draggable={false}
           loading="lazy"
-          onError={() => setFailed(src)}
+          onLoad={() => setLoaded(showing)}
+          onError={() => showing === src && setFailed(src)}
           // Filled, its edges cut: the picture is wider than the tile.
           className="absolute inset-0 size-full object-cover"
         />

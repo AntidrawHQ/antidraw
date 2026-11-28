@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, screen, session, shell } from "electron";
 import electronUpdater from "electron-updater";
 
 const { autoUpdater } = electronUpdater;
@@ -28,10 +28,11 @@ import { runMigrations } from "./db/migrate";
 import { isNewInstall, shutdownPostHog, track } from "./lib/posthog";
 import { isRendererEvent, toAnalyticsProperties } from "@/shared/analytics";
 import { listWorkspaces } from "./api/services/workspace.service";
+import { setGlobalPreference } from "./api/services/preference.service";
 import { APP_KEY, APP_KEY_ARG } from "@/main/lib/app-key";
 import { injectFrameAgent } from "./frame-agent";
 import { trustsCertificateErrorOn, verifyCertificate } from "@/main/lib/certificate-verify";
-import { saveThumbnail } from "./services/thumbnail.service";
+import { saveThumbnail, withCanvasWidth } from "./services/thumbnail.service";
 import { startMcp, stopMcp } from "./mcp";
 
 // A full garbage collection once a renderer's heap has doubled, not
@@ -105,9 +106,20 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const previewWindows = new Set<Electron.WebContents>();
 
 const createWindow = () => {
+  // As big as the screen it opens on, less the menu bar and the Dock (not
+  // macOS full screen, its own Space): the chat, the canvas and the panel
+  // beside it all need the room. Opened smaller and then zoomed (maximize),
+  // so the titlebar's double-click and Window > Zoom have that size to go
+  // back to: opened at the full size, macOS takes it as zoomed already, with
+  // nothing smaller to restore.
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(1280, area.width);
+  const height = Math.min(832, area.height);
   const win = new BrowserWindow({
-    width: 900,
-    height: 670,
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height,
     // The titlebar's tabs and Publish button need the room.
     minWidth: 480,
     titleBarStyle: "hidden",
@@ -122,6 +134,8 @@ const createWindow = () => {
       backgroundThrottling: false,
     },
   });
+  // Once it's shown: a window not shown yet saves no size to go back to.
+  win.maximize();
   mainWindow = win;
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
@@ -275,8 +289,13 @@ app.whenReady().then(async () => {
   // forward, show the comment, and with `send`, send the drafts there. With
   // the main window closed (macOS keeps the app open), it's opened again,
   // and its canvas asks for the request once it listens ("comments:pending").
-  let pendingShow: object | null = null;
-  ipcMain.handle("comments:show", (event, request: unknown) => {
+  // It opens on the comment's workspace. On the dashboard no canvas would
+  // ask, and the request would wait for the next workspace opened, to show
+  // and send there unasked (on another workspace, its canvas would take the
+  // request and drop it). So it's held only as long as a window takes to open.
+  let pendingShow: { shown: object; at: number } | null = null;
+  const PENDING_SHOW_MS = 30_000;
+  ipcMain.handle("comments:show", async (event, request: unknown) => {
     if (!previewWindows.has(event.sender)) return;
     const { workspaceId, commentId, send, chat } = (request ?? {}) as {
       workspaceId?: unknown;
@@ -292,8 +311,11 @@ app.whenReady().then(async () => {
       ...(typeof chat === "string" && UUID_RE.test(chat) && { chat }),
     };
     if (!mainWindow) {
-      pendingShow = shown;
-      createWindow();
+      pendingShow = { shown, at: Date.now() };
+      // What the window opens on (renderer/lib/workspace-ops.ts).
+      await setGlobalPreference("activeWorkspaceId", workspaceId);
+      // Another request may have opened it meanwhile.
+      if (!mainWindow) createWindow();
       return;
     }
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -303,9 +325,9 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("comments:pending", (event) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return null;
-    const shown = pendingShow;
+    const pending = pendingShow;
     pendingShow = null;
-    return shown;
+    return pending && Date.now() - pending.at < PENDING_SHOW_MS ? pending.shown : null;
   });
 
   // The main window's canvas, as the workspace's thumbnail. `rect` is the
@@ -331,7 +353,7 @@ app.whenReady().then(async () => {
       width: Math.min(THUMBNAIL_WIDTH, image.getSize().width),
       quality: "good",
     });
-    await saveThumbnail(workspaceId, thumbnail.toJPEG(80));
+    await saveThumbnail(workspaceId, withCanvasWidth(thumbnail.toJPEG(80), width as number));
   });
 
   // Cleanup any orphaned dev servers from previous crash (non-blocking)

@@ -45,9 +45,10 @@ src/
   lib/                   # env (bindings), errors, respond helper, auth wiring, feature flags
 ```
 
-Worker binding types are hand-maintained in `src/lib/env.ts` — with four
-bindings (D1, R2, Artifacts, Flagship) and a few vars and secrets, that is the
-single source of truth, so there is no `wrangler types` step to keep in sync.
+Worker binding types are hand-maintained in `src/lib/env.ts` — with six
+bindings (D1, R2, Artifacts, Flagship, a queue, Browser Run) and a few vars
+and secrets, that is the single source of truth, so there is no
+`wrangler types` step to keep in sync.
 
 ## Develop
 
@@ -66,7 +67,10 @@ directly. Artifacts has no local mode, so tests run
 own, `sites-dev` (wrangler.jsonc's `dev` environment; a `wrangler login` is
 needed), so a local server never reaches production's repos. `FLAGS` is bound
 to another stub (`src/test/flags-stub`), so a test sets each flag
-(`TestServer.flags`); the harness starts with `publish` on.
+(`TestServer.flags`); the harness starts with `publish` on. `BROWSER` is bound
+to a third (`src/test/browser-stub`), so no test runs a browser: its
+screenshot is a few bytes that name the page asked for
+(`TestServer.browser`). The preview queue is real, in workerd.
 
 `GET /api/health` → `{ "status": "ok", "service": "antidraw-server" }`.
 
@@ -158,7 +162,10 @@ served at `<slug>.antidraw.app` by a separate Worker (`@antidraw/site-worker`).
 People visit the site's share page, `antidraw.com/s/<slug>` (the `url`
 `POST /api/sites` returns): the canvas, which reads `canvas.json` from the site
 and shows each component in an iframe of its `/preview`. The site's own `/`
-redirects there. The routes are in `src/controllers/site.controller.ts`, and
+redirects there. `GET /api/sites` lists the user's sites that have a version
+live, with each one's share page, where its files are (`filesUrl`, from
+`SITE_URL_PATTERN`), its version and when that went live: the app's dashboard
+shows them. The routes are in `src/controllers/site.controller.ts`, and
 the upload protocol, storage and serving are `@antidraw/site-upload`'s. R2
 holds what never changes, keyed by the site's permanent id, never its slug:
 files by hash, and each publish's manifest. D1 (`src/models/site.model.ts`)
@@ -178,13 +185,68 @@ namespace (`src/services/source.service.ts`). Before a publish, the app asks
 its remote with a write token for it alone (an hour), pushes the workspace's
 source, and then starts the publish with `{ commit }`. The server checks the
 repo has that commit and records it with the publish, so every version that
-goes live can be remixed from its source. Older apps start publishes without
+goes live can be forked from its source. Older apps start publishes without
 a commit.
+
+A fork is a new workspace made from a site's live version. The app asks
+`POST /api/sites/:id/fork`, which answers the repo's remote with a token that
+can only read it (an hour), the live version's `commit`, and its `depth`: how
+many commits down `main` it is, 1 unless publishes after it pushed their
+source and never went live. The app fetches `main` that deep and checks the
+commit out. Only the site's owner can. A version whose source wasn't kept
+answers `409 NOT_FORKABLE`, and `GET /api/sites` says which are (`forkable`).
+A fork's token is left to run out: publishing ends only the tokens that can
+push, so a publish and a fork of the same site don't cut each other short.
 
 Nothing is deleted while publishing, so a site keeps every file and manifest
 it was ever sent. To reclaim space, run `SiteStore.cleanup(siteId, { keep })`
 by hand while nothing publishes to that site, keeping at least its live and
 previous publishes.
+
+### Preview images
+
+Each version that goes live gets a picture of its canvas, for links to its
+share page (`og:image`) and the app's dashboard
+(`src/services/preview.service.ts`). The commit puts `{ siteId, publishId }` on
+a queue (`antidraw-site-previews`); this Worker is its consumer too, and
+`PREVIEW_DELAY_SECONDS` later it has [Browser Run](https://developers.cloudflare.com/browser-run/)
+take a screenshot of the share page's picture view,
+`antidraw.com/s/<slug>?shot=1`: the canvas alone, on the part of it worth
+showing, which marks itself `[data-frames-ready]` once its frames have
+rendered (`@antidraw/share-page`'s `src/shot.ts`). The picture, 1200×630 at
+2x, is stored with the publish (`SiteStore.putPreview`), and the site Worker
+serves the live version's at `<slug>.antidraw.app/_antidraw/og.jpg`.
+
+Nothing outside reaches the capture: there is no route for it, and the
+address photographed is built from the site's slug. A publish that is no
+longer live, or already has its picture, is skipped. A picture that can't be
+taken is tried again three times, further apart each time, and then given
+up: the site keeps the last version's picture, or none, until its next
+publish.
+
+The share page must know `?shot` before this Worker asks for it: deployed the
+other way round, every picture times out waiting for the mark. So the first
+deploy with preview images runs Deploy's steps out of their order: 1b (the
+queue), then 6 (the share page), 5 (the site Worker) and 3 (this Worker).
+
+Locally the queue is in wrangler's state and the browser is a Chrome on this
+machine (wrangler 4.168 or later; it downloads one the first time), so a publish to a local
+server is photographed from the share page's dev server
+(`npm run dev -w @antidraw/share-page`); without that running, the picture
+fails and is given up.
+
+A site published before this has no picture until it's published again. To
+give it one without that, send its message by hand, from the dashboard
+(Queues → `antidraw-site-previews` → Send message) or over HTTP with a token
+that has `Queues Edit`:
+
+```sh
+# The sites with a version live, and that version.
+npx wrangler d1 execute antidraw --remote --command "select id, slug, live_publish_id from site where live_publish_id is not null"
+curl -XPOST -H "Authorization: Bearer <token>" \
+  "https://api.cloudflare.com/client/v4/accounts/<account id>/queues/<queue id>/messages" \
+  --data '{ "body": { "siteId": "<id>", "publishId": "<live_publish_id>" } }'
+```
 
 ## Feature flags
 
@@ -248,8 +310,12 @@ serves published sites at `<slug>.antidraw.app`, and `@antidraw/share-page` at
 `antidraw.com/s/*`. The API and the site Worker share the D1 database
 `antidraw` (its id is in both `wrangler.jsonc` files) and the R2 bucket
 `antidraw-sites`. Everything below has been done once (step 2b's Flagship app
-is `9abbf580-f788-44c2-8676-4544595e70c9`); it is here for a fresh account or
-a rebuild.
+is `9abbf580-f788-44c2-8676-4544595e70c9`), except step 1b, which came with
+preview images; it is here for a fresh account or a rebuild. The steps are in
+the order a fresh account needs. On one that has them all, a change to more
+than one Worker ships in the order the change says: preview images ship
+share page (6), site Worker (5), then this API (3), with 1b before them all
+(Publishing → Preview images).
 
 ```sh
 npx wrangler login
@@ -260,6 +326,11 @@ npx wrangler login
 #    appears with its first repo.
 npx wrangler d1 create antidraw
 npx wrangler r2 bucket create antidraw-sites
+
+# 1b. The queue preview images are asked for on (Publishing → Preview
+#     images). The deploy refuses a Worker whose queue doesn't exist. Browser
+#     Run needs nothing made.
+npx wrangler queues create antidraw-site-previews
 
 # 2. Apply migrations to the remote database (from packages/server).
 npm run db:migrate

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { err, ok } from "neverthrow";
+import { MotionGlobalConfig } from "motion/react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 // The window's two tabs and the dashboard in jsdom, with main's API faked:
@@ -31,6 +32,13 @@ const api = vi.hoisted(() => ({
   publishWorkspace: vi.fn(),
 }));
 vi.mock("@/renderer/lib/api", () => api);
+// A thumbnail capture the test holds open, as one waiting on main's
+// capturePage would be; with none held, the real flush.
+const thumbnail = vi.hoisted(() => ({ held: null as Promise<void> | null }));
+vi.mock("@/renderer/lib/thumbnail", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/renderer/lib/thumbnail")>();
+  return { ...actual, flushThumbnail: () => thumbnail.held ?? actual.flushThumbnail() };
+});
 // The titlebar's own, each with a test of its own.
 vi.mock("@/renderer/components/McpSetup", () => ({ McpSetup: () => <span>MCP</span> }));
 vi.mock("@/renderer/components/PublishButton", () => ({ PublishButton: () => <span>Publish</span> }));
@@ -44,6 +52,9 @@ vi.mock("@/renderer/hooks/use-update-prompt", () => ({
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(new Date(2026, 10, 23, 12));
 afterAll(() => vi.useRealTimers());
+// The sections' swaps (the sign-in panel's for the list) finish at once.
+MotionGlobalConfig.skipAnimations = true;
+afterAll(() => void (MotionGlobalConfig.skipAnimations = false));
 
 const DAY = 86_400_000;
 const workspace = (id: string, name: string, madeDaysAgo: number, activeDaysAgo: number) => ({
@@ -129,6 +140,8 @@ beforeAll(() => {
 });
 
 let root: Root | undefined;
+// The window's query cache, for a test to look in.
+let client: QueryClient;
 let listed = WORKSPACES;
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
@@ -148,6 +161,7 @@ beforeEach(() => {
   fetched.length = 0;
 });
 afterEach(async () => {
+  thumbnail.held = null;
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
@@ -186,9 +200,10 @@ const launch = async (saved: string | null) => {
     );
   };
   root = createRoot(document.body.appendChild(document.createElement("div")));
+  client = new QueryClient();
   await act(async () =>
     root!.render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <Window />
       </QueryClientProvider>,
     ),
@@ -350,7 +365,7 @@ it("opens a workspace in the one tab on a double click, in place of the one ther
   steps["Dashboard tab"] = { ...screen(), open: store.getState().activeWorkspaceId };
 
   await click(row("Paper Shaders"));
-  steps["a click selects"] = { ...screen(), selected: row("Paper Shaders").className.includes("ring-1") };
+  steps["a click selects"] = { ...screen(), selected: selectedRows() };
 
   await fire(row("Paper Shaders"), "dblclick");
   steps["a double click opens"] = {
@@ -377,7 +392,9 @@ it("opens a workspace in the one tab on a double click, in place of the one ther
       },
       "a click selects": {
         "dashboard": true,
-        "selected": true,
+        "selected": [
+          "Paper Shaders",
+        ],
         "tabs": [
           "● Dashboard",
           "○ Twitter Videos",
@@ -710,6 +727,79 @@ it("closes the tab onto the dashboard, stopping its dev server", async () => {
   `);
 });
 
+it("closes only the workspace asked to close: one opened while the close waits on its thumbnail stays", async () => {
+  const store = await launch("w-videos");
+  let capture = () => {};
+  thumbnail.held = new Promise((resolve) => (capture = resolve));
+  await click(button(/^Close tab$/));
+  // An agent's open_workspace, meanwhile.
+  act(() => store.setState({ activeWorkspaceId: "w-shaders", dashboardShown: false }));
+  await act(async () => capture());
+  await settle();
+  expect({
+    ...screen(),
+    open: store.getState().activeWorkspaceId,
+    stopped: api.stopDevServer.mock.calls.flat(),
+    saved: saved(),
+  }).toMatchInlineSnapshot(`
+    {
+      "dashboard": false,
+      "open": "w-shaders",
+      "saved": [],
+      "stopped": [],
+      "tabs": [
+        "○ Dashboard",
+        "● Paper Shaders",
+      ],
+      "workspaceControls": true,
+    }
+  `);
+});
+
+it("leaves the canvas its keys on the way back from the dashboard: the tab clicked doesn't keep focus", async () => {
+  await launch("w-videos");
+  const [dashboardTab, workspaceTab] = document.querySelectorAll<HTMLElement>('[role="tab"]');
+  // As a click does in Chromium; jsdom's click() doesn't focus.
+  dashboardTab!.focus();
+  await click(dashboardTab!);
+  workspaceTab!.focus();
+  await click(workspaceTab!);
+  expect({ ...screen(), focus: document.activeElement === document.body ? "body" : text(document.activeElement) })
+    .toMatchInlineSnapshot(`
+      {
+        "dashboard": false,
+        "focus": "body",
+        "tabs": [
+          "○ Dashboard",
+          "● Twitter Videos",
+        ],
+        "workspaceControls": true,
+      }
+    `);
+});
+
+it("leaves the canvas its keys when something else brings it back from under the Dashboard tab", async () => {
+  const store = await launch("w-videos");
+  const [dashboardTab] = document.querySelectorAll<HTMLElement>('[role="tab"]');
+  dashboardTab!.focus();
+  await click(dashboardTab!);
+  // An agent's focus_component, or a frame window's Show.
+  act(() => store.setState({ dashboardShown: false }));
+  await settle();
+  expect({ ...screen(), focus: document.activeElement === document.body ? "body" : text(document.activeElement) })
+    .toMatchInlineSnapshot(`
+      {
+        "dashboard": false,
+        "focus": "body",
+        "tabs": [
+          "○ Dashboard",
+          "● Twitter Videos",
+        ],
+        "workspaceControls": true,
+      }
+    `);
+});
+
 // Delete is held back for now (Dashboard.tsx).
 it.skip("deletes a workspace from its menu once confirmed, closing its tab first if it's the one open", async () => {
   const store = await launch("w-videos");
@@ -809,6 +899,18 @@ const publishedRows = () => rows().map((r) => [...r.children].map((cell) => text
 const notice = () => {
   const el = document.querySelector("main .py-24");
   return el ? [text(el.querySelector("span")), ...[...el.querySelectorAll("button")].map((b) => `[${text(b)}]`)].join(" ") : null;
+};
+// The sign-in panel, signed out: its title, its line, and its buttons.
+const signInPanel = () => {
+  const el = document.querySelector('main [aria-labelledby="published-sign-in-title"]');
+  if (!el) return null;
+  const alert = el.querySelector('[role="alert"]');
+  return [
+    text(el.querySelector("h2")),
+    text(el.querySelector("p")),
+    ...[...el.querySelectorAll("button")].map((b) => `[${text(b)}${(b as HTMLButtonElement).disabled || b.getAttribute("aria-disabled") === "true" ? " (disabled)" : ""}]`),
+    ...(alert ? [text(alert)] : []),
+  ].join(" | ");
 };
 const viewer = () => {
   const el = document.querySelector("#viewer");
@@ -959,7 +1061,7 @@ it("opens a published site view-only in the one tab, in place of the workspace t
           "● Paper Shaders",
         ],
         "viewer": {
-          "bar": "Paper ShadersView onlyALPublished by Ada Lovelace · v5 · 2 hours ago Copy link Fork",
+          "bar": "Paper ShadersView onlyPublished · v5 · 2 hours ago Copy link Fork",
           "controls": [
             "Copy link",
             "Fork",
@@ -1011,18 +1113,26 @@ it("says why there's no list: signed out, with a way in; an account not let in; 
   await launch("");
   const steps: Record<string, unknown> = {};
   await click(section(/^Published/));
-  steps["signed out"] = { sections: sections(), notice: notice() };
+  steps["signed out"] = { sections: sections(), panel: signInPanel() };
+
+  // Google can't be reached: the panel stays, with another try.
+  api.signIn.mockResolvedValueOnce(err({ status: 502, code: "TIMED_OUT", message: "Sign-in timed out" }));
+  await click(button(/^Sign in with Google$/));
+  steps["failed"] = signInPanel();
 
   // The browser has it until the user is done there.
   let finish!: (value: unknown) => void;
   api.signIn.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-  await click(button(/^Sign in$/));
-  steps["signing in"] = notice();
+  await click(button(/^Try again$/));
+  steps["signing in"] = signInPanel();
   api.getAccount.mockResolvedValue(ok(ACCOUNT));
   api.getPublishedSites.mockResolvedValue(ok([]));
   await act(async () => finish(ok(ACCOUNT)));
   await settle();
-  steps["signed in, nothing published"] = { sections: sections(), notice: notice() };
+  steps["connected"] = signInPanel();
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 900))));
+  await settle();
+  steps["signed in, nothing published"] = { sections: sections(), panel: signInPanel(), notice: notice() };
   act(() => root?.unmount());
 
   api.getPublishedSites.mockResolvedValue(err({ status: 403, code: "PUBLISH_DISABLED", message: "Publishing isn't available yet." }));
@@ -1041,22 +1151,25 @@ it("says why there's no list: signed out, with a way in; an account not let in; 
 
   expect(steps).toMatchInlineSnapshot(`
     {
+      "connected": "Sign in to see what you've published | Finish signing in with Google in your browser. Your sites show up here right after. | [Connected (disabled)] | [Cancel (disabled)]",
+      "failed": "Sign in to see what you've published | Your published sites show up here with their links, once you're signed in. | [Try again] | Couldn't connect to Google. Try again.",
       "not let in": "Publishing isn't available yet.",
       "signed in, nothing published": {
         "notice": "Nothing published yet.",
+        "panel": null,
         "sections": [
           "○ Local3",
           "● Published0",
         ],
       },
       "signed out": {
-        "notice": "Sign in to see what you've published. [Sign in]",
+        "panel": "Sign in to see what you've published | Your published sites show up here with their links, once you're signed in. | [Sign in with Google]",
         "sections": [
           "○ Local3",
           "● Published",
         ],
       },
-      "signing in": "Finish signing in in your browser. [Cancel]",
+      "signing in": "Sign in to see what you've published | Finish signing in with Google in your browser. Your sites show up here right after. | [Waiting for Google… (disabled)] | [Cancel]",
       "tried again": [
         "Paper Shaders | v5 · 2 hours ago | Fork",
         "Pricing page | v1 · 3 days ago | Fork",
@@ -1075,17 +1188,82 @@ it("shows each published site's picture in its tile, and the plain tile for one 
   const pictures = () => rows().map((row) => `${text(row.querySelector(".truncate"))}: ${row.querySelector("img")?.getAttribute("src") ?? "none"}`);
   // Each version's picture has its own address, served with the site's files.
   expect(pictures()).toEqual([
-    "Paper Shaders: https://paper-shaders.antidraw.app/og.jpg?v=5",
-    "Pricing page: https://pricing-page.antidraw.app/og.jpg?v=1",
+    "Paper Shaders: https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=5",
+    "Pricing page: https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1",
   ]);
 
   // A site published before pictures were taken has none: its tile stays the canvas's grey.
   await act(async () => void rows()[1]!.querySelector("img")!.dispatchEvent(new Event("error")));
-  expect(pictures()).toEqual(["Paper Shaders: https://paper-shaders.antidraw.app/og.jpg?v=5", "Pricing page: none"]);
+  expect(pictures()).toEqual(["Paper Shaders: https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=5", "Pricing page: none"]);
 
   // As cards too.
   await click(button(/^Cards$/));
-  expect(pictures()[0]).toBe("Paper Shaders: https://paper-shaders.antidraw.app/og.jpg?v=5");
+  expect(pictures()[0]).toBe("Paper Shaders: https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=5");
+});
+
+it("asks again for a just-published site's picture until it's had time to be taken, and not for an older one's", async () => {
+  // The tiles' timer is faked too, for this test only.
+  const now = Date.now();
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(now);
+  try {
+    let sites = [{ ...SITES[0]!, version: 6, publishedAt: now }, SITES[1]!];
+    api.getFeatures.mockResolvedValue(ok({ publish: true }));
+    api.getAccount.mockResolvedValue(ok(ACCOUNT));
+    api.getPublishedSites.mockImplementation(async () => ok(sites));
+    await launch("");
+    await click(section(/^Published/));
+    const pictures = () => rows().map((row) => row.querySelector("img")?.getAttribute("src")?.split("og.jpg")[1] ?? "none");
+    const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+    const img = () => rows()[0]!.querySelector("img")!;
+    const fire = (type: "load" | "error") => act(async () => void img().dispatchEvent(new Event(type)));
+    // Just published: a try of its own. Published days ago: the plain address.
+    expect(pictures()).toEqual(["?v=6&try=1", "?v=1"]);
+
+    // Its picture isn't there yet: the plain tile, then, 15 s on, the next try.
+    await fire("error");
+    expect(pictures()[0]).toBe("none");
+    await wait(15_000);
+    expect(pictures()).toEqual(["?v=6&try=2", "?v=1"]);
+
+    // It's there. A later try that fails leaves it.
+    await fire("load");
+    await wait(15_000);
+    expect(pictures()[0]).toBe("?v=6&try=3");
+    await fire("error");
+    expect(pictures()[0]).toBe("?v=6&try=2");
+
+    // Shown again, as cards, the tile asks at the try for now, not where it began.
+    await wait(15_000);
+    await click(button(/^Cards$/));
+    expect(pictures()[0]).toBe("?v=6&try=4");
+    await click(button(/^List$/));
+
+    // Three minutes after it went live: the plain address, and no more asking.
+    await wait(135_000);
+    expect(pictures()).toEqual(["?v=6", "?v=1"]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    // Republished while the list is up, and listed again as the window comes
+    // back: the new version is asked for again.
+    sites = [{ ...SITES[0]!, version: 7, publishedAt: Date.now() }, SITES[1]!];
+    await act(async () => void window.dispatchEvent(new Event("visibilitychange")));
+    await settle();
+    expect(pictures()).toEqual(["?v=7&try=1", "?v=1"]);
+    await wait(15_000);
+    expect(pictures()).toEqual(["?v=7&try=2", "?v=1"]);
+
+    // Republished again, and listed only after its three minutes: the plain address.
+    sites = [{ ...SITES[0]!, version: 8, publishedAt: Date.now() }, SITES[1]!];
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await act(async () => void window.dispatchEvent(new Event("visibilitychange")));
+    await settle();
+    expect(pictures()).toEqual(["?v=8", "?v=1"]);
+  } finally {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+  }
 });
 
 it("forks a published site from its row or from the viewer, showing how it goes, and the tab becomes the fork", async () => {
@@ -1397,14 +1575,16 @@ it("drops the account with a fork from the viewer that finds the user signed out
   await launch("");
   await click(section(/^Published/));
   await click(rows()[0]!);
-  const by = () => (text(document.querySelector("#viewer")) ?? "").includes("Published by Ada Lovelace");
-  const before = by();
+  // Signed in as far as the app knows (the account another view asked for).
+  client.setQueryData(["account"], ACCOUNT);
+  const signedIn = () => client.getQueryData(["account"]) != null;
+  const before = signedIn();
   // The account is never asked again by itself: only the fork's sign-out drops it.
   await click(button(/^Fork Paper Shaders$/));
   await settle();
-  expect({ before, after: by(), accountAsked: api.getAccount.mock.calls.length }).toMatchInlineSnapshot(`
+  expect({ before, after: signedIn(), accountAsked: api.getAccount.mock.calls.length }).toMatchInlineSnapshot(`
     {
-      "accountAsked": 1,
+      "accountAsked": 0,
       "after": false,
       "before": true,
     }
