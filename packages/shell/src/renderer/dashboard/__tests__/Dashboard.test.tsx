@@ -682,7 +682,7 @@ it("opens a published site view-only in the one tab, in place of the workspace t
           "● Paper Shaders",
         ],
         "viewer": {
-          "bar": "Paper ShadersView onlyALPublished by Ada Lovelace · v5 · 2 hours ago Copy link",
+          "bar": "Paper ShadersView onlyPublished · v5 · 2 hours ago Copy link",
           "controls": [
             "Copy link",
           ],
