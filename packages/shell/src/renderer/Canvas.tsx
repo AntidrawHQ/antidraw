@@ -40,7 +40,7 @@ const FocusRequestedComponent = () => {
 
   useEffect(() => {
     if (focusComponentName) {
-      focusComponent(focusComponentName);
+      focusComponent(focusComponentName, useWorkspaceStore.getState().focusJump ? { duration: 0 } : undefined);
       setFocusComponentName(null);
     }
   }, [focusComponentName, focusComponent, setFocusComponentName]);

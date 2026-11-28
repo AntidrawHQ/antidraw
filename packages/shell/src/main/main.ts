@@ -32,7 +32,7 @@ import { setGlobalPreference } from "./api/services/preference.service";
 import { APP_KEY, APP_KEY_ARG } from "@/main/lib/app-key";
 import { injectFrameAgent } from "./frame-agent";
 import { trustsCertificateErrorOn, verifyCertificate } from "@/main/lib/certificate-verify";
-import { saveThumbnail } from "./services/thumbnail.service";
+import { saveThumbnail, withCanvasWidth } from "./services/thumbnail.service";
 import { startMcp, stopMcp } from "./mcp";
 
 // A full garbage collection once a renderer's heap has doubled, not
@@ -353,7 +353,7 @@ app.whenReady().then(async () => {
       width: Math.min(THUMBNAIL_WIDTH, image.getSize().width),
       quality: "good",
     });
-    await saveThumbnail(workspaceId, thumbnail.toJPEG(80));
+    await saveThumbnail(workspaceId, withCanvasWidth(thumbnail.toJPEG(80), width as number));
   });
 
   // Cleanup any orphaned dev servers from previous crash (non-blocking)
