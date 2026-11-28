@@ -15,6 +15,7 @@ import {
   stopDevServer,
   getDevServerStatus,
 } from "@/main/services/dev-server.service";
+import { forkPublishedSite, type ForkWorkspaceEvent } from "@/main/services/fork.service";
 import { isPublishing, publishWorkspace, type PublishEvent } from "@/main/services/publish.service";
 import { readThumbnail } from "@/main/services/thumbnail.service";
 import { track } from "@/main/lib/posthog";
@@ -26,6 +27,8 @@ import {
 import {
   listComponents,
   getComponentSource,
+  createComponents,
+  deleteComponents,
   componentEvents,
   type ComponentStreamEvent,
 } from "../services/component.service";
@@ -46,6 +49,7 @@ const componentNameParamSchema = z.object({
 });
 
 export type { CreateWorkspaceEvent as CreateWorkspaceResponse };
+export type { ForkWorkspaceEvent as ForkSiteResponse };
 
 /** A publish as it goes, then how it ended. */
 export type PublishStreamEvent =
@@ -87,6 +91,55 @@ workspaceController.post(
       }
     });
   }
+);
+
+// A new workspace forked from one of the account's published sites
+// (main/services/fork.ts), saying how it's going as creating one does.
+workspaceController.post(
+  "/fork",
+  zValidator("json", z.object({ siteId: z.string().min(1) })),
+  async (ctx) => {
+    const { siteId } = ctx.req.valid("json");
+    const startedAt = Date.now();
+    let step: string | null = null;
+    track("workspace_fork_started", { site_id: siteId });
+
+    return streamSSE(ctx, async (stream) => {
+      // Cancelling is the renderer letting go of the stream. Under Electron's
+      // protocol.handle that reaches only the response body, as onAbort; the
+      // request's signal is how it ends anywhere else (see the conversation
+      // stream in api/index.ts). Either stops the fork, which then clears up
+      // after itself, its last events written to no one.
+      const cancel = new AbortController();
+      const stop = () => cancel.abort();
+      stream.onAbort(stop);
+      ctx.req.raw.signal.addEventListener("abort", stop, { once: true });
+      if (stream.aborted || ctx.req.raw.signal.aborted) stop();
+      for await (const event of forkPublishedSite(siteId, cancel.signal)) {
+        if (event.type === "status") step = event.status;
+        if (event.type === "done")
+          track("workspace_fork_completed", {
+            workspace_id: event.workspace.id,
+            site_id: siteId,
+            duration_ms: Date.now() - startedAt,
+          });
+        if (event.type === "error" && event.error.code === "CANCELLED")
+          track("workspace_fork_cancelled", {
+            site_id: siteId,
+            step,
+            duration_ms: Date.now() - startedAt,
+          });
+        else if (event.type === "error")
+          track("workspace_fork_failed", {
+            site_id: siteId,
+            failed_step: step,
+            error_code: event.error.code,
+            duration_ms: Date.now() - startedAt,
+          });
+        await stream.writeSSE({ data: JSON.stringify(event) });
+      }
+    });
+  },
 );
 
 workspaceController.get("/", async (ctx) => {
@@ -277,6 +330,8 @@ const frameLayoutSchema = z.object({
       y: z.number(),
       width: z.number().positive(),
       height: z.number().positive(),
+      sized: z.boolean().optional(),
+      autoHeight: z.boolean().optional(),
     }),
   ),
 });
@@ -331,6 +386,55 @@ workspaceController.get(
 
     return ctx.json(result.value);
   }
+);
+
+const componentName = z.string().refine(isComponentName, "invalid component name");
+
+const createComponentsSchema = z.object({
+  components: z.array(z.object({ name: componentName, source: z.string() })).min(1),
+});
+
+// New frames from the canvas: a paste, a duplicate, an undone delete.
+workspaceController.post(
+  "/:workspaceId/components",
+  zValidator("param", workspaceIdParamSchema),
+  zValidator("json", createComponentsSchema),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const { components } = ctx.req.valid("json");
+    const result = await createComponents(workspaceId, components);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ created: result.value });
+  },
+);
+
+const deleteComponentsSchema = z.object({
+  names: z.array(componentName).min(1),
+  expected: z.array(z.object({ name: componentName, source: z.string() })).optional(),
+});
+
+// Frames deleted on the canvas, to the trash, with their sources for its undo.
+workspaceController.post(
+  "/:workspaceId/components/delete",
+  zValidator("param", workspaceIdParamSchema),
+  zValidator("json", deleteComponentsSchema),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const { names, expected } = ctx.req.valid("json");
+    const result = await deleteComponents(workspaceId, names, expected);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json(result.value);
+  },
 );
 
 workspaceController.get(

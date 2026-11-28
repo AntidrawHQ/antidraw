@@ -106,7 +106,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-type Workspace = { id: string; name: string; siteUrl?: string; publishedAt?: number };
+type Workspace = { id: string; name: string; siteUrl?: string; publishedAt?: number; hidden?: boolean };
 const render = async (workspace: Workspace = { id: "w1", name: "Paper Shaders" }) => {
   const { PublishButton } = await import("../PublishButton");
   const client = new QueryClient();
@@ -114,7 +114,13 @@ const render = async (workspace: Workspace = { id: "w1", name: "Paper Shaders" }
   const show = (ws: Workspace) =>
     root!.render(
       <QueryClientProvider client={client}>
-        <PublishButton workspaceId={ws.id} workspaceName={ws.name} siteUrl={ws.siteUrl} publishedAt={ws.publishedAt} />
+        <PublishButton
+          workspaceId={ws.id}
+          workspaceName={ws.name}
+          siteUrl={ws.siteUrl}
+          publishedAt={ws.publishedAt}
+          hidden={ws.hidden}
+        />
       </QueryClientProvider>,
     );
   await act(async () => show(workspace));
@@ -191,6 +197,16 @@ it("opens a confirm view on Publish, and starts nothing until its Publish", asyn
         "published": 0,
       }
     `);
+});
+
+it("puts its panel away while the button is hidden (the dashboard is up), and brings it back with the button", async () => {
+  const show = await render();
+  await click(titlebar());
+  const open = !!document.querySelector('[role="dialog"]');
+  await show({ id: "w1", name: "Paper Shaders", hidden: true });
+  const hidden = !!document.querySelector('[role="dialog"]');
+  await show({ id: "w1", name: "Paper Shaders" });
+  expect({ open, hidden, back: screen().dialog?.[0] ?? null }).toEqual({ open: true, hidden: false, back: "Publish Paper Shaders" });
 });
 
 it("says where a republish goes and when it last went live", async () => {

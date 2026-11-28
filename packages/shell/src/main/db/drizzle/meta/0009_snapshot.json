@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ceb55013-35e6-4fc9-89da-226c022327cc",
+  "id": "b1b277e7-9f06-4b78-bf8c-6699427826b9",
   "prevId": "3ac04d26-95a6-47ce-aef7-4abbe06be3c8",
   "tables": {
     "workspaces": {
@@ -42,8 +42,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "published_at": {
-          "name": "published_at",
+        "forked_from_site_id": {
+          "name": "forked_from_site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "forked_from_version": {
+          "name": "forked_from_version",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

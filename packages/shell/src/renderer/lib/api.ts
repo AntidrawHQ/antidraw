@@ -1,6 +1,7 @@
 import type {
   Account,
   Features,
+  PublishedSite,
   Comment,
   CommentChat,
   ComponentListItem,
@@ -8,9 +9,12 @@ import type {
   Conversation,
   ConversationWithMessages,
   CreateWorkspaceResponse,
+  DeletedComponent,
+  NewComponent,
   DevServerInfo,
   DevServerState,
   EffortLevel,
+  ForkSiteResponse,
   ModelInfo,
   PublishStreamEvent,
   StreamEvent,
@@ -149,24 +153,33 @@ export const triggerClaudeLogin = async () => {
 // Workspace API
 // ============================================================================
 
-export async function* createWorkspace(
-  name: string,
-): AsyncGenerator<CreateWorkspaceResponse> {
+// A POST whose answer is a stream of events (SSE), as they arrive. The signal
+// lets go of the stream, which main takes as a cancel, and ends the events
+// with its reason.
+async function* postEvents<Event>(url: string, body: unknown, signal?: AbortSignal): AsyncGenerator<Event> {
   const abort = new AbortController();
-  const stream = new ReadableStream<CreateWorkspaceResponse>({
+  const stream = new ReadableStream<Event>({
     start(controller) {
-      fetchEventSource("antidraw://app/api/workspaces", {
+      // fetchEventSource ends quietly when aborted, saying nothing to either
+      // callback, so the events end here.
+      const cancel = () => {
+        abort.abort();
+        controller.error(signal?.reason);
+      };
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener("abort", cancel, { once: true });
+      fetchEventSource(url, {
         method: "POST",
         headers: {
           ...appKeyHeader(),
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify(body),
         signal: abort.signal,
         openWhenHidden: true,
 
         onmessage: (ev) => {
-          const event = JSON.parse(ev.data) as CreateWorkspaceResponse;
+          const event = JSON.parse(ev.data) as Event;
           controller.enqueue(event);
         },
         onerror: (error) => {
@@ -186,6 +199,14 @@ export async function* createWorkspace(
 
   yield* stream;
 }
+
+export const createWorkspace = (name: string) =>
+  postEvents<CreateWorkspaceResponse>("antidraw://app/api/workspaces", { name });
+
+// A new workspace forked from one of the account's published sites. The
+// signal cancels it.
+export const forkSite = (siteId: string, signal?: AbortSignal) =>
+  postEvents<ForkSiteResponse>("antidraw://app/api/workspaces/fork", { siteId }, signal);
 
 export const listWorkspaces = async () => {
   try {
@@ -233,6 +254,15 @@ export const getWorkspace = async (id: string) => {
       message: "Failed to get workspace",
     });
   }
+};
+
+// The canvas as last captured (see lib/thumbnail.ts). Fetched rather than
+// set as an <img>'s src: the API wants the app key, which an image request
+// can't carry.
+export const getWorkspaceThumbnail = async (id: string, version: number) => {
+  const response = await apiFetch(`antidraw://app/api/workspaces/${id}/thumbnail?v=${version}`);
+  if (!response.ok) throw new Error(`thumbnail: ${response.status}`);
+  return response.blob();
 };
 
 export const deleteWorkspace = async (id: string) => {
@@ -416,6 +446,62 @@ export const getComponentSource = async (
       code: "NETWORK_ERROR",
       message: "Failed to get component source",
     });
+  }
+};
+
+// The canvas's own new frames (a paste, a duplicate, an undone delete): all
+// or none. A taken name is a 409, never overwritten.
+export const createComponents = async (workspaceId: string, components: NewComponent[]) => {
+  try {
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/components`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ components }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 400 | 409 | 500,
+        code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
+        message: (errorBody?.error?.message as string) ?? response.statusText,
+      });
+    }
+
+    const data: { created: string[] } = await response.json();
+    return ok(data.created);
+  } catch (_e) {
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to create components" });
+  }
+};
+
+// Frames deleted on the canvas, to the trash. With `expected`, a file that
+// isn't what the canvas last saw is a 409 and nothing is deleted.
+export const deleteComponents = async (
+  workspaceId: string,
+  names: string[],
+  expected?: { name: string; source: string }[],
+) => {
+  try {
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/components/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names, expected }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 400 | 404 | 409 | 500,
+        code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
+        message: (errorBody?.error?.message as string) ?? response.statusText,
+      });
+    }
+
+    const data: { deleted: DeletedComponent[]; failed: string[]; missing?: string[] } = await response.json();
+    return ok(data);
+  } catch (_e) {
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to delete components" });
   }
 };
 
@@ -912,6 +998,8 @@ export type FrameLayoutData = {
   y: number;
   width: number;
   height: number;
+  sized: boolean;
+  autoHeight: boolean;
 };
 
 export const getFrameLayouts = async (workspaceId: string) => {
@@ -948,6 +1036,8 @@ export const saveFrameLayouts = async (
     y: number;
     width: number;
     height: number;
+    sized?: boolean;
+    autoHeight?: boolean;
   }[],
 ) => {
   try {
@@ -1214,6 +1304,32 @@ export const getFeatures = async () => {
       status: 500 as const,
       code: "NETWORK_ERROR",
       message: "Failed to get features",
+    });
+  }
+};
+
+// What the account has published, the latest first. SIGNED_OUT without an
+// account, PUBLISH_DISABLED for one the server doesn't let publish yet.
+export const getPublishedSites = async () => {
+  try {
+    const response = await apiFetch("antidraw://app/api/account/sites");
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 500,
+        code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
+        message: (errorBody?.error?.message as string) ?? response.statusText,
+      });
+    }
+
+    const data: { sites: PublishedSite[] } = await response.json();
+    return ok(data.sites);
+  } catch (_e) {
+    return err({
+      status: 500 as const,
+      code: "NETWORK_ERROR",
+      message: "Failed to load what you've published",
     });
   }
 };

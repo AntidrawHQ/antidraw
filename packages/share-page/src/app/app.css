@@ -1,3 +1,8 @@
+/* UI SDK (@ui-sdk/react, in the canvas's frame toolbar) adds its few runtime
+   styles in this layer; declared first so Tailwind's layers and utilities win
+   over it. */
+@layer ui-sdk;
+
 @font-face {
   font-family: "Geist Sans";
   src: url("../../../shell/src/renderer/assets/Geist-Variable.woff2") format("woff2");
@@ -22,4 +27,24 @@ body,
 
 body {
   @apply bg-neutral-800 font-sans text-neutral-200;
+}
+
+/* The page as its preview image is taken (../shot.ts): the frames alone,
+   without the canvas's minimap or the frames' names and buttons. */
+html[data-shot] .react-flow__minimap,
+html[data-shot] .canvas-toolbar-layer {
+  display: none;
+}
+
+/* A component opening over the list (touch/TouchSnapshot.tsx). */
+@keyframes snapshot-open {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .snapshot-open {
+    animation: snapshot-open 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }

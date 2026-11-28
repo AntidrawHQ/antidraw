@@ -3,11 +3,12 @@ import { createPortal } from "react-dom";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Account } from "@/main/api";
 import antidrawIcon from "@/renderer/assets/antidraw-icon.svg";
 import { AccountRequestError, useAccount, useCancelSignIn, useFeatures, useSignIn } from "@/renderer/lib/account-ops";
 import { track } from "@/renderer/lib/analytics";
+import { GoogleSignInButton } from "@/renderer/components/GoogleSignInButton";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { formatRelativeTime } from "@/renderer/lib/time-utils";
 import { CoversCanvas } from "@/renderer/lib/thumbnail";
@@ -50,7 +51,6 @@ import { EXIT, SPRING, type PublishState } from "./publish/shared";
    store.
    ──────────────────────────────────────────────────────────── */
 
-const GREEN = "oklch(0.696 0.17 162.48)";
 const RED = "oklch(0.704 0.191 22.216)";
 
 // How long "Connected" shows before publishing starts.
@@ -96,29 +96,28 @@ const fixBuildPrompt = (name: string, error: string) =>
     "```",
   ].join("\n");
 
-function GoogleG({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" className="shrink-0" aria-hidden>
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
-
 type PublishButtonProps = {
   workspaceId: string;
   workspaceName: string;
   siteUrl?: string | null;
   publishedAt?: Date | string | number | null;
+  // Out of sight (the dashboard is showing) with a flow maybe under way: a
+  // panel it comes to waits until the button is back, rather than opening
+  // anchored to nothing over the dashboard.
+  hidden?: boolean;
 };
 
 // Keyed by workspace, so a switch can't leave a panel showing one workspace
 // while it acts on another.
 export const PublishButton = (props: PublishButtonProps) => <WorkspacePublishButton key={props.workspaceId} {...props} />;
 
-const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, publishedAt = null }: PublishButtonProps) => {
+const WorkspacePublishButton = ({
+  workspaceId,
+  workspaceName,
+  siteUrl = null,
+  publishedAt = null,
+  hidden = false,
+}: PublishButtonProps) => {
   const reduce = !!useReducedMotion();
   const queryClient = useQueryClient();
   const [panel, setPanelState] = useState<Panel | null>(null);
@@ -215,7 +214,11 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
   const publish = async (id: number, account: Account) => {
     setPublishMeta(workspaceId, id, "account", account.email.split("@")[0]!);
     const ended = await runPublish(workspaceId, id);
-    if (ended === "done") void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all });
+    if (ended === "done") {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all });
+      // A new version of one of the account's sites, or a new site.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.published.sites });
+    }
     // Turned off for this user, or signed out of the account it was on for.
     const refused = usePublishStore.getState().runs[workspaceId]?.failure?.kind === "PUBLISH_DISABLED";
     if (refused || ended === "signed-out") void queryClient.invalidateQueries({ queryKey: queryKeys.features });
@@ -369,10 +372,11 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
   const mode: ButtonMode = !run ? "idle" : run.step === "done" ? "live" : run.failure ? "idle" : "running";
   const state: PublishState = run ?? { site: site(), step: "confirm", meta: {}, log: [] };
   const busy = signInStep === "waiting";
+  const shown = panel !== null && !hidden;
 
   return (
     <PopoverPrimitive.Root
-      open={panel !== null}
+      open={shown}
       onOpenChange={(open) => {
         if (!open) close();
       }}
@@ -392,14 +396,14 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
           events on the page, but the canvas's frames turn theirs back on, so a
           click could land in a frame and take focus. A click here is an outside
           click to Radix (closes, unless busy). */}
-      {panel &&
+      {shown &&
         createPortal(
           <div data-publish-overlay className="pointer-events-auto fixed inset-0 z-[105]" aria-hidden />,
           document.body,
         )}
 
       <AnimatePresence initial={false}>
-        {panel && (
+        {shown && (
           <PopoverPrimitive.Portal forceMount>
             <PopoverPrimitive.Content
               forceMount
@@ -474,41 +478,24 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
                       <X size={14} />
                     </button>
 
-                    <img src={antidrawIcon} alt="Antidraw" className="h-10 w-10" />
+                    <img src={antidrawIcon} alt="Antidraw" className="h-7 w-7" />
 
-                    <h2 id="publish-handshake-title" className="mt-4 text-base font-medium tracking-[-0.01em] text-[#e0e0e0]">
+                    <h2 id="publish-handshake-title" className="mt-3 text-[14px] font-medium tracking-[-0.01em] text-[#e0e0e0]">
                       Sign in to publish
                     </h2>
-                    <p className="mt-1.5 text-[13px] leading-[1.6] text-[#9a9a9a]">
+                    <p className="mt-1 text-[12px] leading-[1.45] text-[#9a9a9a]">
                       {busy
                         ? "Finish signing in with Google in your browser. We'll publish right after."
                         : `Once you're signed in, ${workspaceName} goes live on a link you can share.`}
                     </p>
 
-                    <button
+                    <GoogleSignInButton
                       ref={signInButton}
-                      type="button"
+                      status={linked ? "connected" : busy ? "waiting" : "idle"}
+                      label={signInStep === "error" ? "Try again" : undefined}
                       onClick={signIn}
-                      aria-disabled={busy || linked}
-                      className="mt-5 flex h-10 w-full items-center justify-center gap-2.5 rounded-[10px] border border-white/[0.12] bg-white/[0.08] text-sm font-medium text-[#e0e0e0] transition-colors hover:border-white/[0.24] hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 aria-disabled:cursor-default aria-disabled:hover:border-white/[0.12] aria-disabled:hover:bg-white/[0.08]"
-                    >
-                      {linked ? (
-                        <>
-                          <Check size={15} strokeWidth={2.5} style={{ color: GREEN }} />
-                          Connected
-                        </>
-                      ) : busy ? (
-                        <>
-                          <LoaderCircle size={15} className="animate-spin text-[#9a9a9a]" />
-                          <span className="text-[#9a9a9a]">Waiting for Google…</span>
-                        </>
-                      ) : (
-                        <>
-                          <GoogleG size={16} />
-                          {signInStep === "error" ? "Try again" : "Sign in with Google"}
-                        </>
-                      )}
-                    </button>
+                      className="mt-4"
+                    />
 
                     {/* Announced: what the button now shows. The page behind is hidden from
                         assistive tech while the panel is open, so this lives in the panel. */}
@@ -518,7 +505,7 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
 
                     {/* only shown when there's something to say */}
                     {(busy || signInStep === "error") && (
-                      <div className="mt-3 flex min-h-4 items-center text-[11px]">
+                      <div className="mt-2.5 flex min-h-4 items-center text-[12px]">
                         {busy ? (
                           <button
                             type="button"
@@ -530,7 +517,7 @@ const WorkspacePublishButton = ({ workspaceId, workspaceName, siteUrl = null, pu
                           </button>
                         ) : (
                           // Keyed by attempt, so the same message is announced again.
-                          <span key={attempt} role="alert" style={{ color: RED }}>
+                          <span key={attempt} role="alert" className="leading-[1.5]" style={{ color: RED }}>
                             {signInError}
                           </span>
                         )}

@@ -14,6 +14,10 @@ export const workspaces = sqliteTable("workspaces", {
   siteUrl: text("site_url"),
   // When it last went live.
   publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+  // The published site this workspace was forked from, and which of its
+  // versions (main/services/fork.ts). Not its own site: publishing it makes one.
+  forkedFromSiteId: text("forked_from_site_id"),
+  forkedFromVersion: integer("forked_from_version"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .default(sql`(unixepoch() * 1000)`),
