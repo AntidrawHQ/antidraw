@@ -1082,3 +1082,37 @@ it("shows each published site's picture in its tile, and the plain tile for one 
   await click(button(/^Cards$/));
   expect(pictures()[0]).toBe("Paper Shaders: https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=5");
 });
+
+it("asks again for a just-published site's picture until it's had time to be taken, and not for an older one's", async () => {
+  // The tiles' timer is faked too, for this test only.
+  const now = Date.now();
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(now);
+  try {
+    api.getFeatures.mockResolvedValue(ok({ publish: true }));
+    api.getAccount.mockResolvedValue(ok(ACCOUNT));
+    api.getPublishedSites.mockResolvedValue(ok([{ ...SITES[0]!, version: 6, publishedAt: now }, SITES[1]!]));
+    await launch("");
+    await click(section(/^Published/));
+    const pictures = () => rows().map((row) => row.querySelector("img")?.getAttribute("src") ?? "none");
+    const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+    expect(pictures()).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+
+    // Its picture isn't there yet: the plain tile, then, 15 s on, a new try.
+    await act(async () => void rows()[0]!.querySelector("img")!.dispatchEvent(new Event("error")));
+    expect(pictures()[0]).toBe("none");
+    await wait(15_000);
+    expect(pictures()).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6&try=1", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+
+    // Two minutes after it went live, it stops asking.
+    await wait(105_000);
+    const last = pictures();
+    await wait(60_000);
+    expect(pictures()).toEqual(last);
+    expect(last).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6&try=7", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+  } finally {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+  }
+});

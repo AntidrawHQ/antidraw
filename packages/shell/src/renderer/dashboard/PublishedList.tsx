@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { PublishedSite } from "@/main/api";
 import { cn } from "@/renderer/lib/utils";
 import { CARD, CARDS, CARD_META, CARD_THUMB, HEADINGS, META, NAME, THUMB, ago, cardKeys, rowKeys, useFirstRows } from "./LocalList";
@@ -11,12 +11,28 @@ import { CARD, CARDS, CARD_META, CARD_THUMB, HEADINGS, META, NAME, THUMB, ago, c
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_88px]";
 
 // The site's preview image: a picture of its canvas, taken by the server
-// when the version went live and served with the site's files (_antidraw/og.jpg). On
-// the canvas's grey: a site that has no picture yet, or whose picture can't
-// be loaded, is that grey alone. The version in the address is for the
-// cache: a new version's picture has a new address.
+// soon after the version went live and served with the site's files
+// (_antidraw/og.jpg). On the canvas's grey: a site that has no picture yet,
+// or whose picture can't be loaded, is that grey alone. The version in the
+// address is for the cache: a new version's picture has a new address.
+//
+// The picture takes a minute or so to be taken. Until then its address
+// answers 404 (a first version) or with the last version's picture (a
+// republish). So while a version is new, the tile asks again every 15 s; a
+// new `try` is a new address, so it isn't the one already cached.
+const FRESH_MS = 2 * 60_000;
+const RETRY_MS = 15_000;
+
 const SiteThumb = ({ site, className }: { site: PublishedSite; className: string }) => {
-  const src = `${site.filesUrl}/_antidraw/og.jpg?v=${site.version}`;
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    // Capped, so a clock that's off from the server's can't keep it asking.
+    const end = Math.min(site.publishedAt, Date.now()) + FRESH_MS;
+    if (Date.now() >= end) return;
+    const every = setInterval(() => (Date.now() < end ? setTries((n) => n + 1) : clearInterval(every)), RETRY_MS);
+    return () => clearInterval(every);
+  }, [site.publishedAt]);
+  const src = `${site.filesUrl}/_antidraw/og.jpg?v=${site.version}${tries ? `&try=${tries}` : ""}`;
   const [failed, setFailed] = useState<string>();
   return (
     <div className={cn(className, "relative overflow-hidden bg-[#282828]")}>
