@@ -31,6 +31,8 @@ export const IconStrip = () => {
       // By the key, not the character: on some layouts \ is typed with AltGr.
       if (e.code === "Backslash" && mod && !e.shiftKey && !e.altKey) {
         const s = useWorkspaceStore.getState();
+        // Under the dashboard there's no chrome on screen to hide.
+        if (s.dashboardShown) return;
         e.preventDefault();
         // Held down, it toggles once, not again on each repeat.
         if (e.repeat) return;
@@ -39,8 +41,10 @@ export const IconStrip = () => {
         return;
       }
       if (e.key !== "b" || !mod || e.shiftKey || e.altKey) return;
-      e.preventDefault();
       const s = useWorkspaceStore.getState();
+      // Under the dashboard there's no panel on screen to fold.
+      if (s.dashboardShown) return;
+      e.preventDefault();
       track("panel_toggled", { panel: "side", open: s.uiHidden || !s.sidePanelOpen, via: "shortcut" });
       s.toggleSidePanel();
     };

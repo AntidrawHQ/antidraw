@@ -37,6 +37,8 @@ const useToggleKey = () =>
       // Off macOS, AltGr arrives as Ctrl+Alt: AltGr+B types a character on some layouts ({ in Hungarian).
       if (e.code !== "KeyB" || !mod || !e.altKey || e.shiftKey || e.getModifierState("AltGraph")) return;
       const w = useWorkspaceStore.getState();
+      // Under the dashboard there's no panel on screen to fold.
+      if (w.dashboardShown) return;
       e.preventDefault();
       const s = useDesignStore.getState();
       // With the chrome hidden (Mod+\), it comes back with the panel open.
