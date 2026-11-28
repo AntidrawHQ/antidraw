@@ -1089,27 +1089,51 @@ it("asks again for a just-published site's picture until it's had time to be tak
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(now);
   try {
+    let sites = [{ ...SITES[0]!, version: 6, publishedAt: now }, SITES[1]!];
     api.getFeatures.mockResolvedValue(ok({ publish: true }));
     api.getAccount.mockResolvedValue(ok(ACCOUNT));
-    api.getPublishedSites.mockResolvedValue(ok([{ ...SITES[0]!, version: 6, publishedAt: now }, SITES[1]!]));
+    api.getPublishedSites.mockImplementation(async () => ok(sites));
     await launch("");
     await click(section(/^Published/));
-    const pictures = () => rows().map((row) => row.querySelector("img")?.getAttribute("src") ?? "none");
+    const pictures = () => rows().map((row) => row.querySelector("img")?.getAttribute("src")?.split("og.jpg")[1] ?? "none");
     const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
-    expect(pictures()).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+    const img = () => rows()[0]!.querySelector("img")!;
+    const fire = (type: "load" | "error") => act(async () => void img().dispatchEvent(new Event(type)));
+    // Just published: a try of its own. Published days ago: the plain address.
+    expect(pictures()).toEqual(["?v=6&try=1", "?v=1"]);
 
-    // Its picture isn't there yet: the plain tile, then, 15 s on, a new try.
-    await act(async () => void rows()[0]!.querySelector("img")!.dispatchEvent(new Event("error")));
+    // Its picture isn't there yet: the plain tile, then, 15 s on, the next try.
+    await fire("error");
     expect(pictures()[0]).toBe("none");
     await wait(15_000);
-    expect(pictures()).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6&try=1", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+    expect(pictures()).toEqual(["?v=6&try=2", "?v=1"]);
 
-    // Two minutes after it went live, it stops asking.
-    await wait(105_000);
-    const last = pictures();
-    await wait(60_000);
-    expect(pictures()).toEqual(last);
-    expect(last).toEqual(["https://paper-shaders.antidraw.app/_antidraw/og.jpg?v=6&try=7", "https://pricing-page.antidraw.app/_antidraw/og.jpg?v=1"]);
+    // It's there. A later try that fails leaves it.
+    await fire("load");
+    await wait(15_000);
+    expect(pictures()[0]).toBe("?v=6&try=3");
+    await fire("error");
+    expect(pictures()[0]).toBe("?v=6&try=2");
+
+    // Shown again, as cards, the tile asks at the try for now, not where it began.
+    await wait(15_000);
+    await click(button(/^Cards$/));
+    expect(pictures()[0]).toBe("?v=6&try=4");
+    await click(button(/^List$/));
+
+    // Three minutes after it went live: the plain address, and no more asking.
+    await wait(135_000);
+    expect(pictures()).toEqual(["?v=6", "?v=1"]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    // Republished while the list is up, and listed again as the window comes
+    // back: the new version is asked for again.
+    sites = [{ ...SITES[0]!, version: 7, publishedAt: Date.now() }, SITES[1]!];
+    await act(async () => void window.dispatchEvent(new Event("visibilitychange")));
+    await settle();
+    expect(pictures()).toEqual(["?v=7&try=1", "?v=1"]);
+    await wait(15_000);
+    expect(pictures()).toEqual(["?v=7&try=2", "?v=1"]);
   } finally {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ["Date"] });
