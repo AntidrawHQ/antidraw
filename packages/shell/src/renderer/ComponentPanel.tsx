@@ -27,7 +27,7 @@ export const ComponentPanel = () => {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="p-2 border-b border-[#333] flex items-center">
-        <span className="text-[13px] font-medium text-neutral-400 px-2.5 py-0.5">
+        <span className="text-[13px] font-medium text-neutral-200 px-2.5 py-0.5">
           Components
         </span>
       </div>
@@ -35,19 +35,19 @@ export const ComponentPanel = () => {
       {/* Content */}
       {isPending ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-500 px-2.5 py-2">
+          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
             Loading components...
           </div>
         </div>
       ) : isError || !components ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-500 px-2.5 py-2">
+          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
             Failed to load components
           </div>
         </div>
       ) : components.length === 0 ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-500 px-2.5 py-2">
+          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
             No components found
           </div>
         </div>
@@ -58,14 +58,14 @@ export const ComponentPanel = () => {
             <Search
               className={cn(
                 "w-3.5 h-3.5 shrink-0 transition-colors",
-                search ? "text-neutral-300" : "text-neutral-600"
+                search ? "text-neutral-200" : "text-neutral-400"
               )}
             />
             <CommandInput
               placeholder="Search..."
               value={search}
               onValueChange={setSearch}
-              className="placeholder:text-neutral-600"
+              className="placeholder:text-neutral-400"
             />
           </div>
 
@@ -75,11 +75,13 @@ export const ComponentPanel = () => {
               <CommandItem
                 key={component.name}
                 value={component.name}
-                onSelect={() => setFocusComponentName(component.name)}
+                // At once: going down the list, a glide to each one is a wait. The
+                // other ways to a component (a View button, a comment) still glide.
+                onSelect={() => setFocusComponentName(component.name, true)}
                 className="group w-full flex items-center gap-2 py-2 px-2.5 border-none rounded-md text-left mb-0.5"
               >
-                <Blocks className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                <span className="text-[13px] text-neutral-400 overflow-hidden text-ellipsis whitespace-nowrap group-data-[selected=true]:text-neutral-200">
+                <Blocks className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                <span className="text-[13px] text-neutral-200 overflow-hidden text-ellipsis whitespace-nowrap group-data-[selected=true]:text-neutral-50">
                   {component.name}
                 </span>
               </CommandItem>

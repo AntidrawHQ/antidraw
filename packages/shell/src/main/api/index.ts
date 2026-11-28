@@ -9,7 +9,8 @@ import type { Message } from "./models/chat.model";
 export type { Workspace } from "./models/workspace.model";
 export type { Comment, CommentState } from "./models/comment.model";
 export type { ChatPhase, CommentChat } from "./services/comment.service";
-export type { CreateWorkspaceResponse } from "./controllers/workspace.controller";
+export type { CreateWorkspaceResponse, ForkSiteResponse } from "./controllers/workspace.controller";
+export type { ForkStatus } from "@/main/services/fork";
 export type {
   CreateWorkspaceStatusCode,
   WorkspaceWithThumbnail,
@@ -17,11 +18,13 @@ export type {
 export type { DevServerState } from "@/main/lib/runtime-store";
 export type { DevServerInfo } from "@/main/services/dev-server.service";
 export type { EffortLevel, ModelInfo } from "./claude-code-ops";
-export type { Account, AccountError, Features } from "@/main/services/account.service";
+export type { Account, AccountError, Features, PublishedSite } from "@/main/services/account.service";
 export type {
   ComponentListItem,
   ComponentSource,
   ComponentStreamEvent,
+  DeletedComponent,
+  NewComponent,
 } from "./services/component.service";
 import { zValidator } from "@hono/zod-validator";
 import { streamSSE } from "hono/streaming";

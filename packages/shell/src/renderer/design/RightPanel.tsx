@@ -15,6 +15,7 @@ import { useOutbox } from "./Outbox";
 import { PANEL_W, useDesignStore, useTab, type Tab } from "./store";
 import { useDesign } from "./use-design";
 import { track } from "@/renderer/lib/analytics";
+import { useWorkspaceStore } from "@/renderer/store/workspace";
 
 const setTab = (t: Tab) => useDesignStore.getState().setTab(t);
 
@@ -35,10 +36,16 @@ const useToggleKey = () =>
       const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       // Off macOS, AltGr arrives as Ctrl+Alt: AltGr+B types a character on some layouts ({ in Hungarian).
       if (e.code !== "KeyB" || !mod || !e.altKey || e.shiftKey || e.getModifierState("AltGraph")) return;
+      const w = useWorkspaceStore.getState();
+      // Under the dashboard there's no panel on screen to fold.
+      if (w.dashboardShown) return;
       e.preventDefault();
       const s = useDesignStore.getState();
-      track("panel_toggled", { panel: "right", open: !s.panelOpen, via: "shortcut" });
-      s.setPanelOpen(!s.panelOpen);
+      // With the chrome hidden (Mod+\), it comes back with the panel open.
+      const open = w.uiHidden || !s.panelOpen;
+      track("panel_toggled", { panel: "right", open, via: "shortcut" });
+      w.setUiHidden(false);
+      s.setPanelOpen(open);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -54,7 +61,7 @@ const Tabs = ({ tab, changes, drafts }: { tab: Tab; changes: number; drafts: num
       const mark =
         t === "design"
           ? changes > 0 && <span className="size-1 rounded-full bg-[#60a5fa]/80" />
-          : t === "comments" && drafts > 0 && <span className={cn(MONO, "text-[11px] text-white/30")}>{drafts}</span>;
+          : t === "comments" && drafts > 0 && <span className={cn(MONO, "text-[11px] text-white/55")}>{drafts}</span>;
       return (
         <button
           key={t}
@@ -66,7 +73,7 @@ const Tabs = ({ tab, changes, drafts }: { tab: Tab; changes: number; drafts: num
           }}
           className={cn(
             "relative flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[13px] font-medium",
-            on ? "text-white/85" : "text-white/40 hover:text-white/65",
+            on ? "text-white/85" : "text-white/55 hover:text-white/65",
           )}
         >
           {on && <span className="absolute inset-0 rounded-md bg-white/[0.06]" />}
@@ -95,7 +102,8 @@ const floatShadow = { boxShadow: "0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,
 // canvas.
 export const ShowPanel = () => {
   const panelOpen = useDesignStore((s) => s.panelOpen);
-  return panelOpen ? null : (
+  const uiHidden = useWorkspaceStore((s) => s.uiHidden);
+  return panelOpen || uiHidden ? null : (
     <button
       type="button"
       title={`Show panel (${KEYS})`}
@@ -157,7 +165,8 @@ const ResizeHandle = ({ panel }: { panel: React.RefObject<HTMLElement | null> })
 
 // The panel beside the canvas.
 export const RightPanel = () => {
-  const panelOpen = useDesignStore((s) => s.panelOpen);
+  const uiHidden = useWorkspaceStore((s) => s.uiHidden);
+  const panelOpen = useDesignStore((s) => s.panelOpen) && !uiHidden;
   const width = useDesignStore((s) => s.width);
   useToggleKey();
   const aside = useRef<HTMLElement>(null);
@@ -182,7 +191,7 @@ export const RightPanel = () => {
                 track("panel_toggled", { panel: "right", open: false, via: "click" });
                 useDesignStore.getState().setPanelOpen(false);
               }}
-              className="text-white/30 hover:text-white/70"
+              className="text-white/55 hover:text-white/70"
             >
               <PanelRightClose className="size-3.5" strokeWidth={1.75} />
             </IconButton>

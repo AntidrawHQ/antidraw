@@ -14,6 +14,7 @@ import {
   useSignIn,
 } from "@/renderer/lib/account-ops";
 import { track } from "@/renderer/lib/analytics";
+import { GoogleSignInButton } from "@/renderer/components/GoogleSignInButton";
 
 /* ────────────────────────────────────────────────────────────
    Publish button for the titlebar. Signed out, it opens a minimal
@@ -39,6 +40,9 @@ const tint = (c: string, p: number) => `color-mix(in oklch, ${c} ${p}%, transpar
 // published toast stays up.
 const LINKED_BEAT_MS = 500;
 const PUBLISHED_TOAST_MS = 4900;
+// How long the account check runs before Publish shows it's checking. Most
+// answer well within it, and a spinner for a moment reads as a flash.
+const CHECK_SPINNER_DELAY_MS = 300;
 
 type Step =
   | "closed"
@@ -66,23 +70,17 @@ const problem = (code: string) => {
   }
 };
 
-function GoogleG({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" className="shrink-0" aria-hidden>
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
-
 export const PublishButton = ({
   workspaceId,
   workspaceName,
+  hidden = false,
 }: {
   workspaceId: string;
   workspaceName: string;
+  // Out of sight (the dashboard is showing) with a flow maybe under way: a
+  // panel it comes to waits until the button is back, rather than opening
+  // anchored to nothing over the dashboard. Its toasts still show.
+  hidden?: boolean;
 }) => {
   const reduce = !!useReducedMotion();
   const [step, setStep] = useState<Step>("closed");
@@ -94,6 +92,8 @@ export const PublishButton = ({
   const [failure, setFailureState] = useState<Failure | null>(null);
   // Counts failures, so the same message is announced again on a retry.
   const [attempt, setAttempt] = useState(0);
+  // The check has run long enough to show it (CHECK_SPINNER_DELAY_MS).
+  const [slowCheck, setSlowCheck] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const publishButton = useRef<HTMLButtonElement>(null);
   const signInButton = useRef<HTMLButtonElement>(null);
@@ -135,6 +135,13 @@ export const PublishButton = ({
     timers.current = [];
   };
   useEffect(() => clear, []);
+
+  useEffect(() => {
+    setSlowCheck(false);
+    if (step !== "checking") return;
+    const id = setTimeout(() => setSlowCheck(true), CHECK_SPINNER_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [step]);
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
   // Whether the panel is up (a retry of the account check keeps it), and
@@ -307,7 +314,8 @@ export const PublishButton = ({
 
   // A retry of the account check keeps the panel it came from.
   const rechecking = step === "checking" && failure?.retry === "publish";
-  const panelOpen = step === "signin" || step === "waiting" || step === "error" || rechecking;
+  const panelOpen =
+    !hidden && (step === "signin" || step === "waiting" || step === "error" || rechecking);
   const busy = step === "waiting";
   const retryingPublish = failure?.retry === "publish";
 
@@ -341,7 +349,9 @@ export const PublishButton = ({
               </>
             ) : (
               <>
-                {step === "checking" ? (
+                {/* The globe stays through a quick check: still busy (aria-busy,
+                    clicks ignored), only not shown as a spinner yet. */}
+                {step === "checking" && slowCheck ? (
                   <LoaderCircle size={13} className="animate-spin" />
                 ) : (
                   <Globe size={13} strokeWidth={2.2} />
@@ -419,12 +429,12 @@ export const PublishButton = ({
                     <X size={14} />
                   </button>
 
-                  <img src={antidrawIcon} alt="Antidraw" className="h-10 w-10" />
+                  <img src={antidrawIcon} alt="Antidraw" className="h-7 w-7" />
 
-                  <h2 id="publish-handshake-title" className="mt-4 text-base font-medium tracking-[-0.01em] text-[#e0e0e0]">
+                  <h2 id="publish-handshake-title" className="mt-3 text-[14px] font-medium tracking-[-0.01em] text-[#e0e0e0]">
                     {retryingPublish ? "Couldn't publish" : "Sign in to publish"}
                   </h2>
-                  <p className="mt-1.5 text-[13px] leading-[1.6] text-[#9a9a9a]">
+                  <p className="mt-1 text-[12px] leading-[1.45] text-[#9a9a9a]">
                     {busy
                       ? "Finish signing in with Google in your browser. We'll publish right after."
                       : retryingPublish
@@ -432,30 +442,14 @@ export const PublishButton = ({
                         : `Once you're signed in, ${target.current.name} goes live on a link you can share.`}
                   </p>
 
-                  <button
+                  <GoogleSignInButton
                     ref={signInButton}
-                    type="button"
+                    status={linked ? "connected" : busy ? "waiting" : rechecking ? "checking" : "idle"}
+                    label={step === "error" ? "Try again" : undefined}
+                    google={!retryingPublish}
                     onClick={retryingPublish ? retryPublish : signIn}
-                    aria-disabled={busy || linked || rechecking}
-                    className="mt-5 flex h-10 w-full items-center justify-center gap-2.5 rounded-[10px] border border-white/[0.12] bg-white/[0.08] text-sm font-medium text-[#e0e0e0] transition-colors hover:border-white/[0.24] hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 aria-disabled:cursor-default aria-disabled:hover:border-white/[0.12] aria-disabled:hover:bg-white/[0.08]"
-                  >
-                    {linked ? (
-                      <>
-                        <Check size={15} strokeWidth={2.5} style={{ color: GREEN }} />
-                        Connected
-                      </>
-                    ) : busy || rechecking ? (
-                      <>
-                        <LoaderCircle size={15} className="animate-spin text-[#9a9a9a]" />
-                        <span className="text-[#9a9a9a]">{busy ? "Waiting for Google…" : "Checking…"}</span>
-                      </>
-                    ) : (
-                      <>
-                        {!retryingPublish && <GoogleG size={16} />}
-                        {step === "error" ? "Try again" : "Sign in with Google"}
-                      </>
-                    )}
-                  </button>
+                    className="mt-4"
+                  />
 
                   {/* Announced: what the button now shows. The page behind is hidden from
                       assistive tech while the panel is open, so this lives in the panel. */}
@@ -471,7 +465,7 @@ export const PublishButton = ({
 
                   {/* only shown when there's something to say */}
                   {(busy || step === "error" || rechecking) && (
-                    <div className="mt-3 flex min-h-4 items-center text-[11px]">
+                    <div className="mt-2.5 flex min-h-4 items-center text-[12px]">
                       {busy ? (
                         <button
                           type="button"
@@ -483,7 +477,7 @@ export const PublishButton = ({
                         </button>
                       ) : (
                         // Keyed by attempt, so the same message is announced again.
-                        <span key={attempt} role="alert" style={{ color: RED }}>
+                        <span key={attempt} role="alert" className="leading-[1.5]" style={{ color: RED }}>
                           {failure?.message}
                         </span>
                       )}
