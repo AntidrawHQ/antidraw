@@ -62,7 +62,7 @@ export const requestThumbnail = (workspaceId: string) => {
 };
 
 // Before a switch takes the canvas away: the capture it was waiting to take,
-// now, or once what covers the canvas (the switcher closing) is gone. With
+// now, or once what covers the canvas (a dialog closing) is gone. With
 // none waiting there's nothing to do; the last one is current. Past the
 // timeout the switch goes ahead, and the capture is dropped with the canvas.
 export const flushThumbnail = () =>
@@ -94,8 +94,10 @@ export const useCanvasThumbnail = (workspaceId: string) => {
       return;
     }
     held.current = false;
-    const canvas = store.getState().domNode;
-    if (canvas) {
+    // With no frames the onboarding is over the canvas: no picture of the
+    // workspace, so the last one stays.
+    const { domNode: canvas, nodes } = store.getState();
+    if (canvas && nodes.length > 0) {
       const { x, y, width, height } = canvas.getBoundingClientRect();
       try {
         await window.electronAPI.captureThumbnail(workspaceId, { x, y, width, height });

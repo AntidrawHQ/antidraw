@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dad7ea22-b436-4327-a97f-c13a93d2d44b",
+  "id": "b1b277e7-9f06-4b78-bf8c-6699427826b9",
   "prevId": "3ac04d26-95a6-47ce-aef7-4abbe06be3c8",
   "tables": {
     "workspaces": {
@@ -38,6 +38,20 @@
         "site_url": {
           "name": "site_url",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "forked_from_site_id": {
+          "name": "forked_from_site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "forked_from_version": {
+          "name": "forked_from_version",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -372,22 +386,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "sized": {
-          "name": "sized",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "auto_height": {
-          "name": "auto_height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {},

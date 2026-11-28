@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { CanvasMirror } from "@/shared/canvas-mirror";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { forkUnderWay } from "./use-create-workspace-flow";
 import { useSwitchWorkspace } from "./workspace-ops";
 
 // The main window, for coding agents outside the app (main/mcp): only this
@@ -14,7 +15,8 @@ const MIRROR_DEBOUNCE_MS = 100;
 
 const mirror = (): CanvasMirror => {
   const { selection, tags } = useInspectorStore.getState();
-  return { activeWorkspaceId: useWorkspaceStore.getState().activeWorkspaceId, selection, tags };
+  const { activeWorkspaceId, dashboardShown } = useWorkspaceStore.getState();
+  return { activeWorkspaceId, dashboardShown, selection, tags };
 };
 
 // Now, then on every change. Returns the stop.
@@ -29,7 +31,7 @@ const startMirror = () => {
   };
   const stops = [
     useWorkspaceStore.subscribe((s, prev) => {
-      if (s.activeWorkspaceId !== prev.activeWorkspaceId) later();
+      if (s.activeWorkspaceId !== prev.activeWorkspaceId || s.dashboardShown !== prev.dashboardShown) later();
     }),
     useInspectorStore.subscribe((s, prev) => {
       if (s.selection !== prev.selection || s.tags !== prev.tags) later();
@@ -51,8 +53,19 @@ export const useOutsideAgent = () => {
 
   useEffect(() => {
     const stops = [
-      window.electronAPI?.onOpenWorkspace?.((id) => void latest.current(id).catch(console.error)),
-      window.electronAPI?.onFocusComponent?.((name) => useWorkspaceStore.getState().setFocusComponentName(name)),
+      window.electronAPI?.onOpenWorkspace?.((id) => {
+        // Not under a fork: the tab is the fork's to take when it's done.
+        if (forkUnderWay()) return console.warn(`open_workspace ${id}: a fork is under way; not opened`);
+        void latest.current(id).catch(console.error);
+      }),
+      // Shown to the user: off the dashboard, onto the workspace it's in.
+      // None, with the tab just closed: main checked a mirror sent before.
+      window.electronAPI?.onFocusComponent?.((name) => {
+        const { activeWorkspaceId, setFocusComponentName, setDashboardShown } = useWorkspaceStore.getState();
+        if (!activeWorkspaceId) return;
+        setDashboardShown(false);
+        setFocusComponentName(name);
+      }),
     ];
     return () => stops.forEach((stop) => stop?.());
   }, []);
