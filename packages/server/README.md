@@ -162,7 +162,10 @@ served at `<slug>.antidraw.app` by a separate Worker (`@antidraw/site-worker`).
 People visit the site's share page, `antidraw.com/s/<slug>` (the `url`
 `POST /api/sites` returns): the canvas, which reads `canvas.json` from the site
 and shows each component in an iframe of its `/preview`. The site's own `/`
-redirects there. The routes are in `src/controllers/site.controller.ts`, and
+redirects there. `GET /api/sites` lists the user's sites that have a version
+live, with each one's share page, where its files are (`filesUrl`, from
+`SITE_URL_PATTERN`), its version and when that went live: the app's dashboard
+shows them. The routes are in `src/controllers/site.controller.ts`, and
 the upload protocol, storage and serving are `@antidraw/site-upload`'s. R2
 holds what never changes, keyed by the site's permanent id, never its slug:
 files by hash, and each publish's manifest. D1 (`src/models/site.model.ts`)
@@ -182,8 +185,18 @@ namespace (`src/services/source.service.ts`). Before a publish, the app asks
 its remote with a write token for it alone (an hour), pushes the workspace's
 source, and then starts the publish with `{ commit }`. The server checks the
 repo has that commit and records it with the publish, so every version that
-goes live can be remixed from its source. Older apps start publishes without
+goes live can be forked from its source. Older apps start publishes without
 a commit.
+
+A fork is a new workspace made from a site's live version. The app asks
+`POST /api/sites/:id/fork`, which answers the repo's remote with a token that
+can only read it (an hour), the live version's `commit`, and its `depth`: how
+many commits down `main` it is, 1 unless publishes after it pushed their
+source and never went live. The app fetches `main` that deep and checks the
+commit out. Only the site's owner can. A version whose source wasn't kept
+answers `409 NOT_FORKABLE`, and `GET /api/sites` says which are (`forkable`).
+A fork's token is left to run out: publishing ends only the tokens that can
+push, so a publish and a fork of the same site don't cut each other short.
 
 Nothing is deleted while publishing, so a site keeps every file and manifest
 it was ever sent. To reclaim space, run `SiteStore.cleanup(siteId, { keep })`

@@ -21,6 +21,7 @@ export const env: Bindings = {
   PREVIEWS: unavailable<Bindings["PREVIEWS"]>("Queues"),
   BROWSER: unavailable<Bindings["BROWSER"]>("Browser Run"),
   SHARE_URL_PATTERN: "http://localhost:8786/s/*",
+  SITE_URL_PATTERN: "http://*.localhost:8787",
   PREVIEW_DELAY_SECONDS: "0",
   BETTER_AUTH_SECRET: "test-secret-with-enough-entropy-0123456789abcdef",
   BETTER_AUTH_URL: "http://localhost:8799",

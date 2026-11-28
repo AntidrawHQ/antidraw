@@ -8,13 +8,15 @@ import { requireBearer, type AuthedEnv } from "../lib/require-session";
 import { respond, respondError } from "../lib/respond";
 import { siteStore } from "../lib/site-store";
 import { requestPreview } from "../services/preview.service";
-import { commitPublish, createSite, ownsSite, startPublish } from "../services/site.service";
-import { endSourcePush, hasSourceCommit, sourceAccess } from "../services/source.service";
+import { commitPublish, createSite, listPublishedSites, ownsSite, startPublish } from "../services/site.service";
+import { endSourcePush, forkAccess, hasSourceCommit, sourceAccess } from "../services/source.service";
 
 // Publishing a site (see @antidraw/site-upload for the upload protocol):
 //
+//   GET  /api/sites                          -> { sites }  (the user's, with a version live)
 //   POST /api/sites                          { title } -> { id, slug, url }  (url: the share page)
 //   POST /api/sites/:id/source               -> { remote, token, expiresAt }  (pushing the source)
+//   POST /api/sites/:id/fork                 -> { remote, token, expiresAt, commit, depth, title, version, filesUrl }
 //   POST /api/sites/:id/publishes            { commit } -> { publishId, uploadUrl }
 //   POST /api/sites/:id/publishes/:pid/plan          manifest -> { missing }
 //   PUT  /api/sites/:id/publishes/:pid/files/:sha256 bytes -> { ok }
@@ -28,6 +30,11 @@ import { endSourcePush, hasSourceCommit, sourceAccess } from "../services/source
 // the others get SUPERSEDED (see commitPublish). Nothing is deleted while
 // publishing; clearing old files is SiteStore.cleanup(), run by hand.
 //
+// A fork is a new workspace made from the live version's source: the app
+// fetches `commit` from the site's repo with the token, which can only read,
+// taking main to `depth` commits (services/source.service.ts). Only the
+// site's owner can, as with every route under a site.
+//
 // Every route here is behind the `publish` flag (lib/features.ts), asked
 // about the signed-in user: 403 PUBLISH_DISABLED for a user it doesn't let
 // in. Sign-in is checked first, so a caller without a session learns nothing
@@ -36,6 +43,17 @@ import { endSourcePush, hasSourceCommit, sourceAccess } from "../services/source
 export const siteController = new Hono<AuthedEnv>();
 
 siteController.use(requireBearer, requireFeature("publish"));
+
+// What the user has published, for the app's dashboard: each site's share
+// page, where its files are, its version and when that went live.
+siteController.get("/", async (ctx) =>
+  ctx.json({
+    sites: await listPublishedSites(getDb(ctx.env), ctx.get("user").id, {
+      share: ctx.env.SHARE_URL_PATTERN,
+      files: ctx.env.SITE_URL_PATTERN,
+    }),
+  }),
+);
 
 const createBody = z.object({ title: z.string().trim().min(1).max(200) });
 
@@ -70,8 +88,15 @@ siteController.post("/:siteId/source", async (ctx) =>
   respond(ctx, await sourceAccess(getDb(ctx.env), ctx.env.ARTIFACTS, ctx.req.param("siteId"))),
 );
 
+siteController.post("/:siteId/fork", async (ctx) =>
+  respond(
+    ctx,
+    await forkAccess(getDb(ctx.env), ctx.env.ARTIFACTS, ctx.req.param("siteId"), ctx.env.SITE_URL_PATTERN),
+  ),
+);
+
 // Every version that goes live names the commit it was built from, so it can
-// be remixed from its source.
+// be forked from its source.
 const publishBody = z.object({ commit: z.string().regex(/^[0-9a-f]{40}$/) });
 
 siteController.post("/:siteId/publishes", async (ctx) => {

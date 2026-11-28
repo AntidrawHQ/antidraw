@@ -31,6 +31,7 @@
   },
   "vars": {
     "SHARE_URL_PATTERN": "https://antidraw.com/s/*",
+    "SITE_URL_PATTERN": "https://*.antidraw.app",
     "BETTER_AUTH_URL": "https://api.antidraw.com",
     // At once: nothing here serves the site.
     "PREVIEW_DELAY_SECONDS": "0"
