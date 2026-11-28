@@ -1,8 +1,8 @@
-import { Component, StrictMode, Suspense, lazy, useMemo, type ReactNode } from "react";
+import { Component, StrictMode, Suspense, lazy, useEffect, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { CanvasFile } from "@/renderer/canvas/canvas-file";
-import { isShot } from "../shot";
+import { READY_ATTRIBUTE, isShot } from "../shot";
 import { siteFor, slugFromPath } from "../site";
 import { Message } from "./Message";
 import { TouchSnapshot } from "./touch/TouchSnapshot";
@@ -32,6 +32,20 @@ if (SHOT) document.documentElement.dataset.shot = "";
 
 const CanvasView = lazy(() => import("./CanvasView"));
 
+// What this version of the site will show whatever the page does: no canvas,
+// or one with nothing on it. Photographed, it's the picture as it is, at
+// once, rather than a wait for frames that aren't coming, and the same wait
+// again on each try. A canvas that couldn't be loaded isn't one of these:
+// it may load on the next try.
+const Final = ({ text }: { text: string }) => {
+  useEffect(() => {
+    if (!SHOT) return;
+    document.documentElement.setAttribute(READY_ATTRIBUTE, "");
+    return () => document.documentElement.removeAttribute(READY_ATTRIBUTE);
+  }, []);
+  return <Message text={text} />;
+};
+
 // The canvas arrives in a second request, which can fail when the first
 // didn't. Without this the page would go blank.
 class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -60,12 +74,12 @@ const SharedCanvas = ({ slug }: { slug: string }) => {
   });
 
   if (isPending) return <Message text="Loading…" />;
-  if (error instanceof NotPublished) return <Message text="There's no canvas here" />;
+  if (error instanceof NotPublished) return <Final text="There's no canvas here" />;
   // Only when there is nothing to show: canvas.json is read again when the
   // page comes back into view, and a snapshot that has loaded stays up if
   // that fails.
   if (!data) return <Message text="This canvas could not be loaded" />;
-  if (data.components.length === 0) return <Message text="Nothing here yet" />;
+  if (data.components.length === 0) return <Final text="Nothing here yet" />;
 
   if (TOUCH && !SHOT) return <TouchSnapshot file={data} frameUrl={site.frameUrl} />;
   return (
@@ -82,7 +96,7 @@ const slug = slugFromPath(location.pathname);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
-      {slug ? <SharedCanvas slug={slug} /> : <Message text="There's no canvas here" />}
+      {slug ? <SharedCanvas slug={slug} /> : <Final text="There's no canvas here" />}
     </QueryClientProvider>
   </StrictMode>,
 );

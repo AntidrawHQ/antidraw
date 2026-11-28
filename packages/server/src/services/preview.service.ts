@@ -9,7 +9,7 @@ import { siteStore } from "../lib/site-store";
 // a publish goes live, of the share page's own picture view (?shot, see
 // @antidraw/share-page's shot.ts), and stored beside the publish
 // (SiteStore.putPreview). @antidraw/site-worker serves the live one at
-// <slug>.antidraw.app/og.jpg.
+// <slug>.antidraw.app/_antidraw/og.jpg.
 //
 // Nothing outside reaches this: the commit route asks for a picture by
 // queueing a message (requestPreview), and the Worker's queue handler takes
@@ -72,6 +72,10 @@ export const takePreview = async (env: Bindings, db: Db, { siteId, publishId }: 
     gotoOptions: { waitUntil: "load", timeout: 30_000 },
     waitForSelector: READY,
     screenshotOptions: { type: "jpeg", quality: 85 },
+    // Browser Run keeps a screenshot 5 s by default, for the same request,
+    // and every version of a site is the same request: a republish's picture
+    // could be the last version's.
+    cacheTTL: 0,
   });
   if (!shot.ok || !shot.headers.get("content-type")?.startsWith("image/jpeg")) {
     throw new Error(`Browser Run answered ${shot.status}: ${(await shot.text()).slice(0, 300)}`);

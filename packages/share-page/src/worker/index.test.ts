@@ -8,7 +8,7 @@ import { createTestHarness } from "wrangler";
 // its static assets, via Wrangler's test harness. Published sites are a local
 // server standing in for <slug>.antidraw.app: http://127.0.0.1:<port>/sites/<slug>/.
 
-// `preview`: the version its preview image is of (the site Worker's etag for /og.jpg).
+// `preview`: the version its preview image is of (the site Worker's etag for /_antidraw/og.jpg).
 const sites: Record<string, { status: number; body: string; preview?: string }> = {
   "paper-shaders": { status: 200, body: JSON.stringify({ version: 1, name: "Paper Shaders", components: [], layouts: [] }) },
   "pictured": { status: 200, body: JSON.stringify({ version: 1, name: "Pictured", components: [], layouts: [] }), preview: "publish-2" },
@@ -24,7 +24,7 @@ let harness: ReturnType<typeof createTestHarness>;
 let origin: string;
 beforeAll(async () => {
   siteServer = createServer((req, res) => {
-    const pictured = /^\/sites\/([^/]+)\/og\.jpg$/.exec(req.url ?? "")?.[1];
+    const pictured = /^\/sites\/([^/]+)\/_antidraw\/og\.jpg$/.exec(req.url ?? "")?.[1];
     if (pictured) {
       const version = sites[pictured]?.preview;
       res.writeHead(version ? 200 : 404, version ? { "content-type": "image/jpeg", etag: `"${version}"` } : {}).end();
@@ -102,11 +102,11 @@ describe("share page", () => {
         .filter((line: string) => /image|twitter/.test(line)),
     ).toMatchInlineSnapshot(`
       [
-        "    <meta property="og:image" content="https://pictured.site/og.jpg?v=publish-2" />",
+        "    <meta property="og:image" content="https://pictured.site/_antidraw/og.jpg?v=publish-2" />",
         "    <meta property="og:image:width" content="2400" />",
         "    <meta property="og:image:height" content="1260" />",
         "    <meta name="twitter:card" content="summary_large_image" />",
-        "    <meta name="twitter:image" content="https://pictured.site/og.jpg?v=publish-2" />",
+        "    <meta name="twitter:image" content="https://pictured.site/_antidraw/og.jpg?v=publish-2" />",
       ]
     `);
   });

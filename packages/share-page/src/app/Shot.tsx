@@ -49,8 +49,8 @@ export const Shot = ({ origin }: { origin: string }) => {
     // isn't waited for.
     const frame = () => {
       const all = frames();
-      const { width, height } = store.getState();
-      const view = pictureOf(all, { width, height });
+      const { width, height, minZoom } = store.getState();
+      const view = pictureOf(all, { width, height }, minZoom);
       if (!view) return [];
       void fitBounds(view, { padding: 0 });
       return all.filter((f) => touches(f, view));

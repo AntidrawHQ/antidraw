@@ -202,7 +202,7 @@ take a screenshot of the share page's picture view,
 showing, which marks itself `[data-frames-ready]` once its frames have
 rendered (`@antidraw/share-page`'s `src/shot.ts`). The picture, 1200×630 at
 2x, is stored with the publish (`SiteStore.putPreview`), and the site Worker
-serves the live version's at `<slug>.antidraw.app/og.jpg`.
+serves the live version's at `<slug>.antidraw.app/_antidraw/og.jpg`.
 
 Nothing outside reaches the capture: there is no route for it, and the
 address photographed is built from the site's slug. A publish that is no
@@ -212,8 +212,9 @@ up: the site keeps the last version's picture, or none, until its next
 publish.
 
 The share page must know `?shot` before this Worker asks for it: deployed the
-other way round, every picture times out waiting for the mark. So the share
-page ships first (Deploy, step 6), then the site Worker, then this one.
+other way round, every picture times out waiting for the mark. So the first
+deploy with preview images runs Deploy's steps out of their order: 1b (the
+queue), then 6 (the share page), 5 (the site Worker) and 3 (this Worker).
 
 Locally the queue is in wrangler's state and the browser is a Chrome on this
 machine (wrangler 4.168 or later; it downloads one the first time), so a publish to a local
@@ -296,8 +297,12 @@ serves published sites at `<slug>.antidraw.app`, and `@antidraw/share-page` at
 `antidraw.com/s/*`. The API and the site Worker share the D1 database
 `antidraw` (its id is in both `wrangler.jsonc` files) and the R2 bucket
 `antidraw-sites`. Everything below has been done once (step 2b's Flagship app
-is `9abbf580-f788-44c2-8676-4544595e70c9`); it is here for a fresh account or
-a rebuild.
+is `9abbf580-f788-44c2-8676-4544595e70c9`), except step 1b, which came with
+preview images; it is here for a fresh account or a rebuild. The steps are in
+the order a fresh account needs. On one that has them all, a change to more
+than one Worker ships in the order the change says: preview images ship
+share page (6), site Worker (5), then this API (3), with 1b before them all
+(Publishing → Preview images).
 
 ```sh
 npx wrangler login

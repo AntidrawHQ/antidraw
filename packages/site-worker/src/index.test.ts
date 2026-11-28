@@ -93,7 +93,7 @@ async function get(url: string) {
 describe("preview image", () => {
   const jpeg = (text: string) => new TextEncoder().encode(text);
   const image = async (slug: string, headers: Record<string, string> = {}) => {
-    const res = await harness.getWorker().fetch(`https://${slug}.sites.test/og.jpg`, { headers });
+    const res = await harness.getWorker().fetch(`https://${slug}.sites.test/_antidraw/og.jpg`, { headers });
     return {
       status: res.status,
       type: res.headers.get("content-type"),
@@ -153,6 +153,13 @@ describe("preview image", () => {
 
   it("has none for a slug that names no site", async () => {
     expect((await image("nobody-home")).status).toBe(404);
+  });
+
+  it("leaves a site its own og.jpg", async () => {
+    const siteId = await publish("own-picture", { "preview.html": "v1", "og.jpg": "the site's own" });
+    await store.putPreview(siteId, "p1", jpeg("picture of v1"));
+    const res = await harness.getWorker().fetch("https://own-picture.sites.test/og.jpg");
+    expect(await res.text()).toBe("the site's own");
   });
 });
 

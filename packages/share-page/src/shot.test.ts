@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { CAP_MS, QUIET_MS, SETTLE_MS, isShot, pictureOf, readyIn } from "./shot";
+import { CAP_MS, MIN_ZOOM, QUIET_MS, SETTLE_MS, isShot, pictureOf, readyIn } from "./shot";
 
 it("is a shot only when the URL says so", () => {
   expect(["", "?shot", "?shot=1", "?c=Card&shot=1", "?c=shot", "?shots=1"].map(isShot)).toEqual([
@@ -85,4 +85,25 @@ it("shows the busiest part of a canvas too spread out to read whole", () => {
 it("has nothing to show without frames", () => {
   expect(shown([])).toBeNull();
   expect(shown([frame(0, 0, 0, 0)])).toBeNull();
+});
+
+it("never shows more of a canvas than the canvas can zoom out to", () => {
+  // 30 by 6 screens: their frames fill enough of the picture to show all of
+  // them, but only further out than the canvas goes.
+  const grid = Array.from({ length: 180 }, (_, i) => frame((i % 30) * 1540, Math.floor(i / 30) * 1000, 1440, 900));
+  const view = shown(grid)!;
+  expect(view.width).toBeLessThanOrEqual(PICTURE.width / MIN_ZOOM + 1);
+  // So a part of it, all screens: what the canvas shows is what was looked at.
+  expect(view.x).toBeGreaterThan(-1540);
+  expect(view.x + view.width).toBeLessThan(30 * 1540);
+  expect(view.y).toBeLessThanOrEqual(0);
+});
+
+it("leaves out a frame whose place isn't a number", () => {
+  const good = frame(0, 0, 1440, 900);
+  expect(shown([good, frame(Number.NaN, 0, 1440, 900)])).toEqual(shown([good]));
+  expect(shown([good, { x: undefined as unknown as number, y: 0, width: 1440, height: 900 }])).toEqual(shown([good]));
+  expect(shown([frame(0, 0, Number.NaN, 900)])).toBeNull();
+  // Frames so far apart that the distance between them isn't one either.
+  expect(shown([frame(-1e308, 0, 1440, 900), frame(1e308, 0, 1440, 900)])).toBeNull();
 });

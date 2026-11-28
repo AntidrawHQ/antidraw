@@ -7,8 +7,9 @@
 // its canvas.json, not a page to visit: the canvas that shows them is the
 // share page (SHARE_URL_PATTERN, on antidraw.com), which loads canvas.json
 // from here and each component in an iframe of /preview. So / sends visitors
-// to the share page, and canvas.json may be read from any origin. /og.jpg is
-// a picture of that canvas, the site's preview image (see PREVIEW_PATH).
+// to the share page, and canvas.json may be read from any origin.
+// /_antidraw/og.jpg is a picture of that canvas, the site's preview image
+// (see PREVIEW_PATH).
 //
 // Each site gets its own subdomain, so its own origin: one site's code cannot
 // read another's storage, and none of it runs on the product's domain
@@ -126,9 +127,10 @@ let server: SiteServer | undefined;
 // page (og:image) and the app's dashboard. @antidraw/server takes one of each
 // publish soon after it goes live (its services/preview.service.ts), so the
 // live version's may not be there yet: until it is, the last version's is
-// served. The path is the Worker's own, like /: a file a site publishes
-// under this name is not reachable.
-const PREVIEW_PATH = "/og.jpg";
+// served. The path is the Worker's own, like /, under a folder a site's
+// build doesn't have: a site's own /og.jpg, a likely name for a picture of
+// its own, is still the site's.
+const PREVIEW_PATH = "/_antidraw/og.jpg";
 
 const preview = async (request: Request, env: Env, siteId: string, pathname: string) => {
   try {

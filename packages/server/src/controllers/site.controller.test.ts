@@ -1028,6 +1028,7 @@ describe("preview images", () => {
       viewport: { width: 1200, height: 630, deviceScaleFactor: 2 },
       waitForSelector: { selector: "[data-frames-ready]" },
       screenshotOptions: { type: "jpeg" },
+      cacheTTL: 0,
     });
   });
 
@@ -1038,7 +1039,7 @@ describe("preview images", () => {
     await preview(site.id, site.publishId);
     expect(await shotsOf(site.slug)).toHaveLength(2);
 
-    // The app retries a commit whose answer it lost: asked for again, not taken again.
+    // The app retries a commit whose answer it lost: not asked for again.
     expect((await commit(user, site.id, site.publishId)).body.alreadyCommitted).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(await shotsOf(site.slug)).toHaveLength(0);

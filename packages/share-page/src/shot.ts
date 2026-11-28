@@ -45,6 +45,10 @@ export const readyIn = ({
 export type Rect = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
 
+// The canvas zooms out no further than this (Canvas.tsx's minZoom), so no
+// picture is of more of it than that shows.
+export const MIN_ZOOM = 0.05;
+
 // Around the frames when all of them are shown, as a share of their extent.
 const PADDING = 0.06;
 // All of the canvas, when its frames fill at least this much of the picture.
@@ -89,11 +93,21 @@ const some = <T,>(values: T[]) =>
  * that (many frames, or one much taller than the rest) would be a picture of
  * specks, so it shows the busiest part instead, starting at a frame's top
  * left corner: as far in as it takes for frames to fill a fair share of the
- * picture, and never so far that fewer than a few fit across. Null with no
- * frames.
+ * picture, and never so far that fewer than a few fit across. Never further
+ * out than `minZoom`, the furthest the canvas goes: a canvas too wide for
+ * that shows its busiest part too. Null with no frames, or none that are
+ * somewhere (a frame whose place or size isn't a number is left out).
  */
-export const pictureOf = (frames: Rect[], picture: Size): Rect | null => {
-  const sized = frames.filter((frame) => frame.width > 0 && frame.height > 0);
+export const pictureOf = (frames: Rect[], picture: Size, minZoom = MIN_ZOOM): Rect | null => {
+  const sized = frames.filter(
+    (frame) =>
+      Number.isFinite(frame.x) &&
+      Number.isFinite(frame.y) &&
+      Number.isFinite(frame.width) &&
+      Number.isFinite(frame.height) &&
+      frame.width > 0 &&
+      frame.height > 0,
+  );
   if (sized.length === 0 || !(picture.width > 0) || !(picture.height > 0)) return null;
 
   const left = Math.min(...sized.map((f) => f.x));
@@ -119,14 +133,20 @@ export const pictureOf = (frames: Rect[], picture: Size): Rect | null => {
     picture.width / (right - left + 2 * margin),
     picture.height / (bottom - top + 2 * margin),
   );
+  // Frames so far apart that their extent isn't a number.
+  if (!(wholeZoom > 0) || !Number.isFinite(wholeZoom)) return null;
   const whole = viewAt(wholeZoom, left - margin, top - margin);
-  if (covered(sized, whole) >= WHOLE_IS_ENOUGH) return whole;
+  const fitsWhole = wholeZoom >= minZoom;
+  if (fitsWhole && covered(sized, whole) >= WHOLE_IS_ENOUGH) return whole;
 
-  const closest = Math.max(wholeZoom, Math.min(1, picture.width / (FEWEST_ACROSS * median(sized.map((f) => f.width)))));
+  const farthest = Math.max(wholeZoom, minZoom);
+  const closest = Math.max(farthest, Math.min(1, picture.width / (FEWEST_ACROSS * median(sized.map((f) => f.width)))));
   // From the top, then the left: of two parts as busy, the earlier wins.
   const starts = some([...sized].sort((a, b) => a.y - b.y || a.x - b.x));
   let best = whole;
-  for (let zoom = wholeZoom * STEP; ; zoom *= STEP) {
+  // Past the whole canvas, already tried; or from as far out as the canvas
+  // goes, when that isn't far enough to show it all.
+  for (let zoom = fitsWhole ? wholeZoom * STEP : farthest; ; zoom *= STEP) {
     const at = Math.min(zoom, closest);
     // A little of the canvas shows before the frame the view starts at.
     const inset = (picture.width / at) * (PADDING / 2);

@@ -98,9 +98,10 @@ siteController.on(["POST", "PUT"], "/:siteId/publishes/:publishId/:path{.+}", (c
     commit: async () => {
       const result = await commitPublish(db, siteId, publishId, Date.now());
       // It's live: a picture of it is taken for its preview image. Asked for
-      // again when the commit is a retry, in case the first ask was lost;
-      // a publish that has its picture isn't photographed twice.
-      await requestPreview(ctx.env, { siteId, publishId });
+      // once, by the commit that put it live: a commit repeated doesn't ask
+      // again, or each repeat would be another paid capture while the first
+      // is still to come (or never will).
+      if (!result.alreadyCommitted) await requestPreview(ctx.env, { siteId, publishId });
       return result;
     },
   });
