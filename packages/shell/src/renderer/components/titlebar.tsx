@@ -8,6 +8,7 @@ import { useUpdatePrompt } from "@/renderer/hooks/use-update-prompt";
 import { useUpdateStore } from "@/renderer/store/update";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { closePublished, showDashboard, useCloseWorkspace, useWorkspaces } from "@/renderer/lib/workspace-ops";
+import { track } from "@/renderer/lib/analytics";
 import { cn } from "@/renderer/lib/utils";
 import { setTitlebarSlot } from "@/renderer/published/titlebar-slot";
 
@@ -130,7 +131,13 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
                 <AvatarIcon name={activeWorkspace.name} size={16} />
               </span>
               <span className="max-w-[180px] truncate">{activeWorkspace.name}</span>
-              <CloseTab shown={!dashboardShown} onClose={() => void closeWorkspace()} />
+              <CloseTab
+                shown={!dashboardShown}
+                onClose={() => {
+                  track("tab_closed", { tab: "workspace", workspace_id: activeWorkspace.id });
+                  void closeWorkspace();
+                }}
+              />
             </Tab>
           )}
           {/* In the workspace's place, never beside it. */}
@@ -140,7 +147,13 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
                 {ic.eye}
               </Svg>
               <span className="max-w-[180px] truncate">{publishedSite.title}</span>
-              <CloseTab shown={!dashboardShown} onClose={closePublished} />
+              <CloseTab
+                shown={!dashboardShown}
+                onClose={() => {
+                  track("tab_closed", { tab: "published", site_id: publishedSite.id });
+                  closePublished();
+                }}
+              />
             </Tab>
           )}
         </div>

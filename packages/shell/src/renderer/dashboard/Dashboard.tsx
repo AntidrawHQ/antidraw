@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Tabs } from "radix-ui";
 import { create } from "zustand";
@@ -183,7 +183,10 @@ const Published = ({ query, onFork }: { query: string; onFork: (site: PublishedS
           <SignInPanel
             state={state}
             linked={linked}
-            onSignIn={() => signIn.mutate(undefined, { onSuccess: () => setLinked(true) })}
+            onSignIn={() => {
+              track("cloud_sign_in_clicked", { from: "dashboard" });
+              signIn.mutate(undefined, { onSuccess: () => setLinked(true) });
+            }}
             // The browser has the sign-in; this ends the wait for it.
             onCancel={() => cancelSignIn.mutate()}
           />
@@ -228,11 +231,15 @@ const Sites = ({ query, onFork }: { query: string; onFork: (site: PublishedSite)
 
   if (items.length === 0) return <Notice>{q ? `Nothing matches “${query}”.` : "Nothing published yet."}</Notice>;
   const List = view === "grid" ? PublishedCards : PublishedRows;
-  return <List items={items} onOpen={(site) => void openPublished(site)} onFork={onFork} />;
+  const open = (site: PublishedSite) => {
+    track("published_site_opened", { site_id: site.id, version: site.version, forkable: site.forkable });
+    void openPublished(site);
+  };
+  return <List items={items} onOpen={open} onFork={onFork} />;
 };
 
 export const Dashboard = () => {
-  const { data: workspaces = [] } = useWorkspaces();
+  const { data: workspaces = [], isSuccess: listed } = useWorkspaces();
   const switchWorkspace = useSwitchWorkspace();
   const { sort, setSort, setSection, view, setView } = useDashboardStore();
   // Published is there where Publish is: for the accounts the server lets in.
@@ -250,6 +257,20 @@ export const Dashboard = () => {
   const { fork, dialog: forkDialog } = useFork();
   // Delete is held back for now; the dialog below is ready for it.
   // const [deleting, setDeleting] = useState<WorkspaceWithThumbnail | null>(null);
+
+  // Each time it's shown (it's unmounted under the other tab), once the
+  // workspaces are listed: how many there are is part of what's counted.
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (!listed || viewed.current) return;
+    viewed.current = true;
+    track("dashboard_viewed", { section, workspace_count: workspaces.length });
+  }, [listed, section, workspaces.length]);
+  // A search, once per time something's typed into an empty field.
+  const searchQuery = (next: string) => {
+    if (!query.trim() && next.trim()) track("dashboard_searched", { section });
+    setQuery(next);
+  };
 
   const q = query.trim().toLowerCase();
   const items = useMemo(
@@ -274,6 +295,7 @@ export const Dashboard = () => {
       asChild
       value={section}
       onValueChange={(to) => {
+        track("dashboard_section_selected", { section: to });
         setSection(to as Section);
         setQuery("");
         setSelected(null);
@@ -292,11 +314,17 @@ export const Dashboard = () => {
             section={section}
             counts={{ local: workspaces.length, published: sites?.length }}
             query={query}
-            onQuery={setQuery}
+            onQuery={searchQuery}
             sort={sort}
-            onSort={setSort}
+            onSort={(next) => {
+              if (next !== sort) track("dashboard_sorted", { sort: next });
+              setSort(next);
+            }}
             view={view}
-            onView={setView}
+            onView={(next) => {
+              if (next !== view) track("dashboard_view_changed", { view: next });
+              setView(next);
+            }}
             onNew={() => setCreating(true)}
           />
         </div>

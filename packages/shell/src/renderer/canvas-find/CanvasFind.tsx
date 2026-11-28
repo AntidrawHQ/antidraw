@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useFocusComponent } from "@/renderer/canvas/Canvas";
 import { useDesignStore } from "@/renderer/design/store";
+import { track } from "@/renderer/lib/analytics";
 import { CoversCanvas } from "@/renderer/lib/thumbnail";
 import { cn } from "@/renderer/lib/utils";
 import { ComponentSearch } from "./ComponentSearch";
@@ -39,7 +40,10 @@ export const CanvasFind = ({
       if (input) {
         input.focus();
         input.select();
-      } else setOpen(true);
+      } else {
+        track("canvas_find_opened", { frame_count: components.length });
+        setOpen(true);
+      }
     },
     { enabled: !keysOff },
   );
@@ -97,7 +101,16 @@ export const CanvasFind = ({
       <ComponentSearch
         components={names}
         initialQuery={lastQuery.current}
-        onGoTo={(name) => focusComponent(name, { duration: 0 })}
+        onGoTo={(name, how) => {
+          track("canvas_find_went_to", {
+            rank: how.rank,
+            match_count: how.matches,
+            query_length: how.queryLength,
+            frame_count: components.length,
+            via: how.via,
+          });
+          focusComponent(name, { duration: 0 });
+        }}
         onClose={close}
       />
     </div>

@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   publishWorkspace: vi.fn(),
 }));
 vi.mock("@/renderer/lib/api", () => api);
+const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("@/renderer/lib/analytics", () => analytics);
 
 const chat = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("@/renderer/hooks/use-send-to-chat", () => ({ useSendToChat: () => ({ send: chat.send, isPending: false }) }));
@@ -1055,4 +1057,36 @@ it("goes to sign-in when a run started before a switch away and back finds the s
         ],
       }
     `);
+});
+
+it("counts Ask agent and Try again with the failure they're for", async () => {
+  api.getAccount.mockResolvedValue(ok(ADA));
+  api.publishWorkspace.mockImplementation(() =>
+    play(
+      { type: "step", step: "runtime" },
+      { type: "step", step: "build" },
+      { type: "error", code: "BUILD_FAILED", message: "Couldn't build the workspace." },
+    ),
+  );
+  analytics.track.mockClear();
+  await render();
+  await publish();
+  await click(inPanel(/Ask agent/));
+  await click(inPanel(/Try again/));
+  await settle();
+  const ours = new Set(["publish_ask_agent_clicked", "publish_retried"]);
+  expect(analytics.track.mock.calls.filter(([event]) => ours.has(event))).toEqual([
+    ["publish_ask_agent_clicked", { workspace_id: "w1", failure: "BUILD_FAILED", step: "build" }],
+    ["publish_retried", { workspace_id: "w1", failure: "BUILD_FAILED" }],
+  ]);
+});
+
+it("counts a sign-in started from Publish", async () => {
+  analytics.track.mockClear();
+  await render();
+  await publish();
+  await click(inPanel(/Sign in with Google/));
+  expect(analytics.track.mock.calls.filter(([event]) => event === "cloud_sign_in_clicked")).toEqual([
+    ["cloud_sign_in_clicked", { from: "publish" }],
+  ]);
 });

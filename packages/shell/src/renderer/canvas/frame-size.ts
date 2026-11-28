@@ -6,6 +6,12 @@ import { Laptop, Monitor, Smartphone, Tablet } from "lucide-react";
 export type PresetId = "mobile" | "tablet" | "laptop" | "desktop";
 export type Preset = { id: PresetId; label: string; w: number; h: number; Icon: typeof Smartphone };
 
+// What one time in the size menu did (open to close, with something changed):
+// the controls used, and where the frame ended (a preset, or Custom, and
+// whether its height is Auto). For a host that counts it.
+export type SizeControl = "preset" | "width" | "height" | "swap";
+export type FrameSizeSet = { controls: SizeControl[]; preset: PresetId | null; auto: boolean };
+
 export const PRESETS: Preset[] = [
   { id: "mobile", label: "Mobile", w: 390, h: 844, Icon: Smartphone },
   { id: "tablet", label: "Tablet", w: 768, h: 1024, Icon: Tablet },

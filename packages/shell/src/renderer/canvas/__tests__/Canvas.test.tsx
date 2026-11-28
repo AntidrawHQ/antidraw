@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import type { CanvasControls, FrameLayer, FrameLayout } from "../Canvas";
+import type { FrameSizeSet } from "../frame-size";
 
 // The shared canvas in jsdom, as the shell and the share page render it: what
 // each frame loads, which messages may size a frame, and where layout changes go.
@@ -53,7 +54,7 @@ async function renderCanvas(
     components?: { name: string }[];
     savedLayouts?: FrameLayout[];
     strict?: boolean;
-    sizeMenu?: boolean | { Covers?: ComponentType };
+    sizeMenu?: boolean | { Covers?: ComponentType; onSized?: (set: FrameSizeSet) => void };
     children?: ReactNode;
   } = {},
 ) {
@@ -560,6 +561,29 @@ it("says the canvas is covered while a frame's size menu is open, with the host'
   const closed = covering;
   await act(async () => sizeTrigger().click());
   expect({ closed, open: covering > 0 }).toEqual({ closed: 0, open: true });
+});
+
+it("tells the host once per time in the size menu what it did, and nothing for a look", async () => {
+  const onSized = vi.fn();
+  await renderCanvas(undefined, undefined, { sizeMenu: { onSized } });
+  await select("Card");
+  // Opened and closed, nothing changed.
+  await act(async () => sizeTrigger().click());
+  await act(async () => sizeTrigger().click());
+  const afterLook = onSized.mock.calls.length;
+  // Tablet, then turned on its side, in one go.
+  await act(async () => sizeTrigger().click());
+  const option = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(label))!;
+  await act(async () => option("Tablet").click());
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Swap width and height"]')!.click());
+  const whileOpen = onSized.mock.calls.length;
+  await act(async () => sizeTrigger().click());
+  expect({ afterLook, whileOpen, calls: onSized.mock.calls }).toEqual({
+    afterLook: 0,
+    whileOpen: 0,
+    calls: [[{ controls: ["preset", "swap"], preset: "tablet", auto: false }]],
+  });
 });
 
 it("draws the size menu outside the canvas, so the keys pressed in it aren't the canvas's", async () => {

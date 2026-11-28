@@ -249,6 +249,7 @@ const WorkspacePublishButton = ({
   const askAgent = () => {
     const failed = usePublishStore.getState().runs[workspaceId];
     if (!failed?.failure || failed.sentToClaude) return;
+    track("publish_ask_agent_clicked", { workspace_id: workspaceId, failure: failed.failure.kind, step: failed.failure.step });
     const { name } = failed.site;
     setSentToAgent(workspaceId, failed.id, true);
     sendToChat
@@ -273,6 +274,7 @@ const WorkspacePublishButton = ({
   const signIn = () => {
     // aria-disabled, not disabled, while waiting: the button keeps focus.
     if (!canAct()) return;
+    track("cloud_sign_in_clicked", { from: "publish" });
     clear();
     setSignInError(null);
     setSignInStep("waiting");
@@ -460,7 +462,11 @@ const WorkspacePublishButton = ({
                         track("publish_clicked", { workspace_id: workspaceId });
                         void start();
                       },
-                      onRetry: () => void start(),
+                      onRetry: () => {
+                        const failure = usePublishStore.getState().runs[workspaceId]?.failure;
+                        track("publish_retried", { workspace_id: workspaceId, failure: failure?.kind ?? null });
+                        void start();
+                      },
                       onAskClaude: askAgent,
                       onCopyLink: () => track("publish_link_copied", { workspace_id: workspaceId }),
                     }}

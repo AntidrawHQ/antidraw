@@ -3,7 +3,7 @@ import { Code, RefreshCw, Maximize2 } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { cn } from "@/renderer/lib/utils";
 import { SizeMenu } from "./SizeMenu";
-import type { FrameSize } from "./frame-size";
+import type { FrameSize, FrameSizeSet } from "./frame-size";
 import type { ComponentType } from "react";
 
 const spring = { type: "spring" as const, stiffness: 800, damping: 40, mass: 0.4 };
@@ -65,6 +65,8 @@ type PillToggleToolbarProps = {
     huggedHeight: () => number;
     // Rendered in the menu while it's open (Canvas's sizeMenu).
     Covers?: ComponentType;
+    // What a time in the menu did (Canvas's sizeMenu).
+    onSized?: (set: FrameSizeSet) => void;
   };
 };
 
@@ -124,6 +126,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                             onSizeChange={size.onChange}
                             huggedHeight={size.huggedHeight}
                             Covers={size.Covers}
+                            onSized={size.onSized}
                           />
                           <Divider className="mx-1.5" />
                         </>
