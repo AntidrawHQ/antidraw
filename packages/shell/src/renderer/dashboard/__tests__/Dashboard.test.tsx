@@ -31,6 +31,13 @@ const api = vi.hoisted(() => ({
   publishWorkspace: vi.fn(),
 }));
 vi.mock("@/renderer/lib/api", () => api);
+// A thumbnail capture the test holds open, as one waiting on main's
+// capturePage would be; with none held, the real flush.
+const thumbnail = vi.hoisted(() => ({ held: null as Promise<void> | null }));
+vi.mock("@/renderer/lib/thumbnail", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/renderer/lib/thumbnail")>();
+  return { ...actual, flushThumbnail: () => thumbnail.held ?? actual.flushThumbnail() };
+});
 // The titlebar's own, each with a test of its own.
 vi.mock("@/renderer/components/McpSetup", () => ({ McpSetup: () => <span>MCP</span> }));
 vi.mock("@/renderer/components/PublishButton", () => ({ PublishButton: () => <span>Publish</span> }));
@@ -148,6 +155,7 @@ beforeEach(() => {
   fetched.length = 0;
 });
 afterEach(async () => {
+  thumbnail.held = null;
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
@@ -350,7 +358,7 @@ it("opens a workspace in the one tab on a double click, in place of the one ther
   steps["Dashboard tab"] = { ...screen(), open: store.getState().activeWorkspaceId };
 
   await click(row("Paper Shaders"));
-  steps["a click selects"] = { ...screen(), selected: row("Paper Shaders").className.includes("ring-1") };
+  steps["a click selects"] = { ...screen(), selected: selectedRows() };
 
   await fire(row("Paper Shaders"), "dblclick");
   steps["a double click opens"] = {
@@ -377,7 +385,9 @@ it("opens a workspace in the one tab on a double click, in place of the one ther
       },
       "a click selects": {
         "dashboard": true,
-        "selected": true,
+        "selected": [
+          "Paper Shaders",
+        ],
         "tabs": [
           "● Dashboard",
           "○ Twitter Videos",
@@ -710,6 +720,79 @@ it("closes the tab onto the dashboard, stopping its dev server", async () => {
   `);
 });
 
+it("closes only the workspace asked to close: one opened while the close waits on its thumbnail stays", async () => {
+  const store = await launch("w-videos");
+  let capture = () => {};
+  thumbnail.held = new Promise((resolve) => (capture = resolve));
+  await click(button(/^Close tab$/));
+  // An agent's open_workspace, meanwhile.
+  act(() => store.setState({ activeWorkspaceId: "w-shaders", dashboardShown: false }));
+  await act(async () => capture());
+  await settle();
+  expect({
+    ...screen(),
+    open: store.getState().activeWorkspaceId,
+    stopped: api.stopDevServer.mock.calls.flat(),
+    saved: saved(),
+  }).toMatchInlineSnapshot(`
+    {
+      "dashboard": false,
+      "open": "w-shaders",
+      "saved": [],
+      "stopped": [],
+      "tabs": [
+        "○ Dashboard",
+        "● Paper Shaders",
+      ],
+      "workspaceControls": true,
+    }
+  `);
+});
+
+it("leaves the canvas its keys on the way back from the dashboard: the tab clicked doesn't keep focus", async () => {
+  await launch("w-videos");
+  const [dashboardTab, workspaceTab] = document.querySelectorAll<HTMLElement>('[role="tab"]');
+  // As a click does in Chromium; jsdom's click() doesn't focus.
+  dashboardTab!.focus();
+  await click(dashboardTab!);
+  workspaceTab!.focus();
+  await click(workspaceTab!);
+  expect({ ...screen(), focus: document.activeElement === document.body ? "body" : text(document.activeElement) })
+    .toMatchInlineSnapshot(`
+      {
+        "dashboard": false,
+        "focus": "body",
+        "tabs": [
+          "○ Dashboard",
+          "● Twitter Videos",
+        ],
+        "workspaceControls": true,
+      }
+    `);
+});
+
+it("leaves the canvas its keys when something else brings it back from under the Dashboard tab", async () => {
+  const store = await launch("w-videos");
+  const [dashboardTab] = document.querySelectorAll<HTMLElement>('[role="tab"]');
+  dashboardTab!.focus();
+  await click(dashboardTab!);
+  // An agent's focus_component, or a frame window's Show.
+  act(() => store.setState({ dashboardShown: false }));
+  await settle();
+  expect({ ...screen(), focus: document.activeElement === document.body ? "body" : text(document.activeElement) })
+    .toMatchInlineSnapshot(`
+      {
+        "dashboard": false,
+        "focus": "body",
+        "tabs": [
+          "○ Dashboard",
+          "● Twitter Videos",
+        ],
+        "workspaceControls": true,
+      }
+    `);
+});
+
 // Delete is held back for now (Dashboard.tsx).
 it.skip("deletes a workspace from its menu once confirmed, closing its tab first if it's the one open", async () => {
   const store = await launch("w-videos");
@@ -971,7 +1054,7 @@ it("opens a published site view-only in the one tab, in place of the workspace t
           "● Paper Shaders",
         ],
         "viewer": {
-          "bar": "Paper ShadersView onlyALPublished by Ada Lovelace · v5 · 2 hours ago Copy link",
+          "bar": "Paper ShadersView onlyPublished · v5 · 2 hours ago Copy link",
           "controls": [
             "Copy link",
           ],

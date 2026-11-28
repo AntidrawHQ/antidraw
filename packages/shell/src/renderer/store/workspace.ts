@@ -27,6 +27,11 @@ type WorkspaceStore = {
   // Folded away with Mod+B; picking a panel unfolds it.
   sidePanelOpen: boolean;
   toggleSidePanel: () => void;
+  // Mod+\ hides the chrome around the canvas, as Figma's Show/Hide UI: the
+  // icon strip, the side panel, the right panel and the tool rail. Each keeps
+  // its own open or folded state under it, and is as it was when shown again.
+  uiHidden: boolean;
+  setUiHidden: (hidden: boolean) => void;
   focusComponentName: string | null;
   // Whether the canvas goes to it at once (jump) rather than gliding there.
   focusJump: boolean;
@@ -49,13 +54,18 @@ export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
       activeConversationId: id,
       activeSidePanel: "chat",
       sidePanelOpen: true,
+      uiHidden: false,
       conversationShown: s.conversationShown + 1,
     })),
   conversationShown: 0,
   activeSidePanel: "chat",
-  setActiveSidePanel: (panel) => set({ activeSidePanel: panel, sidePanelOpen: true }),
+  setActiveSidePanel: (panel) => set({ activeSidePanel: panel, sidePanelOpen: true, uiHidden: false }),
   sidePanelOpen: true,
-  toggleSidePanel: () => set((s) => ({ sidePanelOpen: !s.sidePanelOpen })),
+  // With the chrome hidden, Mod+B brings it back with the side panel open.
+  toggleSidePanel: () =>
+    set((s) => (s.uiHidden ? { uiHidden: false, sidePanelOpen: true } : { sidePanelOpen: !s.sidePanelOpen })),
+  uiHidden: false,
+  setUiHidden: (hidden) => set({ uiHidden: hidden }),
   focusComponentName: null,
   focusJump: false,
   setFocusComponentName: (name, jump = false) => set({ focusComponentName: name, focusJump: jump }),
