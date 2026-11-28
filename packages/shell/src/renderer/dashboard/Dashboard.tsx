@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Tabs } from "radix-ui";
 import { create } from "zustand";
-import type { WorkspaceWithThumbnail } from "@/main/api";
+import type { PublishedSite, WorkspaceWithThumbnail } from "@/main/api";
 import { CreateWorkspaceDialog } from "@/renderer/components/CreateWorkspaceDialog";
 import { Button } from "@/renderer/components/ui/button";
 import {
@@ -34,6 +35,7 @@ import { Header, type Section, type View } from "./Header";
 import { GridCards, ListRows, SORTERS, type Sort } from "./LocalList";
 import { PublishedCards, PublishedRows } from "./PublishedList";
 import { Btn } from "./kit";
+import { SignInPanel, type SignInState } from "./SignInPanel";
 
 // The Dashboard tab: the workspaces on this Mac (Local), and what the account
 // has published (Published, where publishing is on). Opening one puts it in
@@ -148,14 +150,58 @@ const Notice = ({ children, action }: { children: React.ReactNode; action?: Reac
   </div>
 );
 
-// The Published section: the account's sites, or why there's no list.
-const Published = ({ query }: { query: string }) => {
-  const { data: sites, error, isPending, refetch, isFetching } = usePublishedSites();
-  const openPublished = useOpenPublished();
-  const { fork, dialog } = useFork();
-  const view = useDashboardStore((s) => s.view);
+// How long "Connected" shows, once signed in, before the list.
+const CONNECTED_MS = 700;
+
+// The Published section: signed out, the sign-in panel; then the account's
+// sites, or why there's no list.
+const Published = ({ query, onFork }: { query: string; onFork: (site: PublishedSite) => void }) => {
+  const { error } = usePublishedSites();
   const signIn = useSignIn();
   const cancelSignIn = useCancelSignIn();
+  const [linked, setLinked] = useState(false);
+  useEffect(() => {
+    if (!linked) return;
+    const timer = setTimeout(() => setLinked(false), CONNECTED_MS);
+    return () => clearTimeout(timer);
+  }, [linked]);
+
+  // Held through "Connected", while the list is asked for again under it.
+  const signedOut = linked || error?.code === "SIGNED_OUT";
+  const state: SignInState =
+    signIn.isPending || linked
+      ? "waiting"
+      : signIn.error && signIn.error.code !== "CANCELLED"
+        ? "error"
+        : "signedOut";
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {signedOut ? (
+        // There at once, with no entry; it fades out as the list comes.
+        <motion.div key="signin" exit={{ opacity: 0, transition: { duration: 0.12 } }}>
+          <SignInPanel
+            state={state}
+            linked={linked}
+            onSignIn={() => signIn.mutate(undefined, { onSuccess: () => setLinked(true) })}
+            // The browser has the sign-in; this ends the wait for it.
+            onCancel={() => cancelSignIn.mutate()}
+          />
+        </motion.div>
+      ) : (
+        <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+          <Sites query={query} onFork={onFork} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+// The account's sites, or why there's no list.
+const Sites = ({ query, onFork }: { query: string; onFork: (site: PublishedSite) => void }) => {
+  const { data: sites, error, isPending, refetch, isFetching } = usePublishedSites();
+  const openPublished = useOpenPublished();
+  const view = useDashboardStore((s) => s.view);
 
   const q = query.trim().toLowerCase();
   const items = useMemo(
@@ -164,31 +210,6 @@ const Published = ({ query }: { query: string }) => {
   );
 
   if (isPending) return <Notice>Loading…</Notice>;
-
-  if (error?.code === "SIGNED_OUT") {
-    return (
-      <Notice
-        action={
-          signIn.isPending ? (
-            // The browser has the sign-in; this ends the wait for it.
-            <Btn kind="outline" onClick={() => cancelSignIn.mutate()}>
-              Cancel
-            </Btn>
-          ) : (
-            <Btn kind="secondary" onClick={() => signIn.mutate()}>
-              Sign in
-            </Btn>
-          )
-        }
-      >
-        {signIn.isPending
-          ? "Finish signing in in your browser."
-          : signIn.error && signIn.error.code !== "CANCELLED"
-            ? signIn.error.message
-            : "Sign in to see what you've published."}
-      </Notice>
-    );
-  }
   if (error?.code === "PUBLISH_DISABLED") return <Notice>Publishing isn't available yet.</Notice>;
   // The list it had stays up over a failed refresh.
   if (error && !sites) {
@@ -207,12 +228,7 @@ const Published = ({ query }: { query: string }) => {
 
   if (items.length === 0) return <Notice>{q ? `Nothing matches “${query}”.` : "Nothing published yet."}</Notice>;
   const List = view === "grid" ? PublishedCards : PublishedRows;
-  return (
-    <>
-      <List items={items} onOpen={(site) => void openPublished(site)} onFork={fork} />
-      {dialog}
-    </>
-  );
+  return <List items={items} onOpen={(site) => void openPublished(site)} onFork={onFork} />;
 };
 
 export const Dashboard = () => {
@@ -228,6 +244,10 @@ export const Dashboard = () => {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // A fork's dialog is the dashboard's, not the Published section's: what
+  // the fork finds can take the section away (signed out, or publishing off
+  // for the account), and the dialog has to stay to say so.
+  const { fork, dialog: forkDialog } = useFork();
   // Delete is held back for now; the dialog below is ready for it.
   // const [deleting, setDeleting] = useState<WorkspaceWithThumbnail | null>(null);
 
@@ -284,7 +304,7 @@ export const Dashboard = () => {
           {/* Not a stop for Tab itself: its rows are. */}
           <Tabs.Content value={section} tabIndex={-1} className={cn(COLUMN, "pb-16 outline-none")} onClick={deselect}>
             {section === "published" ? (
-              <Published query={query} />
+              <Published query={query} onFork={fork} />
             ) : items.length === 0 ? (
               <Notice>{q ? `Nothing matches “${query}”.` : "No workspaces yet."}</Notice>
             ) : view === "grid" ? (
@@ -308,6 +328,7 @@ export const Dashboard = () => {
         </div>
 
         <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
+        {forkDialog}
         {/* <DeleteWorkspaceDialog workspace={deleting} onClose={() => setDeleting(null)} /> */}
       </main>
     </Tabs.Root>

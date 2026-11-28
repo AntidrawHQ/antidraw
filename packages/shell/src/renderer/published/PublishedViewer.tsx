@@ -15,7 +15,7 @@ import { useForkSiteFlow, type WorkspaceFlowStatus } from "@/renderer/lib/use-cr
 import { cn } from "@/renderer/lib/utils";
 import { useSwitchWorkspace } from "@/renderer/lib/workspace-ops";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { NOT_FORKABLE } from "./Fork";
+import { FINAL, NOT_FORKABLE } from "./Fork";
 import { useTitlebarSlot } from "./titlebar-slot";
 
 // A published site in the window's tab: its canvas and nothing to change it
@@ -298,7 +298,9 @@ const FORKED_MS = 600;
 // dialog is: until it's done or has failed, nothing else can be used, the
 // titlebar's tabs included. So the site can't be left, or another put in its
 // place, under a fork of it; and nor can a coding agent outside the app do it
-// (forkUnderWay, lib/outside-agent.ts). The fork's outcome lands here.
+// (forkUnderWay, lib/outside-agent.ts). The fork's outcome lands here. Until
+// the workspace is being saved, Cancel stops it, as the rows' fork dialog has
+// it (Fork.tsx).
 const ForkCard = ({
   container,
   site,
@@ -306,6 +308,7 @@ const ForkCard = ({
   failedStep,
   errorMessage,
   onRetry,
+  onCancel,
   onClose,
   onClosed,
 }: {
@@ -314,7 +317,10 @@ const ForkCard = ({
   status: WorkspaceFlowStatus<ForkStatus>;
   failedStep: ForkStatus | null;
   errorMessage: string | null;
-  onRetry: () => void;
+  // None for a failure another try won't get past (signed out, say).
+  onRetry?: () => void;
+  // None once there's nothing left to stop.
+  onCancel?: () => void;
   onClose: () => void;
   // Where the keys go once it's put away: it has no trigger of its own.
   onClosed: () => void;
@@ -325,7 +331,7 @@ const ForkCard = ({
     status === "done"
       ? steps.length
       : steps.findIndex((step) => step.key === (failed ? failedStep : status));
-  // Only once it has failed: there's no stopping a fork under way.
+  // Only once it has failed: one under way is stopped with Cancel.
   const closeIfFailed = (e: Event) => !failed && e.preventDefault();
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && failed && onClose()}>
@@ -399,15 +405,25 @@ const ForkCard = ({
                   {errorMessage ?? "The fork didn't finish."}
                 </p>
                 <div className="mt-4 flex justify-end gap-2">
-                  <Btn kind="ghost" small onClick={onClose}>
+                  {/* Where the keys go once it has failed, with no Try again. */}
+                  <Btn kind="ghost" small autoFocus={!onRetry} onClick={onClose}>
                     Close
                   </Btn>
                   {/* Where the keys go once it has failed. */}
-                  <Btn kind="secondary" small autoFocus onClick={onRetry}>
-                    Try again
-                  </Btn>
+                  {onRetry && (
+                    <Btn kind="secondary" small autoFocus onClick={onRetry}>
+                      Try again
+                    </Btn>
+                  )}
                 </div>
               </>
+            )}
+            {!failed && onCancel && (
+              <div className="mt-4 flex justify-end">
+                <Btn kind="outline" small onClick={onCancel}>
+                  Cancel
+                </Btn>
+              </div>
             )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Overlay>
@@ -428,7 +444,7 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
   const forkedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(forkedTimer.current), []);
   const switchWorkspace = useSwitchWorkspace();
-  const { status, errorMessage, failedStep, isCreating, start, reset } = useForkSiteFlow({
+  const { status, errorMessage, errorCode, failedStep, isCreating, start, reset, cancel } = useForkSiteFlow({
     onSuccess: (workspace) => {
       // The last step seen done, then the fork in the site's place.
       forkedTimer.current = setTimeout(() => {
@@ -468,6 +484,14 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
     reset();
   };
 
+  // Main stops it and removes what it had made. By the time the workspace is
+  // being saved it's as good as made, so there's nothing left to cancel.
+  const cancellable = isCreating && status !== "SAVING_WORKSPACE";
+  const stop = () => {
+    cancel();
+    setForked(null);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#282828] font-sans antialiased">
       {/* No bar of its own: the tab names the site, and the rest is on the
@@ -496,7 +520,8 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
             status={status}
             failedStep={failedStep}
             errorMessage={errorMessage}
-            onRetry={() => !isCreating && start(forked.id)}
+            onRetry={errorCode && FINAL.has(errorCode) ? undefined : () => !isCreating && start(forked.id)}
+            onCancel={cancellable ? stop : undefined}
             onClose={close}
             onClosed={() => forkButton.current?.focus()}
           />

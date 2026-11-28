@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { fit, type Box } from "../crop";
+import { withCanvasWidth } from "@/main/services/thumbnail.service";
+import { canvasWidthOf, fit, framesIn, type Box } from "../crop";
 
 // The part of a capture a thumbnail shows, for a 96×60 tile (the list's).
 const TILE = 96 / 60;
@@ -66,4 +67,76 @@ it("shows the frames with a margin, in the tile's shape, about their middle", ()
       },
     }
   `);
+});
+
+// A capture as read, 160 pixels wide, of a canvas `width` × `height` CSS pixels: its grey, and white where `rects`
+// (in CSS pixels) are.
+const READ = 160;
+type Rect = [x: number, y: number, width: number, height: number];
+const capture = (width: number, height: number, rects: Rect[]) => {
+  const css = READ / width;
+  const h = Math.round(height * css);
+  const data = new Uint8ClampedArray(READ * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < READ; x++) {
+      const on = rects.some(([rx, ry, rw, rh]) => x >= rx * css && x < (rx + rw) * css && y >= ry * css && y < (ry + rh) * css);
+      data.set(on ? [255, 255, 255, 255] : [40, 40, 40, 255], (y * READ + x) * 4);
+    }
+  return { data, h, css };
+};
+// The canvas's controls on a canvas `width` × `height`: the tools, the panel toggle and the minimap.
+const controls = (width: number, height: number): Rect[] => [
+  [15, 15, 40, 108],
+  [width - 48, 16, 32, 32],
+  [width - 195, height - 135, 180, 120],
+];
+// The frames found, in the canvas's CSS pixels.
+const found = (width: number, height: number, frames: Rect[]) => {
+  const { data, h, css } = capture(width, height, [...controls(width, height), ...frames]);
+  const box = framesIn(data, READ, h, width);
+  return box && [box.x, box.y, box.width, box.height].map((n, i) => Math.round((n * (i % 2 ? h : READ)) / css));
+};
+
+it("finds the frames and not the canvas's controls, however wide the canvas", () => {
+  expect({
+    // The default window's: 900 wide, less the icon strip and the chat.
+    narrow: found(350, 600, [[120, 250, 110, 100]]),
+    // A canvas as wide as a capture.
+    "as wide as a capture": found(640, 500, [[200, 150, 240, 200]]),
+    // A wide one: a frame towards the minimap's corner, but clear of it.
+    wide: found(1800, 1000, [[1300, 700, 250, 250]]),
+    // Nothing but the controls.
+    empty: found(350, 600, []),
+  }).toMatchInlineSnapshot(`
+    {
+      "as wide as a capture": [
+        200,
+        152,
+        240,
+        200,
+      ],
+      "empty": null,
+      "narrow": [
+        120,
+        252,
+        112,
+        98,
+      ],
+      "wide": [
+        1305,
+        709,
+        248,
+        248,
+      ],
+    }
+  `);
+});
+
+it("reads the canvas's width from the comment main writes into the capture, and takes a capture's width without one", async () => {
+  // SOI, then an APP0 segment and the image data's start, as a JPEG has them.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xda, 0x00, 0x02]);
+  expect({
+    written: await canvasWidthOf(new Blob([withCanvasWidth(jpeg, 351.6)])),
+    none: await canvasWidthOf(new Blob([jpeg])),
+  }).toEqual({ written: 352, none: 640 });
 });
