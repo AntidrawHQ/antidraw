@@ -7,6 +7,7 @@ import { requireFeature } from "../lib/features";
 import { requireBearer, type AuthedEnv } from "../lib/require-session";
 import { respond, respondError } from "../lib/respond";
 import { siteStore } from "../lib/site-store";
+import { requestPreview } from "../services/preview.service";
 import { commitPublish, createSite, listPublishedSites, ownsSite, startPublish } from "../services/site.service";
 import { endSourcePush, forkAccess, hasSourceCommit, sourceAccess } from "../services/source.service";
 
@@ -119,6 +120,14 @@ siteController.on(["POST", "PUT"], "/:siteId/publishes/:publishId/:path{.+}", (c
   const { siteId, publishId, path } = ctx.req.param();
   const db = getDb(ctx.env);
   return handleUpload(siteStore(ctx.env), ctx.req.raw, { site: siteId, publishId, path }, {
-    commit: () => commitPublish(db, siteId, publishId, Date.now()),
+    commit: async () => {
+      const result = await commitPublish(db, siteId, publishId, Date.now());
+      // It's live: a picture of it is taken for its preview image. Asked for
+      // once, by the commit that put it live: a commit repeated doesn't ask
+      // again, or each repeat would be another paid capture while the first
+      // is still to come (or never will).
+      if (!result.alreadyCommitted) await requestPreview(ctx.env, { siteId, publishId });
+      return result;
+    },
   });
 });
