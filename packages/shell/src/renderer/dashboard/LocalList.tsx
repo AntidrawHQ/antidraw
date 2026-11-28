@@ -323,6 +323,7 @@ export const cardKeys = (e: KeyboardEvent<HTMLElement>) => {
   e.preventDefault();
   // ↓ from the row above a short last row goes to its last card; past either end, nowhere.
   if (to < 0) return;
+  if (e.key === "ArrowDown" && Math.floor(at / across) === Math.floor((cards.length - 1) / across)) return;
   cards[Math.min(to, cards.length - 1)]?.focus();
 };
 
