@@ -16,6 +16,7 @@ import {
   getComponentSource,
   type FrameLayoutData,
 } from "@/renderer/lib/api";
+import { layoutData } from "@/renderer/lib/frame-layout-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { track } from "@/renderer/lib/analytics";
 import { centredOn, copyName, offsetBy, PASTE_OFFSET } from "./frames";
@@ -123,7 +124,7 @@ export const useFrameEdits = (workspaceId: string) => {
       const saved = queryClient.getQueryData<FrameLayoutData[]>(layoutsKey) ?? [];
       queryClient.setQueryData<FrameLayoutData[]>(layoutsKey, [
         ...saved.filter((l) => !gone.has(l.componentName)),
-        ...layouts.map((l) => ({ ...l, workspaceId })),
+        ...layouts.map((l) => layoutData(workspaceId, l)),
       ]);
       return saved.filter((l) => gone.has(l.componentName));
     };

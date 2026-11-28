@@ -24,6 +24,7 @@ import {
   useEffect,
   useRef,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -31,6 +32,7 @@ import { cn } from "@/renderer/lib/utils";
 import { useMountEffect } from "@/renderer/hooks/use-mount-effect";
 import { PrioritySemaphore } from "./semaphore";
 import { PillToggleToolbar } from "./PillToggleToolbar";
+import { clampSize, type FrameSize } from "./frame-size";
 
 // The canvas is shared by the shell and the published viewer, so nothing in
 // this folder reaches for the shell's API, stores or Electron: whatever differs
@@ -42,6 +44,12 @@ export type FrameLayout = {
   y: number;
   width: number;
   height: number;
+  // Its size was set in its toolbar's size menu: what its component reports
+  // of its own size no longer changes it. Absent: false.
+  sized?: boolean;
+  // Its height hugs its component's content (the menu's Auto), as the frame
+  // reports it (component-content-size). Absent: false.
+  autoHeight?: boolean;
 };
 
 // The React Flow node that holds a component's frame.
@@ -116,6 +124,10 @@ const useCoarsePointer = () =>
 // data, so nodeTypes can stay module-level (see below).
 type FrameActions = {
   onFullscreen: (url: string) => void;
+  // Without it, frames have no size menu.
+  onFrameSize?: (id: string, update: (size: FrameSize) => FrameSize) => void;
+  // Rendered in the size menu while it's open (CanvasProps' sizeMenu).
+  MenuCovers?: ComponentType;
   onSeeCode?: (componentName: string) => void;
   onRefresh?: () => void;
   frameLayer?: FrameLayer;
@@ -165,9 +177,12 @@ const FrameToolbar = ({
   const layer = useContext(ToolbarLayerContext);
   const store = useStoreApi();
   if (!layer) return null;
+  // nokey: keys pressed in it (arrows through its menus, Enter, Escape) are
+  // its own, not React Flow's for its frame's node, which they reach through
+  // the portal.
   return createPortal(
     <div
-      className="react-flow__node-toolbar canvas-frame-toolbar nodrag nopan"
+      className="react-flow__node-toolbar canvas-frame-toolbar nodrag nopan nokey"
       data-id={id}
       // For the layer, which places it again when the zoom changes.
       data-x={x}
@@ -358,6 +373,9 @@ const IframeNode = memo(({ componentName, url, selected, onLoad }: IframeNodePro
 type IframeNodeData = {
   url: string;
   componentName: string;
+  // As in FrameLayout.
+  sized?: boolean;
+  autoHeight?: boolean;
 };
 
 // Define node type alias for better type inference
@@ -424,7 +442,7 @@ const IframeNodeRenderer = ({
   // Only a selected node asks: each of them counting every node on each
   // store change (every step of a zoom) is frames × frames.
   const multiSelected = useStore((s) => selected && s.nodes.filter((n) => n.selected).length > 1);
-  const { onFullscreen, onSeeCode, onRefresh, onFrameActivity } = useContext(FrameActionsContext);
+  const { onFullscreen, onSeeCode, onRefresh, onFrameActivity, onFrameSize, MenuCovers } = useContext(FrameActionsContext);
 
   const store = useStoreApi();
   useEffect(() => {
@@ -474,6 +492,26 @@ const IframeNodeRenderer = ({
     [onSeeCode, data.componentName],
   );
 
+  // The frame's size, for its toolbar's size menu, as "w h": a string, so
+  // the node renders only when it changes. Only a selected frame shows the
+  // menu, so only it asks.
+  const shownSize = useStore((s) => {
+    if (!onFrameSize || !selected) return "";
+    const node = s.nodeLookup.get(id) as IframeReactFlowNode | undefined;
+    return node ? `${Math.round(frameWidth(node))} ${Math.round(frameHeight(node))}` : "";
+  });
+  const autoHeight = !!data.autoHeight;
+  const size = useMemo(() => {
+    if (!onFrameSize || !shownSize) return undefined;
+    const [w, h] = shownSize.split(" ").map(Number);
+    return {
+      value: { w: w!, h: autoHeight ? null : h! },
+      onChange: (update: (size: FrameSize) => FrameSize) => onFrameSize(id, update),
+      huggedHeight: () => clampSize(h!),
+      Covers: MenuCovers,
+    };
+  }, [onFrameSize, shownSize, autoHeight, id, MenuCovers]);
+
   const iframeUrl = useMemo(() => {
     if (!url) return undefined;
     if (refreshCounter === 0) return url;
@@ -492,6 +530,7 @@ const IframeNodeRenderer = ({
           onRefresh={handleRefresh}
           onFullscreen={handleFullscreen}
           onSeeCode={handleSeeCode}
+          size={size}
         />
       </FrameToolbar>
       <IframeNode
@@ -531,6 +570,13 @@ const MIN_NODE_SIZE = 10;
 
 const clampNodeSize = (size: number) => Math.max(size, MIN_NODE_SIZE);
 
+// What a component reports of its own size (component-size, and its content's
+// height for an Auto height) sizes its frame no bigger than this on either
+// side: a page tens of thousands of pixels long slows the whole canvas down.
+// A size the user sets, by hand or in the size menu, isn't held to it.
+const MAX_REPORTED_SIZE = 3840;
+const clampReportedSize = (size: number) => Math.min(clampNodeSize(size), MAX_REPORTED_SIZE);
+
 // A frame's size until its component reports its own.
 const NEW_FRAME_SIZE = { width: 400, height: 300 };
 
@@ -551,6 +597,8 @@ export const frameLayoutOf = (n: IframeReactFlowNode): FrameLayout => ({
   y: n.position.y,
   width: frameWidth(n),
   height: frameHeight(n),
+  ...(n.data.sized && { sized: true }),
+  ...(n.data.autoHeight && { autoHeight: true }),
 });
 
 // A frame where it was saved.
@@ -569,6 +617,8 @@ const placedFrame = (
   data: {
     url: frameUrl(component.name),
     componentName: component.name,
+    ...(layout.sized && { sized: true }),
+    ...(layout.autoHeight && { autoHeight: true }),
   },
 });
 
@@ -633,6 +683,12 @@ type CanvasProps = {
   onFullscreen: (url: string) => void;
   // Without it, frames have no See Code button.
   onSeeCode?: (componentName: string) => void;
+  // Frames have a size menu in their toolbar, for a host whose frames report
+  // their content's height (component-content-size: the shell's frame
+  // agent), which an Auto height follows. Its Covers, if any, is rendered in
+  // the menu while it's open: a host that captures the canvas (the shell's
+  // thumbnail) waits while something is drawn over it. Pass a stable object.
+  sizeMenu?: boolean | { Covers?: ComponentType };
   // A frame's Refresh button was pressed, for a host that counts it.
   onRefresh?: () => void;
   frameLayer?: FrameLayer;
@@ -661,6 +717,7 @@ export const Canvas = ({
   onFrameActivity,
   onFullscreen,
   onSeeCode,
+  sizeMenu,
   onRefresh,
   frameLayer,
   framesTakePointer,
@@ -768,6 +825,16 @@ export const Canvas = ({
     };
   }, []);
 
+  // Each frame's content height as it last reported it, for when its
+  // height turns Auto.
+  const contentHeightsRef = useRef(new Map<string, number>());
+
+  // Each frame being resized by hand, and its height as the resize began.
+  // NodeResizer sends both sides on every move of a resize, and on a drag of
+  // a side edge the height is the one the resize began with, whatever the
+  // height is now (an Auto height follows the content the new width reflows).
+  const resizeStartsRef = useRef(new Map<string, number>());
+
   const trackMoves = useCallback(
     (changes: NodeChange<IframeReactFlowNode>[]) => {
       // A resize from the top or left edge moves its frame too: that's a resize.
@@ -802,7 +869,34 @@ export const Canvas = ({
   const handleNodesChange = useCallback(
     (changes: NodeChange<IframeReactFlowNode>[]) => {
       trackMoves(changes);
-      onNodesChange(changes);
+      // A height set by hand (NodeResizer's changes say whether it's resizing:
+      // the canvas's own don't) isn't Auto any more. A resize of the width
+      // only keeps an Auto height, at its content's height.
+      const handSized = new Set<string>();
+      const resized = changes.map((c) => {
+        if (c.type !== "dimensions" || c.resizing === undefined || !c.dimensions) return c;
+        const node = nodesRef.current.find((n) => n.id === c.id);
+        if (!node) return c;
+        const starts = resizeStartsRef.current;
+        const start = starts.get(c.id) ?? Math.round(frameHeight(node));
+        if (c.resizing) starts.set(c.id, start);
+        else starts.delete(c.id);
+        if (!node.data.autoHeight) return c;
+        if (Math.round(c.dimensions.height) !== start) {
+          handSized.add(c.id);
+          return c;
+        }
+        const content = contentHeightsRef.current.get(node.data.componentName);
+        return content === undefined
+          ? c
+          : { ...c, dimensions: { ...c.dimensions, height: clampReportedSize(content) } };
+      });
+      onNodesChange(resized);
+      if (handSized.size > 0) {
+        setNodes((nodes) =>
+          nodes.map((n) => (handSized.has(n.id) ? { ...n, data: { ...n.data, autoHeight: false } } : n)),
+        );
+      }
 
       // Once the user picks a frame (to move it, resize it or use it), it stays
       // put, and so do the rest from then on.
@@ -817,7 +911,31 @@ export const Canvas = ({
         scheduleSave();
       }
     },
-    [onNodesChange, scheduleSave, trackMoves],
+    [onNodesChange, setNodes, scheduleSave, trackMoves],
+  );
+
+  // The size menu's change to a frame's size. Its size is the one set from
+  // then on: the component's own report of its size doesn't change it.
+  const resizeFrame = useCallback(
+    (id: string, update: (size: FrameSize) => FrameSize) => {
+      setNodes((nodes) =>
+        nodes.map((n) => {
+          if (n.id !== id) return n;
+          const next = update({
+            w: Math.round(frameWidth(n)),
+            h: n.data.autoHeight ? null : Math.round(frameHeight(n)),
+          });
+          const autoHeight = next.h === null;
+          const height =
+            next.h === null
+              ? clampReportedSize(contentHeightsRef.current.get(n.data.componentName) ?? frameHeight(n))
+              : clampSize(next.h);
+          return { ...n, width: clampSize(next.w), height, data: { ...n.data, sized: true, autoHeight } };
+        }),
+      );
+      scheduleSave();
+    },
+    [setNodes, scheduleSave],
   );
 
   const controls = useMemo<CanvasControls>(
@@ -855,7 +973,7 @@ export const Canvas = ({
   useMountEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const type = event.data?.type;
-      if (type !== "component-size" && type !== "component-failed") return;
+      if (type !== "component-size" && type !== "component-failed" && type !== "component-content-size") return;
       const { componentName, width, height } = event.data;
 
       const node = nodesRef.current.find(
@@ -864,20 +982,53 @@ export const Canvas = ({
       // Only the frames' own origin may size them: on the web the canvas sits
       // on a page any other window can post to.
       if (!node || event.origin !== new URL(node.data.url).origin) return;
+      // Its content's height, as it changes: an Auto height follows it.
+      if (type === "component-content-size") {
+        if (!Number.isFinite(height)) return;
+        // The content's height went with the frame's own (min-h-screen under
+        // a header, h-[50vh]): an Auto height would follow it with no end,
+        // to the cap or down to nothing. The frame keeps the height it has,
+        // and isn't Auto any more.
+        if (event.data.followsViewport === true) {
+          if (node.data.autoHeight) {
+            setNodes((nodes) =>
+              nodes.map((n) => (n.id === node.id ? { ...n, data: { ...n.data, autoHeight: false } } : n)),
+            );
+            scheduleSave();
+          }
+          return;
+        }
+        contentHeightsRef.current.set(componentName, height);
+        if (node.data.autoHeight && Math.round(clampReportedSize(height)) !== Math.round(frameHeight(node))) {
+          handleNodesChangeRef.current([
+            {
+              id: node.id,
+              type: "dimensions",
+              dimensions: { width: frameWidth(node), height: clampReportedSize(height) },
+              setAttributes: true,
+            },
+          ]);
+        }
+        return;
+      }
       // Rendered, or never will be: its place in the loading queue is free.
       frameRendered.get(componentName)?.();
       if (type === "component-failed") return;
-      handleNodesChangeRef.current([
-        {
-          id: node.id,
-          type: "dimensions",
-          dimensions: {
-            width: clampNodeSize(width),
-            height: clampNodeSize(height),
+      // A size set in the size menu stays: only an Auto height takes the
+      // component's.
+      if (!node.data.sized || node.data.autoHeight) {
+        handleNodesChangeRef.current([
+          {
+            id: node.id,
+            type: "dimensions",
+            dimensions: {
+              width: node.data.sized ? frameWidth(node) : clampReportedSize(width),
+              height: clampReportedSize(height),
+            },
+            setAttributes: true,
           },
-          setAttributes: true,
-        },
-      ]);
+        ]);
+      }
       if (settlingRef.current.length > 0) {
         setNodes((nodes) => lineUp(nodes, settlingRef.current));
       }
@@ -1003,6 +1154,8 @@ export const Canvas = ({
   const frameActions = useMemo(
     () => ({
       onFullscreen,
+      onFrameSize: sizeMenu ? resizeFrame : undefined,
+      MenuCovers: typeof sizeMenu === "object" ? sizeMenu.Covers : undefined,
       onSeeCode,
       onRefresh,
       frameLayer,
@@ -1010,7 +1163,7 @@ export const Canvas = ({
       onFrameActivity,
       readOnly,
     }),
-    [onFullscreen, onSeeCode, onRefresh, frameLayer, framesTakePointer, onFrameActivity, readOnly],
+    [onFullscreen, sizeMenu, resizeFrame, onSeeCode, onRefresh, frameLayer, framesTakePointer, onFrameActivity, readOnly],
   );
 
   return (
