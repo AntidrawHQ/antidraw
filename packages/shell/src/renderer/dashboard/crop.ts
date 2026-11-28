@@ -5,9 +5,11 @@
 // A capture is the canvas as the window had it: canvas grey, the frames, and
 // the canvas's own controls in three of its corners (the tools top left, the
 // panel toggle top right, the minimap bottom right). The frames are found by
-// what isn't the grey, outside those corners.
+// what isn't the grey, outside those controls.
 //
-// It reads the JPEG's pixels, so it needs nothing saved with the capture.
+// It reads the JPEG's pixels, and the canvas's width main writes into it: the
+// controls are a fixed size in CSS pixels, and a capture is one width whatever
+// the canvas's.
 
 /** A rectangle in the capture, in fractions of its width and height. It can run past the capture's edges. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -55,21 +57,40 @@ const picture = async (source: Blob | string) => {
   return image;
 };
 
-const read = async (source: Blob | string): Promise<Capture> => {
-  const image = await picture(source);
-  const [width, height] = "naturalWidth" in image ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
-  const ratio = width / height;
-  const w = READ_WIDTH;
-  const h = Math.max(1, Math.round(w / ratio));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return { ratio, frames: null };
-  context.drawImage(image, 0, 0, w, h);
-  if ("close" in image) image.close();
-  const { data } = context.getImageData(0, 0, w, h);
+// The canvas's width in CSS pixels, from the comment main writes into the JPEG (main's thumbnail.service.ts).
+// A capture from before that has none: those were taken of canvases about as wide as a capture.
+const CANVAS_WIDTH_COMMENT = "antidraw-canvas-width=";
+export const canvasWidthOf = async (source: Blob | string) => {
+  if (typeof source === "string") return CAPTURE_WIDTH;
+  const bytes = new Uint8Array(await source.slice(0, 1024).arrayBuffer());
+  // The segments after SOI, up to the image data.
+  for (let at = 2; at + 4 <= bytes.length && bytes[at] === 0xff; ) {
+    const marker = bytes[at + 1]!;
+    if (marker === 0xda) break;
+    const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
+    if (marker === 0xfe) {
+      const text = String.fromCharCode(...bytes.subarray(at + 4, Math.min(bytes.length, at + 2 + length)));
+      const width = text.startsWith(CANVAS_WIDTH_COMMENT) ? Number(text.slice(CANVAS_WIDTH_COMMENT.length)) : NaN;
+      if (width > 0) return width;
+    }
+    at += 2 + length;
+  }
+  return CAPTURE_WIDTH;
+};
 
+// The canvas's controls, in CSS pixels from the canvas's corners, with their shadows (a 16px blur, 4px down):
+// the tools top left (React Flow's 15px panel margin, three 32px tools), the panel toggle top right
+// (right-4 top-4 size-8), the minimap bottom right (180×120, at the panel margin).
+const SHADOW = 20;
+const TOOLS = { right: 15 + 40 + SHADOW, bottom: 15 + 108 + SHADOW };
+const TOGGLE = { left: 16 + 32 + SHADOW, bottom: 16 + 32 + SHADOW };
+const MINIMAP = { left: 15 + 180 + SHADOW, top: 15 + 120 + SHADOW };
+
+/**
+ * The frames' bounds in a capture's pixels, `w` by `h` as read, of a canvas `canvasWidth` CSS pixels wide: what
+ * isn't the canvas's grey, outside its controls. Null: nothing on its canvas.
+ */
+export const framesIn = (data: Uint8ClampedArray, w: number, h: number, canvasWidth: number): Box | null => {
   // The canvas's grey: the colour there's most of.
   const counts = new Map<number, number>();
   for (let i = 0; i < data.length; i += 4) {
@@ -81,9 +102,12 @@ const read = async (source: Blob | string): Promise<Capture> => {
   for (const [key, n] of counts) if (n > most) [grey, most] = [key, n];
   const [r, g, b] = [((grey >> 12) & 63) << 2, ((grey >> 6) & 63) << 2, (grey & 63) << 2];
 
-  // The canvas's controls, which scale with the capture's width whatever its height.
+  // A CSS pixel, in the pixels read.
+  const css = w / canvasWidth;
   const control = (x: number, y: number) =>
-    (x < 0.09 * w && y < 0.2 * w) || (x > 0.92 * w && y < 0.07 * w) || (x > 0.7 * w && y > h - 0.21 * w);
+    (x < TOOLS.right * css && y < TOOLS.bottom * css) ||
+    (x > w - TOGGLE.left * css && y < TOGGLE.bottom * css) ||
+    (x > w - MINIMAP.left * css && y > h - MINIMAP.top * css);
 
   let [left, top, right, bottom] = [w, h, -1, -1];
   for (let y = 0; y < h; y++) {
@@ -98,8 +122,24 @@ const read = async (source: Blob | string): Promise<Capture> => {
       if (y > bottom) bottom = y;
     }
   }
-  if (right < left) return { ratio, frames: null };
-  return { ratio, frames: { x: left / w, y: top / h, width: (right - left + 1) / w, height: (bottom - top + 1) / h } };
+  if (right < left) return null;
+  return { x: left / w, y: top / h, width: (right - left + 1) / w, height: (bottom - top + 1) / h };
+};
+
+const read = async (source: Blob | string): Promise<Capture> => {
+  const [image, canvasWidth] = await Promise.all([picture(source), canvasWidthOf(source)]);
+  const [width, height] = "naturalWidth" in image ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
+  const ratio = width / height;
+  const w = READ_WIDTH;
+  const h = Math.max(1, Math.round(w / ratio));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return { ratio, frames: null };
+  context.drawImage(image, 0, 0, w, h);
+  if ("close" in image) image.close();
+  return { ratio, frames: framesIn(context.getImageData(0, 0, w, h).data, w, h, canvasWidth) };
 };
 
 /**

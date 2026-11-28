@@ -19,24 +19,41 @@ import {
   CommandItem,
 } from "./components/ui/command";
 import { ResizablePanel } from "./components/ui/resizable-panel";
+import { defaultFilter } from "cmdk";
 
 // --- Conversation List (search + sort + filtered list + new button) ---
 
 type Conversations = NonNullable<ReturnType<typeof useWorkspaceConversations>["data"]>;
+
+const title = (conversation: Conversations[number]) => conversation.title ?? "Untitled Conversation";
 
 // The dashboard's three orders, for chats: when one last had a message, when
 // it was started, and its title.
 const SORTERS: Record<Sort, (a: Conversations[number], b: Conversations[number]) => number> = {
   active: (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   created: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  name: (a, b) => (a.title ?? "Untitled Conversation").localeCompare(b.title ?? "Untitled Conversation"),
+  name: (a, b) => title(a).localeCompare(title(b)),
+};
+
+// The chats as listed: in the sort's order, or, with a search, the matches,
+// best first and in the sort's order among equals. Done here rather than by
+// cmdk, which ranks by moving its items' nodes and doesn't again when the
+// sort changes under a search.
+const ordered = (conversations: Conversations, sort: Sort, search: string) => {
+  const all = [...conversations].sort(SORTERS[sort]);
+  if (!search) return all;
+  return all
+    .map((c) => ({ c, score: defaultFilter(c.id, search, [title(c)]) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ c }) => c);
 };
 
 type ConversationListProps = {
   onClose: () => void;
 };
 
-const ConversationList = ({ onClose }: ConversationListProps) => {
+export const ConversationList = ({ onClose }: ConversationListProps) => {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setActiveConversationId = useWorkspaceStore(
     (s) => s.setActiveConversationId
@@ -49,15 +66,20 @@ const ConversationList = ({ onClose }: ConversationListProps) => {
   const [search, setSearch] = useState("");
   // By last active to begin with: it's the time each row shows.
   const [sort, setSort] = useState<Sort>("active");
+  // The chat that's lit, which Enter opens.
+  const [lit, setLit] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  // While there's a search, cmdk puts the best matches first; this is the
-  // order among equals, and the whole order without one.
-  const sorted = useMemo(() => [...conversations].sort(SORTERS[sort]), [conversations, sort]);
+  const sorted = useMemo(() => ordered(conversations, sort, search), [conversations, sort, search]);
+  // A new order lights its first chat, as a new search does.
+  const onSort = (next: Sort) => {
+    setSort(next);
+    setLit(ordered(conversations, next, search)[0]?.id ?? "");
+  };
 
   const handleSelect = (convId: string) => {
     const conv = conversations.find((c) => c.id === convId);
@@ -77,6 +99,9 @@ const ConversationList = ({ onClose }: ConversationListProps) => {
 
   return (
     <Command
+      shouldFilter={false}
+      value={lit}
+      onValueChange={setLit}
       className="flex-1 flex flex-col overflow-hidden"
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
     >
@@ -114,7 +139,7 @@ const ConversationList = ({ onClose }: ConversationListProps) => {
         <div className="flex shrink-0" onKeyDown={(e) => e.stopPropagation()}>
           <SortMenu
             sort={sort}
-            onSort={setSort}
+            onSort={onSort}
             // -my-1.5: the row stays the height the search alone gives it.
             className="-my-1.5"
             // Back to the search, where the arrows move through the list.
@@ -131,13 +156,12 @@ const ConversationList = ({ onClose }: ConversationListProps) => {
           <CommandItem
             key={conv.id}
             value={conv.id}
-            keywords={[conv.title ?? "Untitled Conversation"]}
             onSelect={() => handleSelect(conv.id)}
             className="group w-full flex flex-col items-start gap-0.5 py-2 px-2.5 border-none rounded-md text-left mb-0.5"
           >
             <div className="w-full flex items-center justify-between gap-2">
               <span className="flex-1 text-[13px] font-medium overflow-hidden text-ellipsis whitespace-nowrap text-neutral-200 group-data-[selected=true]:text-neutral-50">
-                {conv.title ?? "Untitled Conversation"}
+                {title(conv)}
               </span>
               <span className="text-[11px] tabular-nums text-neutral-400 shrink-0">
                 {formatRelativeTime(new Date(conv.updatedAt))}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import antidrawIcon from "@/renderer/assets/antidraw-icon.svg";
 import { GoogleSignInButton } from "@/renderer/components/GoogleSignInButton";
 
@@ -29,6 +30,15 @@ export const SignInPanel = ({
   onCancel: () => void;
 }) => {
   const busy = state === "waiting";
+  const signInButton = useRef<HTMLButtonElement>(null);
+  const was = useRef({ state, linked });
+  // Keyboard focus stays on the panel, as in the popover: Cancel goes when the
+  // wait ends (cancelled, failed or connected), and the focus it had with it.
+  useEffect(() => {
+    if (was.current.state === state && was.current.linked === linked) return;
+    was.current = { state, linked };
+    if (document.activeElement === document.body) signInButton.current?.focus();
+  }, [state, linked]);
   return (
     <div className="flex justify-center pt-20 pb-24">
       <div
@@ -50,6 +60,7 @@ export const SignInPanel = ({
             : "Your published sites show up here with their links, once you're signed in."}
         </p>
         <GoogleSignInButton
+          ref={signInButton}
           status={linked ? "connected" : busy ? "waiting" : "idle"}
           label={state === "error" ? "Try again" : undefined}
           onClick={onSignIn}
