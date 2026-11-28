@@ -21,10 +21,10 @@ const steps: ProgressStep<ForkStatus>[] = [
 
 // Failures another try won't get past: signed out, publishing off, the site
 // gone, or its live version without its source.
-const FINAL = new Set(["SIGNED_OUT", "PUBLISH_DISABLED", "SITE_NOT_FOUND", "NOT_FORKABLE"]);
+export const FINAL = new Set(["SIGNED_OUT", "PUBLISH_DISABLED", "SITE_NOT_FOUND", "NOT_FORKABLE"]);
 
 // A version published before its source was kept has none to fork.
-const NOT_FORKABLE = "Publish this site again to fork it";
+export const NOT_FORKABLE = "Publish this site again to fork it";
 
 /**
  * A site's Fork button. In a list, the click and the keys are its own, not
