@@ -1134,6 +1134,13 @@ it("asks again for a just-published site's picture until it's had time to be tak
     expect(pictures()).toEqual(["?v=7&try=1", "?v=1"]);
     await wait(15_000);
     expect(pictures()).toEqual(["?v=7&try=2", "?v=1"]);
+
+    // Republished again, and listed only after its three minutes: the plain address.
+    sites = [{ ...SITES[0]!, version: 8, publishedAt: Date.now() }, SITES[1]!];
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await act(async () => void window.dispatchEvent(new Event("visibilitychange")));
+    await settle();
+    expect(pictures()).toEqual(["?v=8", "?v=1"]);
   } finally {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ["Date"] });

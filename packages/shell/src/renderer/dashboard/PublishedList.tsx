@@ -21,7 +21,7 @@ const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_88px]";
 // last version's picture (a republish). So while a version is new, the tile
 // asks at a new address every 15 s (`try`, the 15 s since it went live), each
 // one not yet cached. The plain address is asked for only after that, so it
-// never holds a picture from before the new one, wherever the tile is shown.
+// holds the new picture unless the server took longer than that to take it.
 const FRESH_MS = 3 * 60_000;
 const RETRY_MS = 15_000;
 
@@ -31,8 +31,10 @@ const SiteThumb = ({ site, className }: { site: PublishedSite; className: string
   const start = useMemo(() => Math.min(site.publishedAt, Date.now()), [site.publishedAt]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (Date.now() - start >= FRESH_MS) return;
+    // Now, before anything: a version listed after its asking is over is
+    // still to be shown at its plain address, not at the try for an old now.
     setNow(Date.now());
+    if (Date.now() - start >= FRESH_MS) return;
     const every = setInterval(() => {
       setNow(Date.now());
       if (Date.now() - start >= FRESH_MS) clearInterval(every);
