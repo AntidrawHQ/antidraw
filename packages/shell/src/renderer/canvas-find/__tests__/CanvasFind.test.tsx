@@ -9,6 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const focus = vi.fn();
 vi.mock("@/renderer/canvas/Canvas", () => ({ useFocusComponent: () => focus }));
+const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("@/renderer/lib/analytics", () => analytics);
 
 const { CanvasFind } = await import("../CanvasFind");
 
@@ -22,6 +24,7 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => {};
   vi.useFakeTimers();
   focus.mockClear();
+  analytics.track.mockClear();
   document.body.innerHTML = `<div id="root"></div>`;
   host = document.getElementById("root")!;
   root = createRoot(host);
@@ -254,4 +257,17 @@ it("closes when its keys go off (the dashboard over the canvas, or no frames lef
   await render(COMPONENTS);
   ctrlF();
   expect(input()!.value).toBe("hero");
+});
+
+it("counts an opening and each go, by where the match ranked and how long the query was, never what it was", () => {
+  ctrlF();
+  type("card");
+  key(input()!, { key: "ArrowDown" });
+  key(input()!, { key: "Enter" });
+  act(() => (host.querySelectorAll<HTMLButtonElement>("button[data-i]")[0]!).click());
+  expect(analytics.track.mock.calls).toEqual([
+    ["canvas_find_opened", { frame_count: 4 }],
+    ["canvas_find_went_to", { rank: 1, match_count: 2, query_length: 4, frame_count: 4, via: "enter" }],
+    ["canvas_find_went_to", { rank: 0, match_count: 2, query_length: 4, frame_count: 4, via: "click" }],
+  ]);
 });

@@ -7,6 +7,7 @@ import { useFrameLayouts, useSaveFrameLayouts } from "./lib/frame-layout-ops";
 import type { FrameLayoutData } from "./lib/api";
 import { cn } from "./lib/utils";
 import { Canvas, useFocusComponent, type FrameLayer } from "./canvas/Canvas";
+import type { FrameSizeSet } from "./canvas/frame-size";
 import { CanvasToolbar } from "./components/CanvasToolbar";
 import { CanvasFind } from "./canvas-find/CanvasFind";
 import { OnboardingList } from "./onboarding/OnboardingList";
@@ -61,7 +62,10 @@ const openFullscreen = (url: string) => {
 
 // The frames' size menu. It covers the canvas while it's open, so the
 // workspace's thumbnail isn't taken with it showing.
-const SIZE_MENU = { Covers: CoversCanvas };
+const SIZE_MENU = {
+  Covers: CoversCanvas,
+  onSized: ({ controls, preset, auto }: FrameSizeSet) => track("frame_size_set", { controls, preset, auto }),
+};
 
 const WorkspaceCanvas = ({
   workspaceId,

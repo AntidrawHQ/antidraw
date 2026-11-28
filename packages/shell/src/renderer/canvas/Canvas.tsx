@@ -32,7 +32,7 @@ import { cn } from "@/renderer/lib/utils";
 import { useMountEffect } from "@/renderer/hooks/use-mount-effect";
 import { PrioritySemaphore } from "./semaphore";
 import { PillToggleToolbar } from "./PillToggleToolbar";
-import { clampSize, type FrameSize } from "./frame-size";
+import { clampSize, type FrameSize, type FrameSizeSet } from "./frame-size";
 
 // The canvas is shared by the shell and the published viewer, so nothing in
 // this folder reaches for the shell's API, stores or Electron: whatever differs
@@ -128,6 +128,8 @@ type FrameActions = {
   onFrameSize?: (id: string, update: (size: FrameSize) => FrameSize) => void;
   // Rendered in the size menu while it's open (CanvasProps' sizeMenu).
   MenuCovers?: ComponentType;
+  // What a time in the size menu did (CanvasProps' sizeMenu).
+  onMenuSized?: (set: FrameSizeSet) => void;
   onSeeCode?: (componentName: string) => void;
   onRefresh?: () => void;
   frameLayer?: FrameLayer;
@@ -442,7 +444,8 @@ const IframeNodeRenderer = ({
   // Only a selected node asks: each of them counting every node on each
   // store change (every step of a zoom) is frames × frames.
   const multiSelected = useStore((s) => selected && s.nodes.filter((n) => n.selected).length > 1);
-  const { onFullscreen, onSeeCode, onRefresh, onFrameActivity, onFrameSize, MenuCovers } = useContext(FrameActionsContext);
+  const { onFullscreen, onSeeCode, onRefresh, onFrameActivity, onFrameSize, MenuCovers, onMenuSized } =
+    useContext(FrameActionsContext);
 
   const store = useStoreApi();
   useEffect(() => {
@@ -509,8 +512,9 @@ const IframeNodeRenderer = ({
       onChange: (update: (size: FrameSize) => FrameSize) => onFrameSize(id, update),
       huggedHeight: () => clampSize(h!),
       Covers: MenuCovers,
+      onSized: onMenuSized,
     };
-  }, [onFrameSize, shownSize, autoHeight, id, MenuCovers]);
+  }, [onFrameSize, shownSize, autoHeight, id, MenuCovers, onMenuSized]);
 
   const iframeUrl = useMemo(() => {
     if (!url) return undefined;
@@ -687,8 +691,10 @@ type CanvasProps = {
   // their content's height (component-content-size: the shell's frame
   // agent), which an Auto height follows. Its Covers, if any, is rendered in
   // the menu while it's open: a host that captures the canvas (the shell's
-  // thumbnail) waits while something is drawn over it. Pass a stable object.
-  sizeMenu?: boolean | { Covers?: ComponentType };
+  // thumbnail) waits while something is drawn over it. Its onSized hears
+  // what each time in the menu did, for a host that counts it. Pass a stable
+  // object.
+  sizeMenu?: boolean | { Covers?: ComponentType; onSized?: (set: FrameSizeSet) => void };
   // A frame's Refresh button was pressed, for a host that counts it.
   onRefresh?: () => void;
   frameLayer?: FrameLayer;
@@ -1156,6 +1162,7 @@ export const Canvas = ({
       onFullscreen,
       onFrameSize: sizeMenu ? resizeFrame : undefined,
       MenuCovers: typeof sizeMenu === "object" ? sizeMenu.Covers : undefined,
+      onMenuSized: typeof sizeMenu === "object" ? sizeMenu.onSized : undefined,
       onSeeCode,
       onRefresh,
       frameLayer,

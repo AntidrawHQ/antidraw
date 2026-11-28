@@ -10,6 +10,7 @@ import { Canvas } from "@/renderer/canvas/Canvas";
 import type { CanvasFile } from "@/renderer/canvas/canvas-file";
 import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
 import { ago } from "@/renderer/dashboard/LocalList";
+import { track } from "@/renderer/lib/analytics";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { useForkSiteFlow, type WorkspaceFlowStatus } from "@/renderer/lib/use-create-workspace-flow";
 import { cn } from "@/renderer/lib/utils";
@@ -468,13 +469,17 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
     const said = (said: "copied" | "failed") => setCopy((last) => ({ said, n: (last?.n ?? 0) + 1 }));
     if (!navigator.clipboard) return said("failed");
     navigator.clipboard.writeText(site.url).then(
-      () => said("copied"),
+      () => {
+        track("published_site_link_copied", { site_id: site.id, via: "viewer" });
+        said("copied");
+      },
       () => said("failed"),
     );
   };
 
   const fork = () => {
     if (isCreating || !site.forkable) return;
+    track("site_fork_clicked", { site_id: site.id, via: "viewer" });
     setForked(site);
     start(site.id);
   };
@@ -488,6 +493,7 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
   // being saved it's as good as made, so there's nothing left to cancel.
   const cancellable = isCreating && status !== "SAVING_WORKSPACE";
   const stop = () => {
+    track("site_fork_cancel_clicked", { via: "viewer", step: status });
     cancel();
     setForked(null);
   };

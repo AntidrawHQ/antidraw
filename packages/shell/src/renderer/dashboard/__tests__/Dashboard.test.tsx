@@ -32,6 +32,8 @@ const api = vi.hoisted(() => ({
   publishWorkspace: vi.fn(),
 }));
 vi.mock("@/renderer/lib/api", () => api);
+const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("@/renderer/lib/analytics", () => analytics);
 // A thumbnail capture the test holds open, as one waiting on main's
 // capturePage would be; with none held, the real flush.
 const thumbnail = vi.hoisted(() => ({ held: null as Promise<void> | null }));
@@ -1850,5 +1852,115 @@ it("drops the account with a fork from the viewer that finds the user signed out
       "after": false,
       "before": true,
     }
+  `);
+});
+
+it("counts what's done on the dashboard and the viewer, with ids and choices only", async () => {
+  api.getFeatures.mockResolvedValue(ok({ publish: true }));
+  api.getAccount.mockResolvedValue(ok(ACCOUNT));
+  api.getPublishedSites.mockResolvedValue(ok(SITES));
+  // A fork that stalls: Cancel stops it.
+  api.forkSite.mockImplementation(async function* (_siteId: string, signal: AbortSignal) {
+    yield { type: "status", status: "FETCHING_SOURCE" };
+    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => {}) }, configurable: true });
+  analytics.track.mockClear();
+  await launch("");
+  await click(button(/^Last active$/));
+  await click(button(/^Name$/));
+  await click(button(/^List$/));
+  await type("an");
+  await type("anti");
+  await click(section(/^Published/));
+  await click(rows()[0]!);
+  await click(button(/Copy link/));
+  await click(button(/^Fork Paper Shaders$/));
+  await click([...document.querySelectorAll('#viewer [role="dialog"] button')].find((b) => text(b) === "Cancel")!);
+  await settle();
+  await click(button(/^Close tab$/));
+  const ours = new Set([
+    "dashboard_viewed",
+    "dashboard_section_selected",
+    "dashboard_sorted",
+    "dashboard_view_changed",
+    "dashboard_searched",
+    "published_site_opened",
+    "published_site_link_copied",
+    "site_fork_clicked",
+    "site_fork_cancel_clicked",
+    "tab_closed",
+  ]);
+  expect(analytics.track.mock.calls.filter(([event]) => ours.has(event))).toMatchInlineSnapshot(`
+    [
+      [
+        "dashboard_viewed",
+        {
+          "section": "local",
+          "workspace_count": 3,
+        },
+      ],
+      [
+        "dashboard_sorted",
+        {
+          "sort": "name",
+        },
+      ],
+      [
+        "dashboard_searched",
+        {
+          "section": "local",
+        },
+      ],
+      [
+        "dashboard_section_selected",
+        {
+          "section": "published",
+        },
+      ],
+      [
+        "published_site_opened",
+        {
+          "forkable": true,
+          "site_id": "s-shaders",
+          "version": 5,
+        },
+      ],
+      [
+        "published_site_link_copied",
+        {
+          "site_id": "s-shaders",
+          "via": "viewer",
+        },
+      ],
+      [
+        "site_fork_clicked",
+        {
+          "site_id": "s-shaders",
+          "via": "viewer",
+        },
+      ],
+      [
+        "site_fork_cancel_clicked",
+        {
+          "step": "FETCHING_SOURCE",
+          "via": "viewer",
+        },
+      ],
+      [
+        "tab_closed",
+        {
+          "site_id": "s-shaders",
+          "tab": "published",
+        },
+      ],
+      [
+        "dashboard_viewed",
+        {
+          "section": "published",
+          "workspace_count": 3,
+        },
+      ],
+    ]
   `);
 });

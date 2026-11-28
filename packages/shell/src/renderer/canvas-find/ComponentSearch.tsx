@@ -107,6 +107,9 @@ function Name({ text, idx }: { text: string; idx: number[] }) {
 
 /* ── The card ─────────────────────────────────────────────────────────── */
 
+/** How a component was gone to: its place in the matches (0 the first), how many matched, the query's length, and Enter or a click. */
+export type FoundHow = { rank: number; matches: number; queryLength: number; via: "enter" | "click" }
+
 export function ComponentSearch({
   components,
   initialQuery = "",
@@ -116,8 +119,11 @@ export function ComponentSearch({
   /** Names of the components on the canvas. */
   components: string[]
   initialQuery?: string
-  /** Go to this component (frame it, as a Components tab row does). */
-  onGoTo?: (name: string) => void
+  /**
+   * Go to this component (frame it, as a Components tab row does). `how`
+   * says how it was found, without what was typed: for a host that counts it.
+   */
+  onGoTo?: (name: string, how: FoundHow) => void
   onClose?: () => void
 }) {
   const [q, setQ] = useState(initialQuery)
@@ -133,11 +139,11 @@ export function ComponentSearch({
   const move = (i: number) => {
     if (hits.length) setCurName(hits[(i + hits.length) % hits.length]!.name)
   }
-  const go = (i: number) => {
+  const go = (i: number, via: FoundHow["via"]) => {
     const hit = hits[i]
     if (!hit) return
     setCurName(hit.name)
-    onGoTo?.(hit.name)
+    onGoTo?.(hit.name, { rank: i, matches: hits.length, queryLength: q.trim().length, via })
   }
 
   useEffect(() => {
@@ -157,7 +163,7 @@ export function ComponentSearch({
       move(cur + (e.key === "ArrowDown" ? 1 : -1))
     } else if (e.key === "Enter") {
       e.preventDefault()
-      go(cur)
+      go(cur, "enter")
     } else if (e.key === "Tab") {
       // The focus stays in the field: on × or a row, Backspace and Esc would
       // be the canvas's (deleting the selected frames).
@@ -214,7 +220,7 @@ export function ComponentSearch({
                   key={h.name}
                   data-i={i}
                   tabIndex={-1}
-                  onClick={() => go(i)}
+                  onClick={() => go(i, "click")}
                   className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[13px] ${on ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"}`}
                 >
                   <Blocks className={`size-3.5 shrink-0 ${on ? "text-[#e0e0e0]" : "text-[#a3a3a3]"}`} />

@@ -3,6 +3,7 @@ import type { ForkStatus, PublishedSite } from "@/main/api";
 import { CreateWorkspaceProgress, type ProgressStep } from "@/renderer/components/CreateWorkspaceProgress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/renderer/components/ui/dialog";
 import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
+import { track } from "@/renderer/lib/analytics";
 import { useForkSiteFlow } from "@/renderer/lib/use-create-workspace-flow";
 import { useSwitchWorkspace } from "@/renderer/lib/workspace-ops";
 
@@ -82,6 +83,7 @@ export const useFork = (): { fork: (site: PublishedSite) => void; dialog: ReactN
 
   const fork = (next: PublishedSite) => {
     if (isCreating || !next.forkable) return;
+    track("site_fork_clicked", { site_id: next.id, via: "dashboard" });
     setSite(next);
     setShown(next);
     start(next.id);
@@ -98,6 +100,7 @@ export const useFork = (): { fork: (site: PublishedSite) => void; dialog: ReactN
   // being saved it's as good as made, so there's nothing left to cancel.
   const cancellable = isCreating && status !== "SAVING_WORKSPACE";
   const stop = () => {
+    track("site_fork_cancel_clicked", { via: "dashboard", step: status });
     cancel();
     setSite(null);
   };

@@ -5,7 +5,7 @@ import { NumberInput, NumberInputControl, NumberInputGroup, NumberInputScrubArea
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { ToolbarButton } from "@ui-sdk/react/toolbar";
 import { cn } from "@/renderer/lib/utils";
-import { MIN_SIZE, PRESETS, presetAt, type FrameSize } from "./frame-size";
+import { MIN_SIZE, PRESETS, presetAt, type FrameSize, type FrameSizeSet, type SizeControl } from "./frame-size";
 
 // A frame's size, in its toolbar (PillToggleToolbar). The button names the
 // frame's size (Tablet), and its menu lists the presets with a check at the
@@ -126,6 +126,7 @@ export const SizeMenu = ({
   onSizeChange,
   huggedHeight,
   Covers,
+  onSized,
 }: {
   size: FrameSize;
   // Called with how to change the frame's size as it is when applied, so
@@ -136,8 +137,26 @@ export const SizeMenu = ({
   // Rendered while the menu is open: the host's word that something covers
   // the canvas.
   Covers?: ComponentType;
+  // Once the menu closes, what it did, if it changed anything: one call for
+  // all of a scrub's or arrow key's steps.
+  onSized?: (set: FrameSizeSet) => void;
 }) => {
   const [open, setOpen] = useState(false);
+  // The controls used since the menu opened, and the size as last shown.
+  const used = useRef(new Set<SizeControl>());
+  const latest = useRef(size);
+  latest.current = size;
+  const change = (control: SizeControl, update: (size: FrameSize) => FrameSize) => {
+    used.current.add(control);
+    onSizeChange(update);
+  };
+  const openChange = (next: boolean) => {
+    setOpen(next);
+    if (next || used.current.size === 0) return;
+    const at = presetAt(latest.current);
+    onSized?.({ controls: [...used.current], preset: at ? at.preset.id : null, auto: latest.current.h === null });
+    used.current = new Set();
+  };
   const widthId = useId();
 
   const at = presetAt(size);
@@ -145,10 +164,10 @@ export const SizeMenu = ({
   const dims = `${size.w} × ${size.h ?? "Auto"}`;
 
   // Turns the frame on its side. An Auto height has nothing to swap with.
-  const swap = () => onSizeChange((s) => (s.h === null ? s : { w: s.h, h: s.w }));
+  const swap = () => change("swap", (s) => (s.h === null ? s : { w: s.h, h: s.w }));
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={openChange}>
       <ToolbarButton
         render={<PopoverTrigger />}
         aria-label={`Frame size: ${at ? at.preset.label : "Custom"}, ${dims}`}
@@ -182,7 +201,7 @@ export const SizeMenu = ({
           value={at ? at.preset.id : null}
           onValueChange={(id) => {
             const preset = PRESETS.find((p) => p.id === id);
-            if (preset) onSizeChange(() => ({ w: preset.w, h: preset.h }));
+            if (preset) change("preset", () => ({ w: preset.w, h: preset.h }));
           }}
           className="flex flex-col"
         >
@@ -228,7 +247,7 @@ export const SizeMenu = ({
               value={size.w}
               autoFocus={!at}
               whenEmpty={() => size.w}
-              onChange={(n) => n !== null && onSizeChange((s) => ({ ...s, w: n }))}
+              onChange={(n) => n !== null && change("width", (s) => ({ ...s, w: n }))}
             />
             <button
               type="button"
@@ -245,7 +264,7 @@ export const SizeMenu = ({
               value={size.h}
               placeholder="Auto"
               whenEmpty={huggedHeight}
-              onChange={(n) => onSizeChange((s) => ({ ...s, h: n }))}
+              onChange={(n) => change("height", (s) => ({ ...s, h: n }))}
             />
           </div>
           <Check
