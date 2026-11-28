@@ -11,12 +11,12 @@ import { CARD, CARDS, CARD_META, CARD_THUMB, HEADINGS, META, NAME, THUMB, ago, c
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_88px]";
 
 // The site's preview image: a picture of its canvas, taken by the server
-// when the version went live and served with the site's files (og.jpg). On
+// when the version went live and served with the site's files (_antidraw/og.jpg). On
 // the canvas's grey: a site that has no picture yet, or whose picture can't
 // be loaded, is that grey alone. The version in the address is for the
 // cache: a new version's picture has a new address.
 const SiteThumb = ({ site, className }: { site: PublishedSite; className: string }) => {
-  const src = `${site.filesUrl}/og.jpg?v=${site.version}`;
+  const src = `${site.filesUrl}/_antidraw/og.jpg?v=${site.version}`;
   const [failed, setFailed] = useState<string>();
   return (
     <div className={cn(className, "relative overflow-hidden bg-[#282828]")}>
