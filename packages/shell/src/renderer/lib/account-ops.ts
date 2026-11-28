@@ -6,7 +6,6 @@ import {
   getAccount,
   getFeatures,
   getPublishedSites,
-  publishWorkspace,
   signIn,
   signOut,
 } from "./api";
@@ -114,32 +113,6 @@ export const useSignOut = () => {
       queryClient.setQueryData(queryKeys.account, null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.features });
       void queryClient.resetQueries({ queryKey: queryKeys.published.sites });
-    },
-  });
-};
-
-export const usePublishWorkspace = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation<{ url: string }, AccountRequestError, string>({
-    mutationFn: async (workspaceId) => {
-      const result = await publishWorkspace(workspaceId);
-      if (result.isErr()) {
-        throw new AccountRequestError(result.error.code, result.error.message);
-      }
-      return result.value;
-    },
-    // A new version of one of the account's sites, or a new site.
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.published.sites }),
-    onError: (error) => {
-      // The stored token died; main already dropped it.
-      if (error.code === "SIGNED_OUT") {
-        queryClient.setQueryData(queryKeys.account, null);
-      }
-      // Turned off for this user, or signed out of the account it was on for.
-      if (error.code === "PUBLISH_DISABLED" || error.code === "SIGNED_OUT") {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.features });
-      }
     },
   });
 };

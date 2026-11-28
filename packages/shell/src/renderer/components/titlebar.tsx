@@ -159,6 +159,8 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
             <PublishButton
               workspaceId={lastWorkspace.id}
               workspaceName={lastWorkspace.name}
+              siteUrl={lastWorkspace.siteUrl}
+              publishedAt={lastWorkspace.publishedAt}
               hidden={dashboardShown || !activeWorkspace}
             />
           </div>
