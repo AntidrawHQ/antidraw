@@ -5,6 +5,9 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { TooltipProvider } from "@/renderer/components/ui/tooltip";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { IconStrip } from "../../IconStrip";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // Mod+B folds the side panel and unfolds it, and picking a panel unfolds it.
 // jsdom's user agent isn't a Mac's, so Mod is Ctrl here.

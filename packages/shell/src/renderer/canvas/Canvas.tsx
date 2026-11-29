@@ -330,6 +330,9 @@ const IframeNode = memo(({ componentName, url, selected, onLoad }: IframeNodePro
     <div
       className="iframe-node-container h-full w-full"
       tabIndex={0}
+      // Its Escape, while interactive, is its own: a host's keys (the shell's
+      // keymap) leave a key a focused element names here to it.
+      data-owns-keys={interactionMode ? "Escape" : undefined}
       onKeyDown={handleKeyDown}
     >
       <NodeResizer

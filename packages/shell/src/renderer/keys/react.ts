@@ -1,0 +1,36 @@
+import { useEffect, useRef } from "react";
+import { formatForDisplay } from "@tanstack/react-hotkeys";
+import { keyPlatform, pushLayer, registerCommand, type LayerKeys, type LayerOptions, type Run } from "./dispatcher";
+import { KEYMAP, type CommandId } from "./keymap";
+
+// A command this component handles while it's mounted. The handler can change
+// every render: the latest one runs.
+export const useCommand = <E extends Event = KeyboardEvent>(id: CommandId, run: Run<E>) => {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => registerCommand<E>(id, (e) => latest.current(e)), [id]);
+};
+
+// Takes these keys, ahead of every binding, while `open`: a popover, a
+// message that Esc dismisses, a frame's interactive mode.
+export const useKeyLayer = (name: string, open: boolean, keys: LayerKeys, options?: LayerOptions) => {
+  const latest = useRef(keys);
+  latest.current = keys;
+  const hotkeys = Object.keys(keys).join(" ");
+  const whileTyping = !!options?.whileTyping;
+  useEffect(() => {
+    if (!open) return;
+    const proxies = Object.fromEntries(
+      hotkeys.split(" ").map((hotkey) => [hotkey, (e: KeyboardEvent) => latest.current[hotkey]?.(e)]),
+    );
+    return pushLayer(name, proxies, { whileTyping });
+  }, [name, open, hotkeys, whileTyping]);
+};
+
+// The key a command is bound to, for a menu or a tooltip: "⌘D", "Ctrl+D".
+export const keyLabel = (id: CommandId): string | undefined => {
+  const platform = keyPlatform();
+  const b = KEYMAP.find((b) => b.command === id && (!("platforms" in b) || !b.platforms || b.platforms.includes(platform)));
+  if (!b) return undefined;
+  return formatForDisplay("key" in b ? b.key : b.shows, { platform }).replace(/ /g, "");
+};

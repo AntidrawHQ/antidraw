@@ -203,7 +203,7 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   // The right panel (Design, Comments) beside the frames.
   return (
     <ReactFlowProvider>
-      <div className={cn("flex min-w-0", className)}>
+      <div data-key-region="canvas" className={cn("flex min-w-0", className)}>
         <WorkspaceCanvas
           workspaceId={activeWorkspaceId}
           userComponents={userComponents}

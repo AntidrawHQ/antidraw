@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { err, ok } from "neverthrow";
 import { MotionGlobalConfig } from "motion/react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // The window's two tabs and the dashboard in jsdom, with main's API faked:
 // what the window opens on, what the lists show, and what opening, closing
@@ -491,7 +494,8 @@ it("is worked from the keyboard: ⌘F and ↓ into the list, the arrows through 
     (el) => (el.getAttribute("role") === "row" ? `row: ${text(el.querySelector(".truncate"))}` : el.getAttribute("aria-label")),
   );
 
-  await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true })));
+  // Mod+F: Ctrl off macOS, as here.
+  await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true })));
   steps["⌘F"] = focused();
   await key("ArrowDown");
   steps["↓ from the search"] = { focused: focused(), selected: selectedRows() };

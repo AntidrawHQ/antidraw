@@ -35,8 +35,11 @@ const App = () => {
         </div>
       ) : (
         <div className="isolate flex h-full overflow-hidden" inert={dashboardShown}>
-          <IconStrip />
-          <SidePanel />
+          {/* The parts of the workspace the keys tell apart (keys/context). */}
+          <div data-key-region="side" className="contents">
+            <IconStrip />
+            <SidePanel />
+          </div>
           <AppCanvas className="flex-1 border-l border-[#333]" />
         </div>
       )}

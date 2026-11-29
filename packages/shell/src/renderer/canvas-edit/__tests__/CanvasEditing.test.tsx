@@ -8,6 +8,10 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { FrameLayout } from "@/renderer/canvas/Canvas";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { useInspectorStore } from "@/renderer/inspector/store";
+import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // The shell's editing of the canvas, over the real canvas in jsdom: what the
 // clipboard, the keys and the menu ask of the files (mocked: the API), and
@@ -125,7 +129,8 @@ async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: 
       root!.render(
         <QueryClientProvider client={queryClient}>
           <ReactFlowProvider>
-            <div style={{ width: 1200, height: 800 }}>
+            {/* The canvas's part of the window, as the app marks it (keys/context). */}
+            <div data-key-region="canvas" style={{ width: 1200, height: 800 }}>
               <Host />
             </div>
           </ReactFlowProvider>
@@ -768,10 +773,16 @@ it("leaves a right press on the canvas to React Flow, which knows a click from a
 it("does nothing while its keys are off (the dashboard is over the canvas)", async () => {
   await renderEditing({ keysOff: true });
   await pick("Card");
-  await press("Backspace");
-  await press("d", { ctrlKey: true });
+  // The keys and the clipboard follow the dashboard (keys/context); keysOff is the menu's.
   const data = clipboard();
-  await clipboardEvent("copy", data);
+  useWorkspaceStore.setState({ dashboardShown: true });
+  try {
+    await press("Backspace");
+    await press("d", { ctrlKey: true });
+    await clipboardEvent("copy", data);
+  } finally {
+    useWorkspaceStore.setState({ dashboardShown: false });
+  }
   await rightClick(node("Card"));
   expect({
     deleted: api.deleteComponents.mock.calls.length,

@@ -1,38 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore, useStoreApi } from "@xyflow/react";
-import { useFormatForDisplay, useHotkeys } from "@tanstack/react-hotkeys";
 import { DropdownMenu } from "radix-ui";
 import { useCanvasControls, type FrameNode } from "@/renderer/canvas/Canvas";
 import { CoversCanvas } from "@/renderer/lib/thumbnail";
 import { cn } from "@/renderer/lib/utils";
 import { MENU, menuItem } from "@/renderer/dashboard/kit";
-import { useInspectorStore } from "@/renderer/inspector/store";
-import { useCommentStore } from "@/renderer/comments/store";
+import { keyLabel, useCommand } from "@/renderer/keys/react";
 import { CLIP_TYPE, useFrameEdits, type FrameEdits } from "./use-frame-edits";
 
 // The canvas's editing: its shortcuts, the clipboard, and its right-click
 // menu. Rendered inside the Canvas.
 //
-// The keys are the canvas's only while it's the part of the window in use:
-// since the last press (or focus) landed in it. Typing anywhere is left
-// alone, and so is a key the canvas has nothing to do with (Mod+A with no
-// frames to select still selects the page's text).
+// Its keys are commands in the app's keymap (keys/keymap): bound there, with
+// when each applies (the canvas in use, not typing, not in a dialog), and
+// handled here, on this canvas's frames, while it's mounted. A command that
+// has nothing to act on returns false, and the key is the page's (Mod+A with
+// no frames to select still selects the page's text).
 //
-// Copy, cut and paste come as the page's clipboard events, not as keys:
-// the window's Edit menu has the keys, and either way the page gets the
-// event. Inside a frame (one that's interactive) the keys are the frame's
-// page's, so its text copies as text.
-
-const isMac = navigator.userAgent.includes("Mac");
-
-const typing = () => {
-  const el = document.activeElement as HTMLElement | null;
-  return !!el && (el.isContentEditable || el.matches("input, textarea, select"));
-};
-const textSelected = () => {
-  const selection = document.getSelection();
-  return !!selection && !selection.isCollapsed && selection.toString().length > 0;
-};
+// Copy, cut and paste come as the page's clipboard events, not as keys: the
+// window's Edit menu has the keys, and either way the page gets the event.
+// Inside a frame (one that's interactive) the keys are the frame's page's, so
+// its text copies as text.
 
 // The menu's own, outside the canvas, but a press there is still the canvas's.
 const MENU_ATTR = "data-canvas-menu";
@@ -46,9 +34,6 @@ type Menu = {
   frames: { componentName: string; url: string }[] | null;
   canPaste: boolean;
 };
-
-// Inspect or Comment is on: Escape is the tool's (its pick, then the tool).
-const toolOn = () => useInspectorStore.getState().active || useCommentStore.getState().active;
 
 export const CanvasEditing = ({
   workspaceId,
@@ -67,12 +52,9 @@ export const CanvasEditing = ({
   const store = useStoreApi<FrameNode>();
   const domNode = useStore((s) => s.domNode);
 
+  // Under the dashboard: no menu.
   const keysOffRef = useRef(keysOff);
   keysOffRef.current = keysOff;
-  // The canvas's shortcuts work wherever the focus is, from the start; only
-  // not while the dashboard covers the canvas. Typing (in the chat, a field)
-  // keeps its own keys: see ignoreInputs, typing() and textSelected().
-  const live = () => !keysOffRef.current;
 
   // Each move the user makes, to undo.
   useEffect(() => controls.onFramesMoved(edits.recordMoves), [controls, edits]);
@@ -106,73 +88,43 @@ export const CanvasEditing = ({
     };
   }, [domNode]);
 
-  // The clipboard: the selected frames, when there are some and no text is
-  // being copied, and the frames copied here, when the clipboard still has them.
+  // The clipboard: the selected frames, when there are some (the keymap
+  // leaves selected text to the page), and the frames copied here, when the
+  // clipboard still has them.
   const editsRef = useRef(edits);
   editsRef.current = edits;
-  useEffect(() => {
-    const onCopyOrCut = (e: ClipboardEvent) => {
-      if (!live() || typing() || textSelected() || !e.clipboardData) return;
-      const clip = e.type === "cut" ? editsRef.current.cut("clipboard") : editsRef.current.copy("clipboard");
-      if (!clip) return;
-      e.preventDefault();
-      e.clipboardData.setData(CLIP_TYPE, clip.id);
-      e.clipboardData.setData("text/plain", clip.text);
-    };
-    const onPaste = (e: ClipboardEvent) => {
-      if (!live() || typing() || !editsRef.current.holdsClip(e.clipboardData)) return;
-      e.preventDefault();
-      editsRef.current.paste(pointerRef.current, "clipboard");
-    };
-    document.addEventListener("copy", onCopyOrCut);
-    document.addEventListener("cut", onCopyOrCut);
-    document.addEventListener("paste", onPaste);
-    return () => {
-      document.removeEventListener("copy", onCopyOrCut);
-      document.removeEventListener("cut", onCopyOrCut);
-      document.removeEventListener("paste", onPaste);
-    };
-  }, []);
-
-  // A key the canvas acts on, and only then (false: not this time): the
-  // page keeps the rest.
-  const when = (act: () => boolean | void) => (e: KeyboardEvent) => {
-    if (!live() || act() === false) return;
-    e.preventDefault();
+  const copyOrCut = (e: ClipboardEvent) => {
+    if (!e.clipboardData) return false;
+    const clip = e.type === "cut" ? edits.cut("clipboard") : edits.copy("clipboard");
+    if (!clip) return false;
+    e.clipboardData.setData(CLIP_TYPE, clip.id);
+    e.clipboardData.setData("text/plain", clip.text);
   };
+  useCommand<ClipboardEvent>("canvas.copy", copyOrCut);
+  useCommand<ClipboardEvent>("canvas.cut", copyOrCut);
+  useCommand<ClipboardEvent>("canvas.paste", (e) => {
+    if (!edits.holdsClip(e.clipboardData)) return false;
+    edits.paste(pointerRef.current, "clipboard");
+  });
+
   const anySelected = () => edits.selectedFrames().length > 0;
-  // Frame to frame, from the canvas: a button's Tab is the button's.
+  useCommand("canvas.duplicate", () => anySelected() && (edits.duplicate("shortcut"), true));
+  useCommand("canvas.delete", () => anySelected() && (edits.deleteSelected("shortcut"), true));
+  useCommand("canvas.undo", () => edits.undo("shortcut"));
+  useCommand("canvas.redo", () => edits.redo("shortcut"));
+  useCommand("canvas.selectAll", () => store.getState().nodes.length > 0 && (edits.selectAll(), true));
+  // With no tool on (the keymap's), after a frame's own Escape (leaving its
+  // interactive mode: it names the key its own, data-owns-keys).
+  useCommand("canvas.deselect", () => edits.clearSelection());
+  // Frame to frame, from the canvas: a button's Tab is the button's, and with
+  // no frames to step to, Tab is the page's (the onboarding's).
   const step = (direction: 1 | -1) => () => {
     if (document.activeElement?.closest("button, a, [role=button], [role=menuitem]")) return false;
-    // No frames to step to: the page's own Tab (the onboarding's).
     if (store.getState().nodes.length === 0) return false;
     edits.step(direction);
   };
-
-  useHotkeys(
-    [
-      { hotkey: "Mod+D", callback: when(() => anySelected() && (edits.duplicate("shortcut"), true)) },
-      { hotkey: "Backspace", callback: when(() => anySelected() && (edits.deleteSelected("shortcut"), true)) },
-      { hotkey: "Delete", callback: when(() => anySelected() && (edits.deleteSelected("shortcut"), true)) },
-      { hotkey: "Mod+Z", callback: when(() => edits.undo("shortcut")) },
-      { hotkey: "Mod+Shift+Z", callback: when(() => edits.redo("shortcut")) },
-      ...(isMac ? [] : [{ hotkey: "Mod+Y" as const, callback: when(() => edits.redo("shortcut")) }]),
-      { hotkey: "Mod+A", callback: when(() => store.getState().nodes.length > 0 && (edits.selectAll(), true)) },
-      // After a frame's own Escape (leaving its interactive mode), the next.
-      // And after a tool's: this runs before the tools' own Escape does.
-      { hotkey: "Escape", callback: when(() => !toolOn() && edits.clearSelection()), options: { ignoreDefaultPrevented: true } },
-      { hotkey: "Tab", callback: when(step(1)) },
-      { hotkey: "Shift+Tab", callback: when(step(-1)) },
-    ],
-    {
-      enabled: !keysOff,
-      // "auto" lets Mod+Z and Mod+A through while typing: never, here.
-      ignoreInputs: true,
-      // Each acts (and prevents the default) only when it's the canvas's.
-      preventDefault: false,
-      stopPropagation: false,
-    },
-  );
+  useCommand("canvas.next", step(1));
+  useCommand("canvas.previous", step(-1));
 
   // The right-click menu, on a frame (selecting it, if it wasn't) or on the
   // canvas around them.
@@ -234,7 +186,6 @@ const CanvasMenu = ({
   onFullscreen: (url: string) => void;
   onSeeCode: (componentName: string) => void;
 }) => {
-  const format = useFormatForDisplay();
   const frames = menu?.frames ?? [];
   const one = frames.length === 1 ? frames[0]! : null;
 
@@ -258,7 +209,7 @@ const CanvasMenu = ({
             <>
               <Item
                 label="Copy"
-                shortcut={format("Mod+C")}
+                shortcut={keyLabel("canvas.copy")}
                 onSelect={() => {
                   const clip = edits.copy("menu");
                   if (clip) writeText(clip.text);
@@ -266,14 +217,14 @@ const CanvasMenu = ({
               />
               <Item
                 label="Cut"
-                shortcut={format("Mod+X")}
+                shortcut={keyLabel("canvas.cut")}
                 onSelect={() => {
                   const clip = edits.cut("menu");
                   if (clip) writeText(clip.text);
                 }}
               />
-              <Item label="Paste" shortcut={format("Mod+V")} disabled={!menu.canPaste} onSelect={() => edits.paste(null, "menu")} />
-              <Item label="Duplicate" shortcut={format("Mod+D")} onSelect={() => edits.duplicate("menu")} />
+              <Item label="Paste" shortcut={keyLabel("canvas.paste")} disabled={!menu.canPaste} onSelect={() => edits.paste(null, "menu")} />
+              <Item label="Duplicate" shortcut={keyLabel("canvas.duplicate")} onSelect={() => edits.duplicate("menu")} />
               {one && (
                 <>
                   <Separator />
@@ -284,7 +235,7 @@ const CanvasMenu = ({
               <Separator />
               <Item
                 label={frames.length > 1 ? `Delete ${frames.length} frames` : "Delete"}
-                shortcut={format("Backspace")}
+                shortcut={keyLabel("canvas.delete")}
                 danger
                 onSelect={() => edits.deleteSelected("menu")}
               />
@@ -293,11 +244,11 @@ const CanvasMenu = ({
             <>
               <Item
                 label="Paste here"
-                shortcut={format("Mod+V")}
+                shortcut={keyLabel("canvas.paste")}
                 disabled={!menu?.canPaste}
                 onSelect={() => menu && edits.paste({ x: menu.x, y: menu.y }, "menu")}
               />
-              <Item label="Select all" shortcut={format("Mod+A")} onSelect={() => edits.selectAll()} />
+              <Item label="Select all" shortcut={keyLabel("canvas.selectAll")} onSelect={() => edits.selectAll()} />
             </>
           )}
           <CoversCanvas />

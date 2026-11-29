@@ -5,7 +5,7 @@
  * Code opens Code; a tab only changes the section, never the tool. Design's footer is the
  * canvas's edit bar (EditBar).
  */
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { PanelRight, PanelRightClose } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
 import { CodeSection } from "./CodeSection";
@@ -16,6 +16,7 @@ import { PANEL_W, useDesignStore, useTab, type Tab } from "./store";
 import { useDesign } from "./use-design";
 import { track } from "@/renderer/lib/analytics";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { keyLabel, useCommand } from "@/renderer/keys/react";
 
 const setTab = (t: Tab) => useDesignStore.getState().setTab(t);
 
@@ -26,30 +27,21 @@ const TABS: { tab: Tab; label: string; title: string }[] = [
 ];
 
 // ⌥⌘B shows and hides the panel, as VS Code's secondary side bar, beside
-// ⌘B for the side panel (Ctrl+Alt+B off macOS). By the key, not the
-// character: Option makes B "∫".
-const isMac = navigator.userAgent.includes("Mac");
-const KEYS = isMac ? "⌥⌘B" : "Ctrl+Alt+B";
+// ⌘B for the side panel (Ctrl+Alt+B off macOS): the keymap's panels.toggleRight,
+// while the panel is mounted.
+const KEYS = keyLabel("panels.toggleRight");
 const useToggleKey = () =>
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      // Off macOS, AltGr arrives as Ctrl+Alt: AltGr+B types a character on some layouts ({ in Hungarian).
-      if (e.code !== "KeyB" || !mod || !e.altKey || e.shiftKey || e.getModifierState("AltGraph")) return;
-      const w = useWorkspaceStore.getState();
-      // Under the dashboard there's no panel on screen to fold.
-      if (w.dashboardShown) return;
-      e.preventDefault();
-      const s = useDesignStore.getState();
-      // With the chrome hidden (Mod+\), it comes back with the panel open.
-      const open = w.uiHidden || !s.panelOpen;
-      track("panel_toggled", { panel: "right", open, via: "shortcut" });
-      w.setUiHidden(false);
-      s.setPanelOpen(open);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useCommand("panels.toggleRight", (e) => {
+    // Off macOS, AltGr arrives as Ctrl+Alt: AltGr+B types a character on some layouts ({ in Hungarian).
+    if (e.getModifierState?.("AltGraph")) return false;
+    const w = useWorkspaceStore.getState();
+    const s = useDesignStore.getState();
+    // With the chrome hidden (Mod+\), it comes back with the panel open.
+    const open = w.uiHidden || !s.panelOpen;
+    track("panel_toggled", { panel: "right", open, via: "shortcut" });
+    w.setUiHidden(false);
+    s.setPanelOpen(open);
+  });
 
 // Quiet tabs, as Figma's Design / Prototype and Framer's Agent / Style:
 // medium, no underline; the open one sits on a faint chip that
@@ -177,6 +169,7 @@ export const RightPanel = () => {
     panelOpen && (
       <aside
         ref={aside}
+        data-key-region="panel"
         className="dk-root relative shrink-0 overflow-hidden border-l border-[#333] bg-[#2A2A2A] text-white"
         style={{ width }}
       >

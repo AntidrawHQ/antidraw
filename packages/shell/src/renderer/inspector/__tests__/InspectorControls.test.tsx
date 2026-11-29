@@ -6,6 +6,9 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import type { ElementInfo } from "@/agent/protocol";
 import { InspectorControls } from "../InspectorControls";
 import { useInspectorStore } from "../store";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // Which keys the inspector takes while inspecting: those pressed on the
 // canvas or with nothing focused, and not those a menu, dialog or panel has.
@@ -29,7 +32,7 @@ let menu: HTMLElement;
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  document.body.innerHTML = `<div class="react-flow"><div class="react-flow__node" tabindex="0"></div><div id="root"></div></div>
+  document.body.innerHTML = `<div data-key-region="canvas" class="react-flow"><div class="react-flow__node" tabindex="0"></div><div id="root"></div></div>
     <div role="menu" tabindex="-1"><div role="menuitem" tabindex="-1">Opus</div></div>`;
   canvas = document.querySelector(".react-flow__node")!;
   menu = document.querySelector("[role=menuitem]")!;
