@@ -16,10 +16,13 @@ export const useCommand = <E extends Event = KeyboardEvent>(id: CommandId, run: 
 export const useKeyLayer = (name: string, open: boolean, keys: LayerKeys, options?: LayerOptions) => {
   const latest = useRef(keys);
   latest.current = keys;
-  const hotkeys = Object.keys(keys).join(" ");
+  // Only the keys it has a handler for: one left undefined isn't the layer's.
+  const hotkeys = Object.keys(keys)
+    .filter((k) => keys[k])
+    .join(" ");
   const whileTyping = !!options?.whileTyping;
   useEffect(() => {
-    if (!open) return;
+    if (!open || !hotkeys) return;
     const proxies = Object.fromEntries(
       hotkeys.split(" ").map((hotkey) => [hotkey, (e: KeyboardEvent) => latest.current[hotkey]?.(e)]),
     );

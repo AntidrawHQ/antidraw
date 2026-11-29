@@ -15,6 +15,7 @@ import {
 import { useInspectorStore, type Picked } from "./store";
 import { track } from "@/renderer/lib/analytics";
 import { markFromFrame } from "@/renderer/keys/dispatcher";
+import { setRegion } from "@/renderer/keys/context";
 
 // The shell's side of its agent in each preview frame (@/agent/protocol):
 // which iframe is which frame, requests and their answers, and the frames'
@@ -134,12 +135,12 @@ function onMessage(event: MessageEvent) {
     case "selected":
       if (data.id !== undefined || !s.active) return;
       latestSelect = nextId++;
-      leaveTyping();
+      takeKeys();
       takeSelection(frame, data.info);
       return;
     case "comment-at":
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-      leaveTyping();
+      takeKeys();
       commentClicks.get(frame)?.({ x: data.x, y: data.y }, data.info);
       return;
     case "hovering":
@@ -179,13 +180,16 @@ function onMessage(event: MessageEvent) {
   }
 }
 
-// A pick in a frame leaves the keys to the tools (InspectorControls): a
-// text field the shell had focused would keep them, and Enter there would
-// send the chat's draft instead of tagging the pick.
-function leaveTyping() {
+// A pick or a comment's click in a frame gives the keys to the tools
+// (keys/keymap). The frame takes neither the press nor the focus, so the
+// shell is told here: the canvas is in use again (not the chat or the panel
+// pressed last), and what the shell had focused lets go. A text field would
+// keep the keys, and Enter there would send the chat's draft instead of
+// tagging the pick; a button would take Enter as a click.
+function takeKeys() {
+  setRegion("canvas");
   const el = document.activeElement;
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
-    el.blur();
+  if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
 }
 
 // The frame the pointer is in, with a tool on. A frame isn't always told when

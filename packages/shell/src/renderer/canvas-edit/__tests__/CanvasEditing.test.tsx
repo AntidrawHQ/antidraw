@@ -352,10 +352,11 @@ it("leaves the keys to a text field being typed in", async () => {
     .toEqual({ deleted: 0, created: 0, selected: ["Card-1"] });
 });
 
-it("acts on the canvas from anywhere else in the window, not only after a press on it", async () => {
+it("acts on the canvas after a press outside every part of the workspace (the titlebar), not only after a press on it", async () => {
   await renderEditing();
   await pick("Card");
-  // A press outside the canvas (the chat, the titlebar): the keys still act.
+  // A press outside the workspace's parts leaves the canvas in use. (A press
+  // in the chat doesn't: keys/__tests__/dispatcher.test.ts.)
   await act(async () => {
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   });

@@ -33,8 +33,9 @@ beforeEach(() => {
     <div data-key-region="canvas">
       <div class="react-flow"><div id="frame" tabindex="0"></div></div>
       <div role="toolbar"><button id="tool">Code</button></div>
-    </div>
-    <div role="menu" tabindex="-1"><div id="item" role="menuitem" tabindex="-1">Opus</div></div>`;
+      <div role="menu" tabindex="-1"><div id="item" role="menuitem" tabindex="-1">Opus</div></div>
+      <aside data-key-region="panel"><input id="width" /><button id="hide">Hide panel</button></aside>
+    </div>`;
   uninstall = installKeys();
   for (const id of ["canvas.delete", "canvas.selectAll", "canvas.deselect", "tool.pointer", "inspect.escape", "panels.toggleSide"] as const) {
     command(id);
@@ -44,7 +45,7 @@ beforeEach(() => {
 afterEach(() => {
   uninstall();
   useInspectorStore.setState({ active: false });
-  useWorkspaceStore.setState({ dashboardShown: false });
+  useWorkspaceStore.setState({ dashboardShown: false, uiHidden: false, sidePanelOpen: true });
 });
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -60,7 +61,15 @@ const press = (key: string, init: KeyboardEventInit = {}, on?: HTMLElement) => {
   return getKeyLog().slice(before).find((e) => e.handledBy)?.handledBy ?? "page";
 };
 
-const pressOn = (el: Element) => el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+// A press: down and up. `hold` runs while it's down (the focus it moves).
+const pressOn = (el: Element, hold?: () => void) => {
+  el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  hold?.();
+  el.dispatchEvent(new Event("pointerup", { bubbles: true }));
+};
+
+// Why each binding passed on the last key.
+const skips = () => Object.fromEntries((getKeyLog().at(-1)?.tried ?? []).map((t) => [t.by, t.skipped ?? "ran"]));
 
 it("leaves the canvas's keys alone in the chat: on a focused row, or after a press on its text", () => {
   pressOn($("row"));
@@ -102,31 +111,41 @@ it("gives a key pressed in a frame only to the tools", () => {
 
 it("tries the open layers first, the newest first, and passes on what one declines", () => {
   const closeMenu = pushLayer("menu", { Escape: () => void ran.push("menu") });
+  const closePopover = pushLayer("popover", { Escape: () => void ran.push("popover") });
+  const newest = press("Escape");
   const closeOver = pushLayer("over-menu", { Escape: () => false });
-  const withLayers = press("Escape");
+  const declined = press("Escape");
   closeOver();
+  closePopover();
   closeMenu();
   const without = press("Escape");
-  expect({ withLayers, without, ran }).toEqual({
-    withLayers: "layer:menu",
+  expect({ newest, declined, without, ran }).toEqual({
+    newest: "layer:popover",
+    declined: "layer:popover",
     without: "canvas.deselect",
-    ran: ["menu", "canvas.deselect"],
+    ran: ["popover", "popover", "canvas.deselect"],
   });
 });
 
 it("leaves a key to a text field, a menu, and a control that uses it, but not Mod+B", () => {
-  pressOn($("composer"));
-  const typing = press("Backspace", {}, $("composer"));
-  const typingModB = press("b", { metaKey: true }, $("composer"));
-  pressOn($("frame"));
+  command("inspect.tag");
+  // All on the canvas, so that only the rule under test turns each key away.
+  const typing = press("Backspace", {}, $("width"));
+  const typingWhy = skips()["canvas.delete"];
+  const typingModB = press("b", { metaKey: true }, $("width"));
   const inMenu = press("a", { metaKey: true }, $("item"));
+  const inMenuWhy = skips()["canvas.selectAll"];
   useInspectorStore.setState({ active: true });
   const onToolbar = press("Enter", {}, $("tool"));
-  expect({ typing, typingModB, inMenu, onToolbar }).toEqual({
+  const onToolbarWhy = skips()["inspect.tag"];
+  expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, onToolbar, onToolbarWhy }).toEqual({
     typing: "page",
+    typingWhy: "typing",
     typingModB: "panels.toggleSide",
     inMenu: "page",
+    inMenuWhy: "in a dialog or menu",
     onToolbar: "page",
+    onToolbarWhy: "the focused control uses it",
   });
 });
 
@@ -221,5 +240,60 @@ it("leaves the workspace's keys alone while a published site fills the tab", () 
     expect([press("Backspace"), press("b", { metaKey: true })]).toEqual(["page", "page"]);
   } finally {
     useWorkspaceStore.setState({ publishedSite: null });
+  }
+});
+
+it("has the canvas in use again once the part in use is gone: the right panel hidden, the UI hidden, the side panel closed", () => {
+  pressOn($("hide"), () => $("hide").focus());
+  document.querySelector("aside")!.remove();
+  const panelHidden = press("Backspace");
+  pressOn($("composer"), () => $("composer").focus());
+  useWorkspaceStore.setState({ uiHidden: true });
+  const uiHidden = press("Backspace");
+  const composerLetGo = document.activeElement !== $("composer");
+  useWorkspaceStore.setState({ uiHidden: false });
+  pressOn($("composer"), () => $("composer").focus());
+  useWorkspaceStore.setState({ sidePanelOpen: false });
+  const sideClosed = press("Backspace");
+  expect({ panelHidden, uiHidden, composerLetGo, sideClosed }).toEqual({
+    panelHidden: "canvas.delete",
+    uiHidden: "canvas.delete",
+    composerLetGo: true,
+    sideClosed: "canvas.delete",
+  });
+});
+
+it("has the canvas in use again when a field lets go of the focus by a key, not when a press elsewhere takes it", () => {
+  pressOn($("width"), () => $("width").focus());
+  // Enter in a Design field blurs it.
+  $("width").blur();
+  const fieldLetGo = press("Backspace");
+  pressOn($("composer"), () => $("composer").focus());
+  // A press on the chat's text takes the focus from the composer.
+  pressOn($("transcript"), () => $("composer").blur());
+  const pressedInChat = press("Backspace");
+  expect({ fieldLetGo, pressedInChat }).toEqual({ fieldLetGo: "canvas.delete", pressedInChat: "page" });
+});
+
+it("runs the tools' keys before the canvas's own handlers, which would take arrows to move a frame", () => {
+  command("inspect.parent");
+  useInspectorStore.setState({ active: true });
+  // As React Flow's node: an arrow moves it, and the key is handled.
+  $("frame").addEventListener("keydown", (e) => e.preventDefault());
+  expect(press("ArrowUp", {}, $("frame"))).toBe("inspect.parent");
+});
+
+it("leaves Mod+B and Mod+\\ to the page in a window with no workspace (login, onboarding, a frame's own window)", () => {
+  resetKeys("mac");
+  const off = registerAppCommands();
+  try {
+    document.querySelector('[data-key-region="side"]')!.remove();
+    const taken = [press("b", { metaKey: true }), press("\\", { code: "Backslash", metaKey: true })];
+    expect({ taken, store: { uiHidden: useWorkspaceStore.getState().uiHidden, side: useWorkspaceStore.getState().sidePanelOpen } }).toEqual({
+      taken: ["page", "page"],
+      store: { uiHidden: false, side: true },
+    });
+  } finally {
+    off();
   }
 });

@@ -8,6 +8,9 @@ import { useCommentStore, type CanvasTool } from "@/renderer/comments/store";
 // the side panel (the chat, the components) and the right panel. The part the
 // user last pressed or focused is the one in use, and the canvas from the start.
 // A press outside them (the titlebar, a menu's portal) leaves it as it was.
+// The canvas is in use again when the part in use goes (the right panel
+// hidden, the UI hidden), or a field in it lets go of the focus by a key
+// (Enter in a Design field) rather than a press elsewhere.
 
 export type Region = "canvas" | "side" | "panel";
 
@@ -47,6 +50,19 @@ export const setRegion = (next: Region) => {
   region = next;
 };
 
+const regionShown = (doc: Document, r: Region) =>
+  r === "canvas" || (!useWorkspaceStore.getState().uiHidden && !!doc.querySelector(`[${REGION_ATTR}="${r}"]`));
+
+// The part in use, or the canvas once it's gone.
+const inUse = (doc: Document): Region => {
+  if (!regionShown(doc, region)) region = "canvas";
+  return region;
+};
+
+// Whether the workspace's side panel is in this window: not on the login or
+// onboarding pages, nor in a frame's own window (PreviewWindow).
+export const workspaceMounted = (doc: Document = document) => !!doc.querySelector(`[${REGION_ATTR}="side"]`);
+
 const regionOf = (node: EventTarget | null): Region | null => {
   const el = node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
   return (el?.closest(`[${REGION_ATTR}]`)?.getAttribute(REGION_ATTR) as Region | undefined) ?? null;
@@ -61,22 +77,56 @@ const focused = (doc: Document) => {
 // dashboard, or another workspace), the canvas is in use again, and the
 // focus leaves the titlebar or dashboard control that took it there.
 export const trackRegions = (doc: Document = document) => {
+  // Between a press and its release: a focus let go then is the press's.
+  let pressing = false;
   const follow = (e: Event) => {
     const r = regionOf(e.target);
     if (r) region = r;
   };
-  doc.addEventListener("pointerdown", follow, true);
+  const down = (e: Event) => {
+    pressing = true;
+    follow(e);
+  };
+  const up = () => {
+    pressing = false;
+  };
+  // Focus let go to nothing, not by a press: a field blurred by its own key
+  // (Enter in a Design field), the window left. Back in the window, the
+  // field's focus comes back with its part.
+  const out = (e: FocusEvent) => {
+    if (pressing || e.relatedTarget) return;
+    const r = regionOf(e.target);
+    if (r && r === region) region = "canvas";
+  };
+  doc.addEventListener("pointerdown", down, true);
+  doc.addEventListener("pointerup", up, true);
+  doc.addEventListener("pointercancel", up, true);
   doc.addEventListener("focusin", follow, true);
+  doc.addEventListener("focusout", out, true);
   const unsubscribe = useWorkspaceStore.subscribe((s, prev) => {
     const back = (prev.dashboardShown && !s.dashboardShown) || s.activeWorkspaceId !== prev.activeWorkspaceId;
-    if (!back) return;
-    region = "canvas";
+    if (back) {
+      region = "canvas";
+      const el = focused(doc);
+      if (el instanceof HTMLElement && !regionOf(el)) el.blur();
+      return;
+    }
+    // Parts hidden (Mod+\ all but the canvas, Mod+B the side panel): the
+    // canvas is in use, and a field in them, still focused while hidden,
+    // lets go of the keys.
+    const gone: Region[] = s.uiHidden && !prev.uiHidden ? ["side", "panel"] : !s.sidePanelOpen && prev.sidePanelOpen ? ["side"] : [];
+    if (gone.length === 0) return;
+    if (gone.includes(region)) region = "canvas";
     const el = focused(doc);
-    if (el instanceof HTMLElement && !regionOf(el)) el.blur();
+    const r = el && regionOf(el);
+    if (el instanceof HTMLElement && r && gone.includes(r)) el.blur();
   });
   return () => {
-    doc.removeEventListener("pointerdown", follow, true);
+    doc.removeEventListener("pointerdown", down, true);
+    doc.removeEventListener("pointerup", up, true);
+    doc.removeEventListener("pointercancel", up, true);
     doc.removeEventListener("focusin", follow, true);
+    doc.removeEventListener("focusout", out, true);
     unsubscribe();
   };
 };
@@ -169,6 +219,7 @@ export const readContext = (event: Event, fromFrame = false): KeyContext => {
   const workspaceVisible = screen === "workspace";
   const focusIn = el ? (regionOf(el) ?? "elsewhere") : "none";
   const selection = doc.getSelection();
+  const region = inUse(doc);
   return {
     screen,
     workspaceVisible,
