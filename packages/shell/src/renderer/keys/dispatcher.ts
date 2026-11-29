@@ -5,17 +5,18 @@ import { readContext, type KeyContext } from "./context";
 // The app's keys, in one place. A key goes through the window's keydown
 // listeners twice:
 //
-//   early (capture), before the page's own handlers: the keymap's bindings
-//      marked early (the tools' keys, ahead of React Flow's arrows)
-//   late (bubble), after them, unless one handled it (a Radix menu's Escape):
+//   early (capture), before the page's own handlers:
 //      1. the open layers, the last opened first: a popover, the publish
 //         failure, each taking its keys while it's up
-//      2. the rest of the keymap's bindings for the key, in the table's order
+//      2. the keymap's bindings marked early (the tools' keys, ahead of React
+//         Flow's arrows)
+//   late (bubble), after them, unless one handled it (a Radix menu's Escape):
+//      the rest of the keymap's bindings for the key, in the table's order
 //
 // and the first that takes the key handles it: the event's default is
-// prevented and it goes no further. A layer or command that returns false
-// passes it on. The clipboard events go through the clipboard bindings the
-// same way. Every key that something is bound to is logged, with what was
+// prevented, and a binding's goes no further. A layer or command that returns
+// false passes it on. The clipboard events go through the clipboard bindings
+// the same way. Every key that something is bound to is logged, with what was
 // tried and why each passed (getKeyLog).
 
 // A command's handler. false: not this time, pass it on.
@@ -111,7 +112,7 @@ export type KeyLogEntry = {
   at: number;
   input: string;
   focus: string;
-  context: Pick<KeyContext, "region" | "onCanvas" | "typing" | "tool" | "fromFrame">;
+  context: Pick<KeyContext, "workspaceVisible" | "typing" | "tool" | "fromFrame">;
   tried: { by: string; skipped?: Skip }[];
   handledBy: string | null;
 };
@@ -138,7 +139,7 @@ const entryFor = (event: Event, c: KeyContext): KeyLogEntry => ({
   at: Date.now(),
   input: inputName(event),
   focus: describe(document.activeElement),
-  context: { region: c.region, onCanvas: c.onCanvas, typing: c.typing, tool: c.tool, fromFrame: c.fromFrame },
+  context: { workspaceVisible: c.workspaceVisible, typing: c.typing, tool: c.tool, fromFrame: c.fromFrame },
   tried: [],
   handledBy: null,
 });
@@ -162,7 +163,7 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsL
 const skipFor = (b: Binding, c: KeyContext): Skip | null => {
   if (c.fromFrame && !b.fromFrames) return "from a frame";
   if (c.typing && !b.whileTyping) return "typing";
-  if (c.inOverlay) return "in a dialog or menu";
+  if (c.inOverlay && !b.whileTyping) return "in a dialog or menu";
   if (c.controlOwnsKey) return "the focused control uses it";
   if (b.when && !b.when(c)) return "when";
   if (!commandRun(b.command)) return "not registered";
@@ -192,8 +193,10 @@ export type Phase = "early" | "late";
 export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string | null => {
   if (event.isComposing || MODIFIERS.has(event.key)) return null;
   const bindings = KEYMAP.filter((b) => !!b.early === (phase === "early") && forKey(b, event));
+  // Open layers go first, before the page's own handlers (a popover's Escape
+  // before the find card's, which leaves a handled Escape alone).
   const open =
-    phase === "early"
+    phase === "late"
       ? []
       : layers
           .slice()
@@ -206,8 +209,8 @@ export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string
   const c = readContext(event, fromFrames.has(event));
   const entry = entryFor(event, c);
 
-  // Late, a key the page handled (a menu's Escape) is the page's.
-  if (phase === "late" && event.defaultPrevented) {
+  // A key the page handled (a menu's Escape) is the page's.
+  if (event.defaultPrevented) {
     for (const x of [...open.map((o) => `layer:${o.layer.name}`), ...bindings.map((b) => b.command)]) {
       entry.tried.push({ by: x, skipped: "already handled" });
     }
@@ -215,10 +218,10 @@ export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string
     return null;
   }
 
-  let handledBy: string | null = null;
-  for (const { layer, run } of open) {
-    const by = `layer:${layer.name}`;
-    if (c.typing && !layer.options.whileTyping) {
+  let layer: string | null = null;
+  for (const { layer: l, run } of open) {
+    const by = `layer:${l.name}`;
+    if (c.typing && !l.options.whileTyping) {
       entry.tried.push({ by, skipped: "typing" });
       continue;
     }
@@ -227,15 +230,16 @@ export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string
       continue;
     }
     entry.tried.push({ by });
-    handledBy = by;
+    layer = by;
     break;
   }
-  handledBy ??= runBindings(bindings, event, c, entry);
+  const binding = layer ? null : runBindings(bindings, event, c, entry);
 
-  if (handledBy) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
+  // A layer's key is handled, and the page sees that (defaultPrevented). A
+  // binding's goes no further: React Flow doesn't also move a frame.
+  if (layer || binding) event.preventDefault();
+  if (binding) event.stopPropagation();
+  const handledBy = layer ?? binding;
   entry.handledBy = handledBy;
   record(entry);
   return handledBy;
@@ -275,7 +279,6 @@ export const installKeys = (win: Window = window) => {
           log.slice(-n).map((e) => ({
             input: e.input,
             focus: e.focus,
-            region: e.context.region,
             handledBy: e.handledBy ?? "—",
             tried: e.tried.map((t) => (t.skipped ? `${t.by} (${t.skipped})` : t.by)).join(", "),
           })),

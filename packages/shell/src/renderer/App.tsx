@@ -8,7 +8,6 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { Dashboard } from "@/renderer/dashboard/Dashboard";
 import { PublishedViewer } from "@/renderer/published/PublishedViewer";
 import { WorkspaceKeys } from "@/renderer/keys/WorkspaceKeys";
-import { keyRegion } from "@/renderer/keys/react";
 
 const App = () => {
   useAutoSelectWorkspace();
@@ -38,10 +37,8 @@ const App = () => {
       ) : (
         <div className="isolate flex h-full overflow-hidden" inert={dashboardShown}>
           <WorkspaceKeys />
-          <div {...keyRegion("side")} className="flex min-w-0 outline-none">
-            <IconStrip />
-            <SidePanel />
-          </div>
+          <IconStrip />
+          <SidePanel />
           <AppCanvas className="flex-1 border-l border-[#333]" />
         </div>
       )}

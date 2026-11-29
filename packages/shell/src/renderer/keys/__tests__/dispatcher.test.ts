@@ -7,8 +7,8 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useInspectorStore } from "@/renderer/inspector/store";
 
 // The app's keys over a window laid out as the app's: the side panel, the
-// canvas with the right panel in it, and a titlebar outside them. Each command
-// records that it ran.
+// canvas with the right panel beside it, and a titlebar. Each command records
+// that it ran.
 
 let uninstall = () => {};
 let ran: string[] = [];
@@ -24,16 +24,16 @@ beforeEach(() => {
   ran = [];
   document.body.innerHTML = `
     <header><button id="tab">Dashboard</button></header>
-    <div id="side" data-key-region="side" tabindex="-1">
+    <div id="side">
       <button id="row">A chat</button>
       <p id="transcript">Some text from the chat</p>
       <textarea id="composer"></textarea>
     </div>
-    <div data-key-region="canvas">
+    <div id="canvas">
       <div class="react-flow"><div id="frame" tabindex="0"></div></div>
       <div role="toolbar"><button id="tool">Code</button></div>
       <div role="menu" tabindex="-1"><div id="item" role="menuitem" tabindex="-1">Opus</div></div>
-      <aside data-key-region="panel" tabindex="-1"><input id="width" /><button id="hide">Hide panel</button></aside>
+      <aside><input id="width" /><button id="hide">Hide panel</button></aside>
     </div>`;
   uninstall = installKeys();
   for (const id of ["canvas.delete", "canvas.selectAll", "canvas.deselect", "tool.pointer", "inspect.escape", "panels.toggleSide"] as const) {
@@ -62,8 +62,7 @@ const press = (key: string, init: KeyboardEventInit = {}, on?: HTMLElement) => {
 };
 
 // A press, and the focus as a browser moves it for one: to the element if it
-// can take it, else to the nearest ancestor that can (a part, for its text),
-// else to nothing.
+// can take it, else to the nearest ancestor that can, else to nothing.
 const pressOn = (el: Element) => {
   const to = el.closest<HTMLElement>("button, input, textarea, select, a[href], [tabindex]");
   if (to) to.focus();
@@ -73,15 +72,18 @@ const pressOn = (el: Element) => {
 // Why each binding passed on the last key.
 const skips = () => Object.fromEntries((getKeyLog().at(-1)?.tried ?? []).map((t) => [t.by, t.skipped ?? "ran"]));
 
-it("leaves the canvas's keys alone in the chat: on a focused row, or after a press on its text", () => {
+it("has the canvas's keys wherever nothing there uses them: a chat row, after a press on the chat's text", () => {
   pressOn($("row"));
   const onRow = press("Backspace", {}, $("row"));
-  $("row").blur();
   pressOn($("transcript"));
-  const onText = press("a", { metaKey: true });
-  pressOn($("frame"));
-  const backOnCanvas = press("Backspace", {}, $("frame"));
-  expect({ onRow, onText, backOnCanvas }).toEqual({ onRow: "page", onText: "page", backOnCanvas: "canvas.delete" });
+  const afterText = press("a", { metaKey: true });
+  pressOn($("hide"));
+  const onPanelButton = press("Backspace", {}, $("hide"));
+  expect({ onRow, afterText, onPanelButton }).toEqual({
+    onRow: "canvas.delete",
+    afterText: "canvas.selectAll",
+    onPanelButton: "canvas.delete",
+  });
 });
 
 it("has the canvas's keys from the start, with the focus in the titlebar, and again back from the dashboard", () => {
@@ -93,8 +95,7 @@ it("has the canvas's keys from the start, with the focus in the titlebar, and ag
   const back = press("Backspace");
   expect({ atStart, onTab, underDashboard, back }).toEqual({
     atStart: "canvas.delete",
-    // Outside every part of the workspace: the canvas's (the Publish button,
-    // say, that a closing panel gives the focus back to).
+    // The Publish button, say, that a closing panel gives the focus back to.
     onTab: "canvas.delete",
     underDashboard: "page",
     back: "canvas.delete",
@@ -133,21 +134,22 @@ it("tries the open layers first, the newest first, and passes on what one declin
 
 it("leaves a key to a text field, a menu, and a control that uses it, but not Mod+B", () => {
   command("inspect.tag");
-  // All on the canvas, so that only the rule under test turns each key away.
   const typing = press("Backspace", {}, $("width"));
   const typingWhy = skips()["canvas.delete"];
   const typingModB = press("b", { metaKey: true }, $("width"));
   const inMenu = press("a", { metaKey: true }, $("item"));
   const inMenuWhy = skips()["canvas.selectAll"];
+  const inMenuModB = press("b", { metaKey: true }, $("item"));
   useInspectorStore.setState({ active: true });
   const onToolbar = press("Enter", {}, $("tool"));
   const onToolbarWhy = skips()["inspect.tag"];
-  expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, onToolbar, onToolbarWhy }).toEqual({
+  expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, inMenuModB, onToolbar, onToolbarWhy }).toEqual({
     typing: "page",
     typingWhy: "typing",
     typingModB: "panels.toggleSide",
     inMenu: "page",
     inMenuWhy: "in a dialog or menu",
+    inMenuModB: "panels.toggleSide",
     onToolbar: "page",
     onToolbarWhy: "the focused control uses it",
   });
@@ -162,7 +164,6 @@ it("passes a key on when its command has nothing to act on, and logs why each bi
   resetKeys("mac");
   command("canvas.selectAll", false);
   const handled = press("a", { metaKey: true });
-  pressOn($("transcript"));
   press("Escape");
   expect({ handled, log: getKeyLog().map((e) => ({ input: e.input, handledBy: e.handledBy, tried: e.tried })) }).toEqual({
     handled: "page",
@@ -174,7 +175,7 @@ it("passes a key on when its command has nothing to act on, and logs why each bi
         tried: [
           { by: "comment.escape", skipped: "when" },
           { by: "inspect.escape", skipped: "when" },
-          { by: "canvas.deselect", skipped: "when" },
+          { by: "canvas.deselect", skipped: "not registered" },
         ],
       },
     ],
@@ -247,25 +248,49 @@ it("leaves the workspace's keys alone while a published site fills the tab", () 
   }
 });
 
-it("has the canvas in use once the part with the focus is gone or hidden: the right panel closed, the side panel or all the UI hidden", () => {
-  pressOn($("hide"));
-  document.querySelector("aside")!.remove();
-  const panelGone = press("Backspace");
+it("has the canvas's keys when the focused field is hidden: Mod+B or Mod+\\ with the chat's draft focused", () => {
   pressOn($("composer"));
+  const typing = press("Backspace");
   // As Mod+B or Mod+\ hide it (display: none), with the composer still focused.
   $("side").hidden = true;
-  const sideHidden = press("Backspace");
-  expect({ panelGone, sideHidden }).toEqual({ panelGone: "canvas.delete", sideHidden: "canvas.delete" });
+  const hidden = press("Backspace");
+  expect({ typing, hidden }).toEqual({ typing: "page", hidden: "canvas.delete" });
 });
 
-it("has the canvas in use when a field lets go of the focus (Enter in a Design field), and not after a press on the chat's text", () => {
-  pressOn($("width"));
-  $("width").blur();
-  const fieldLetGo = press("Backspace");
+it("judges a copy or a paste by the focus, not by the caret a press on the chat's text leaves", () => {
+  command("canvas.copy");
+  command("canvas.paste");
+  const clipboard = (type: string) => {
+    // Chromium fires it at the caret's element: the chat's text.
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    $("transcript").dispatchEvent(event);
+    return event.defaultPrevented ? `canvas.${type}` : "page";
+  };
+  const caret = document.createRange();
+  caret.setStart($("transcript").firstChild!, 3);
+  document.getSelection()!.removeAllRanges();
+  document.getSelection()!.addRange(caret);
+  const nothingFocused = [clipboard("copy"), clipboard("paste")];
   pressOn($("composer"));
-  pressOn($("transcript"));
-  const pressedInChat = press("Backspace");
-  expect({ fieldLetGo, pressedInChat }).toEqual({ fieldLetGo: "canvas.delete", pressedInChat: "page" });
+  const typing = [clipboard("copy"), clipboard("paste")];
+  document.getSelection()!.removeAllRanges();
+  expect({ nothingFocused, typing }).toEqual({
+    nothingFocused: ["canvas.copy", "canvas.paste"],
+    typing: ["page", "page"],
+  });
+});
+
+it("runs an open layer before the page's own handlers, which leave a handled key alone (the find card's Escape)", () => {
+  const closed: string[] = [];
+  // As the find card's field: its Escape closes it, unless something took the key first.
+  $("width").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented) closed.push("find");
+  });
+  const off = pushLayer("popover", { Escape: () => void closed.push("popover") }, { whileTyping: true });
+  const first = press("Escape", {}, $("width"));
+  off();
+  press("Escape", {}, $("width"));
+  expect({ first, closed }).toEqual({ first: "layer:popover", closed: ["popover", "find"] });
 });
 
 it("runs the tools' keys before the canvas's own handlers, which would take arrows to move a frame", () => {

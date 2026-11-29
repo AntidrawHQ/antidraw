@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { formatForDisplay } from "@tanstack/react-hotkeys";
 import { keyPlatform, pushLayer, registerCommand, type LayerKeys, type LayerOptions, type Run } from "./dispatcher";
 import { KEYMAP, type CommandId } from "./keymap";
-import { focusScrollerOnPress, type Region } from "./context";
 
 // A command this component handles while it's mounted. The handler can change
 // every render: the latest one runs.
@@ -12,8 +11,8 @@ export const useCommand = <E extends Event = KeyboardEvent>(id: CommandId, run: 
   useEffect(() => registerCommand<E>(id, (e) => latest.current(e)), [id]);
 };
 
-// Takes these keys, ahead of every binding, while `open`: a popover, a
-// message that Esc dismisses, a frame's interactive mode.
+// Takes these keys while `open`, ahead of every binding and of the page's own
+// handlers: a popover, a message that Esc dismisses.
 export const useKeyLayer = (name: string, open: boolean, keys: LayerKeys, options?: LayerOptions) => {
   const latest = useRef(keys);
   latest.current = keys;
@@ -38,12 +37,3 @@ export const keyLabel = (id: CommandId): string | undefined => {
   if (!b) return undefined;
   return formatForDisplay("key" in b ? b.key : b.shows, { platform }).replace(/ /g, "");
 };
-
-// A part of the workspace the keys tell apart (keys/context). A press anywhere
-// in it puts the focus in it: on what it pressed, the scroller under it, or the
-// part itself (its plain text).
-export const keyRegion = (part: Region) => ({
-  "data-key-region": part,
-  tabIndex: -1,
-  onMouseDown: (e: React.MouseEvent<HTMLElement>) => focusScrollerOnPress(e.nativeEvent, e.currentTarget),
-});

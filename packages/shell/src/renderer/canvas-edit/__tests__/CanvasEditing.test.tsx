@@ -130,7 +130,7 @@ async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: 
         <QueryClientProvider client={queryClient}>
           <ReactFlowProvider>
             {/* The canvas's part of the window, as the app marks it (keys/context). */}
-            <div data-key-region="canvas" style={{ width: 1200, height: 800 }}>
+            <div style={{ width: 1200, height: 800 }}>
               <Host />
             </div>
           </ReactFlowProvider>

@@ -47,7 +47,7 @@ export const PreviewWindow = ({ url, workspaceId = null }: { url: string; worksp
 
   return (
     <TooltipProvider>
-      <div data-inspector-keys data-key-region="canvas" className="flex h-screen w-full flex-col bg-[#0a0a0a]">
+      <div data-inspector-keys className="flex h-screen w-full flex-col bg-[#0a0a0a]">
         <div className="relative flex h-[38px] w-full shrink-0 items-center gap-2 border-b border-[#333] bg-[#2A2A2A] pl-20 pr-2 drag-region">
           {/* Centered on the window, as the main window's "Antidraw". */}
           <span className="pointer-events-none absolute inset-x-0 truncate px-48 text-center text-[13px] font-medium text-neutral-400 max-[560px]:hidden">

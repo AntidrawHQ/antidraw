@@ -16,7 +16,7 @@ import { PANEL_W, useDesignStore, useTab, type Tab } from "./store";
 import { useDesign } from "./use-design";
 import { track } from "@/renderer/lib/analytics";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { keyLabel, keyRegion, useCommand } from "@/renderer/keys/react";
+import { keyLabel, useCommand } from "@/renderer/keys/react";
 
 const setTab = (t: Tab) => useDesignStore.getState().setTab(t);
 
@@ -169,8 +169,7 @@ export const RightPanel = () => {
     panelOpen && (
       <aside
         ref={aside}
-        {...keyRegion("panel")}
-        className="dk-root relative shrink-0 overflow-hidden border-l border-[#333] bg-[#2A2A2A] text-white outline-none"
+        className="dk-root relative shrink-0 overflow-hidden border-l border-[#333] bg-[#2A2A2A] text-white"
         style={{ width }}
       >
         <ResizeHandle panel={aside} />

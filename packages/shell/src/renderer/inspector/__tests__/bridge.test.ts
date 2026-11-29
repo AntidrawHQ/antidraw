@@ -170,24 +170,24 @@ it("hands a frame's comment clicks and wheel to whoever listens, and its keys to
 it("leaves the keys to the tools after a pick: a chat draft being typed doesn't get Enter, a button doesn't take it as a click", () => {
   const draft = document.createElement("textarea");
   const button = document.createElement("button");
-  // In the side panel, as the chat's are: with the focus let go, the canvas is
-  // in use (keys/context), so the tools' keys are live.
+  // In the side panel, as the chat's are: with the focus let go, a key isn't
+  // typed or clicked there (keys/context), so the tools' keys are live.
   const side = document.createElement("div");
-  side.setAttribute("data-key-region", "side");
   side.append(draft, button);
   document.body.append(side);
   const after = (focus: HTMLElement, msg: FromFrame) => {
     focus.focus();
     frameSays(msg);
     const event = new KeyboardEvent("keydown", { key: "Enter" });
-    return { focusLetGo: document.activeElement !== focus, region: readContext(event).region };
+    const c = readContext(event);
+    return { focusLetGo: document.activeElement !== focus, typing: c.typing, controlOwnsKey: c.controlOwnsKey };
   };
   const results = [
     after(draft, { type: "selected", info: info() }),
     after(button, { type: "selected", info: info() }),
     after(draft, { type: "comment-at", x: 1, y: 1, info: null }),
   ];
-  expect(results).toEqual(Array(3).fill({ focusLetGo: true, region: "canvas" }));
+  expect(results).toEqual(Array(3).fill({ focusLetGo: true, typing: false, controlOwnsKey: false }));
   side.remove();
 });
 

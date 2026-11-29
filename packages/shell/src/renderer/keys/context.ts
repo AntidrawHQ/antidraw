@@ -3,17 +3,13 @@ import { useInspectorStore } from "@/renderer/inspector/store";
 import { useCommentStore, type CanvasTool } from "@/renderer/comments/store";
 
 // What a binding's `when` sees, worked out when the key is pressed from what's
-// true then: where the focus is, what the window shows, the tool that's on.
+// true then: what has the focus, what the window shows, the tool that's on.
 // Nothing is kept between presses, so nothing can fall out of step.
 //
-// The workspace is in parts, each marked with data-key-region: the side panel
-// (the chat, the components) and the right panel, inside the canvas's. The
-// side and right panels can take the focus as a whole (tabIndex -1), so a
-// press on their plain text puts it in them. The part in use is the one the
-// focus is in. Anywhere else is the canvas: nothing focused, the titlebar, a
-// menu's portal, a part that's hidden or gone, a field that let go.
-
-export type Region = "canvas" | "side" | "panel";
+// The keys don't tell the workspace's parts apart: a key is the canvas's
+// unless what it's pressed in uses it (a text field, a control, a dialog or
+// menu). Nothing focused, a button in the chat, the right panel's text: the
+// canvas's keys work there, as they always have.
 
 // What the window shows: a workspace, a published site (view-only, in the
 // workspace's tab), or the dashboard over either.
@@ -23,10 +19,6 @@ export type KeyContext = {
   screen: Screen;
   // A workspace is on screen: not under the dashboard, nor a published site in its place.
   workspaceVisible: boolean;
-  // The part of the workspace the focus is in.
-  region: Region;
-  // The workspace is on screen and the canvas is in use: its keys are its.
-  onCanvas: boolean;
   // The focus is in a text field.
   typing: boolean;
   // The focus is in a dialog, menu or listbox: its keys are its.
@@ -40,8 +32,6 @@ export type KeyContext = {
   fromFrame: boolean;
 };
 
-const REGION_ATTR = "data-key-region";
-
 // On screen. checkVisibility where the browser has it (Chromium); else no
 // ancestor is display: none or hidden (jsdom, in tests).
 const shown = (el: Element) => {
@@ -52,45 +42,34 @@ const shown = (el: Element) => {
   return true;
 };
 
-// The element a key goes to: its target, or what has the focus. Nothing when
-// that's the page itself, or isn't on screen (a field left focused in a part
-// that was hidden).
+// The element a key goes to: its target, or what has the focus. A copy, cut
+// or paste goes by the focus too: Chromium fires those at the text caret,
+// which a click on the chat's text leaves there after the focus has gone.
+// Nothing when that's the page itself, or isn't on screen (a field left
+// focused in a panel that was hidden).
 const keyTarget = (event: Event, doc: Document): Element | null => {
-  const t = event.target instanceof Element ? event.target : doc.activeElement;
+  const t = event instanceof KeyboardEvent && event.target instanceof Element ? event.target : doc.activeElement;
   if (!t || t === doc.body || t === doc.documentElement || !shown(t)) return null;
   return t;
 };
 
 // A tool used without the press taking the focus (a pick in a frame, a
-// toolbar button that keeps it off itself): what the shell had focused lets
-// go, so with nothing focused the canvas is in use. A frame keeps its own.
+// toolbar button that keeps it off itself): what the shell had focused (the
+// chat's draft) lets go, or the tool's keys would be typed into it. A frame
+// keeps its own.
 export const letGoOfFocus = () => {
   const el = document.activeElement;
   if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
 };
 
-const FOCUSABLE = "button, input, textarea, select, a[href], [tabindex], [contenteditable]";
-const scrolls = (el: Element) =>
-  /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
-
-// A press in a part that lands on nothing focusable: the scroller under it, if
-// any, can take the focus for this press, so the browser focuses it rather than
-// the part. Its keys scroll it then (↑ ↓ Space), which they wouldn't from the
-// part around it. Found at the press, the chat's or a viewer's own (in a shadow
-// root), with no list of them to keep.
-export const focusScrollerOnPress = (event: MouseEvent, part: Element) => {
-  for (const n of event.composedPath()) {
-    if (n === part || !(n instanceof Element)) return;
-    if (n.matches(FOCUSABLE)) return;
-    if (scrolls(n)) {
-      (n as HTMLElement).tabIndex = -1;
-      return;
-    }
-  }
+// A press on the canvas takes the focus from anything outside it, as any
+// press on the page does, also when what's pressed keeps the focus where it
+// is (Shift+click on a frame, a drag). What's focused in the canvas (the find
+// card's field, a Design field) is left to the press, as is a press that's
+// only the canvas's in React's tree (in a portal: a menu, a popover).
+export const letGoOfFocusOutside = (canvas: Element, pressed: EventTarget) => {
+  if (pressed instanceof Node && canvas.contains(pressed) && !canvas.contains(document.activeElement)) letGoOfFocus();
 };
-
-const partOf = (el: Element | null): Region =>
-  (el?.closest(`[${REGION_ATTR}]`)?.getAttribute(REGION_ATTR) as Region | null | undefined) ?? "canvas";
 
 const NOT_TEXT = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image", "hidden"]);
 
@@ -176,13 +155,10 @@ export const readContext = (event: Event, fromFrame = false): KeyContext => {
   const w = useWorkspaceStore.getState();
   const screen: Screen = w.dashboardShown ? "dashboard" : w.publishedSite ? "published" : "workspace";
   const workspaceVisible = screen === "workspace";
-  const region = partOf(el);
   const selection = doc.getSelection();
   return {
     screen,
     workspaceVisible,
-    region,
-    onCanvas: workspaceVisible && region === "canvas",
     typing: isTextField(el),
     inOverlay: !!el?.closest(OVERLAY),
     controlOwnsKey: event instanceof KeyboardEvent && controlOwnsKey(el, event),

@@ -49,7 +49,8 @@ type BindingBase = {
   command: CommandId;
   // Context the binding needs (./context). Left out: always.
   when?: (c: KeyContext) => boolean;
-  // Also while typing in a text field. Off by default: the field keeps its keys.
+  // Also while typing in a text field, or in a dialog or menu: a key that means
+  // nothing to them (Mod+B). Off by default: the field or the menu keeps its keys.
   whileTyping?: boolean;
   // Also for a key pressed in a frame while a tool is on (bridge forwards it).
   fromFrames?: boolean;
@@ -77,8 +78,7 @@ export type Binding = KeyBinding | ClipboardBinding;
 
 const workspace = (c: KeyContext) => c.workspaceVisible;
 const dashboard = (c: KeyContext) => c.screen === "dashboard";
-const onCanvas = (c: KeyContext) => c.onCanvas;
-const using = (tool: KeyContext["tool"]) => (c: KeyContext) => c.onCanvas && c.tool === tool;
+const using = (tool: KeyContext["tool"]) => (c: KeyContext) => c.workspaceVisible && c.tool === tool;
 
 // In order: for a key more than one binding has (Escape), the first whose
 // `when` holds and whose command takes it handles it. Open layers
@@ -96,9 +96,9 @@ export const KEYMAP: readonly Binding[] = [
 
   // Tools, one at a time. Their keys also come from inside the frames while
   // one is on, and go ahead of React Flow's (early).
-  { key: "I", command: "tool.inspect", when: onCanvas, fromFrames: true, early: true },
-  { key: "C", command: "tool.comment", when: onCanvas, fromFrames: true, early: true },
-  { key: "V", command: "tool.pointer", when: (c) => c.onCanvas && c.tool !== "pointer", fromFrames: true, early: true },
+  { key: "I", command: "tool.inspect", when: workspace, fromFrames: true, early: true },
+  { key: "C", command: "tool.comment", when: workspace, fromFrames: true, early: true },
+  { key: "V", command: "tool.pointer", when: (c) => c.workspaceVisible && c.tool !== "pointer", fromFrames: true, early: true },
   { key: "Enter", command: "inspect.tag", when: using("inspect"), fromFrames: true, early: true },
   { key: "ArrowUp", command: "inspect.parent", when: using("inspect"), fromFrames: true, early: true },
   { key: "ArrowDown", command: "inspect.child", when: using("inspect"), fromFrames: true, early: true },
@@ -111,16 +111,16 @@ export const KEYMAP: readonly Binding[] = [
   { key: "Escape", command: "canvas.deselect", when: using("pointer") },
 
   // The frames on the canvas.
-  { clipboard: "copy", shows: "Mod+C", command: "canvas.copy", when: (c) => c.onCanvas && !c.textSelected },
-  { clipboard: "cut", shows: "Mod+X", command: "canvas.cut", when: (c) => c.onCanvas && !c.textSelected },
-  { clipboard: "paste", shows: "Mod+V", command: "canvas.paste", when: onCanvas },
-  { key: "Mod+D", command: "canvas.duplicate", when: onCanvas },
-  { key: "Backspace", command: "canvas.delete", when: onCanvas },
-  { key: "Delete", command: "canvas.delete", when: onCanvas },
-  { key: "Mod+Z", command: "canvas.undo", when: onCanvas },
-  { key: "Mod+Shift+Z", command: "canvas.redo", when: onCanvas },
-  { key: "Mod+Y", command: "canvas.redo", when: onCanvas, platforms: ["windows", "linux"] },
-  { key: "Mod+A", command: "canvas.selectAll", when: onCanvas },
-  { key: "Tab", command: "canvas.next", when: onCanvas },
-  { key: "Shift+Tab", command: "canvas.previous", when: onCanvas },
+  { clipboard: "copy", shows: "Mod+C", command: "canvas.copy", when: (c) => c.workspaceVisible && !c.textSelected },
+  { clipboard: "cut", shows: "Mod+X", command: "canvas.cut", when: (c) => c.workspaceVisible && !c.textSelected },
+  { clipboard: "paste", shows: "Mod+V", command: "canvas.paste", when: workspace },
+  { key: "Mod+D", command: "canvas.duplicate", when: workspace },
+  { key: "Backspace", command: "canvas.delete", when: workspace },
+  { key: "Delete", command: "canvas.delete", when: workspace },
+  { key: "Mod+Z", command: "canvas.undo", when: workspace },
+  { key: "Mod+Shift+Z", command: "canvas.redo", when: workspace },
+  { key: "Mod+Y", command: "canvas.redo", when: workspace, platforms: ["windows", "linux"] },
+  { key: "Mod+A", command: "canvas.selectAll", when: workspace },
+  { key: "Tab", command: "canvas.next", when: workspace },
+  { key: "Shift+Tab", command: "canvas.previous", when: workspace },
 ];

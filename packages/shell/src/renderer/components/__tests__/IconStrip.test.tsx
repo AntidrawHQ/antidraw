@@ -17,8 +17,7 @@ let host: HTMLElement;
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  // In the side panel's part, as the app lays it out (App).
-  document.body.innerHTML = `<div id="root" data-key-region="side"></div><textarea></textarea>`;
+  document.body.innerHTML = `<div id="root"></div><textarea></textarea>`;
   host = document.getElementById("root")!;
   root = createRoot(host);
   await act(async () =>
