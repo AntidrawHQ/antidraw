@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useCommand } from "@/renderer/keys/react";
 import { clearSelection } from "./bridge";
 import { useInspectorStore } from "./store";
-import { pickCanvasTool } from "../comments/store";
+import { leaveCanvasTool, pickCanvasTool, setCanvasTool } from "../store/canvas-tool";
 
 // The inspector's commands, mounted inside the canvas. Its switch is the
 // canvas toolbar's Inspect tool. The keys, and when they apply (a workspace
@@ -19,13 +19,13 @@ export const InspectorControls = () => {
   useCommand("inspect.escape", () => {
     const s = inspecting();
     if (s.selection) clearSelection();
-    else s.setActive(false);
+    else setCanvasTool("pointer");
   });
 
   // Leaving the canvas ends inspecting, and the frame's selection.
   useEffect(
     () => () => {
-      useInspectorStore.getState().setActive(false);
+      leaveCanvasTool("inspect");
       clearSelection();
     },
     [],

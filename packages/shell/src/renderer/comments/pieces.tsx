@@ -3,6 +3,7 @@ import { cn } from "@/renderer/lib/utils";
 import { markElement, onCommentClick } from "@/renderer/inspector/bridge";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useCommentStore } from "./store";
+import { getCanvasTool } from "@/renderer/store/canvas-tool";
 
 // The Comment tool's pieces that work over any frame, on the canvas
 // (CommentFlow) or in a frame's own window (PreviewComments): the box, each
@@ -88,7 +89,7 @@ export const FrameCommentTarget = ({ frame }: { frame: string }) => {
     () =>
       onCommentClick(frame, (pos, element) => {
         const s = useCommentStore.getState();
-        if (!s.active) return;
+        if (getCanvasTool() !== "comment") return;
         if (s.box || s.opened) {
           s.setBox(null);
           s.setOpened(null);

@@ -10,7 +10,8 @@ import type { Style } from "@/shared/design";
 import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import type { CommentList } from "@/renderer/lib/api";
 import { queryKeys } from "@/renderer/lib/query-keys";
-import { setCanvasTool, useCommentStore } from "@/renderer/comments/store";
+import { useCommentStore } from "@/renderer/comments/store";
+import { setCanvasTool, useCanvasToolStore } from "@/renderer/store/canvas-tool";
 import { useCommentActions } from "@/renderer/comments/use-comment-actions";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
@@ -172,7 +173,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   setCanvasTool("pointer");
-  useInspectorStore.setState({ active: false, frames: {}, selection: null, tags: [], missing: {} });
+  useInspectorStore.setState({ frames: {}, selection: null, tags: [], missing: {} });
   useDesignStore.setState({ panelOpen: true, tab: "design", read: null, width: PANEL_W.min });
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -286,7 +287,7 @@ it("Comments: the drafts by Send, the rest Open or Resolved; Pointer keeps the s
   // A tab only changes the section: the tool stays.
   await press("Design (I)");
   expect(text()).toContain("Select an element");
-  expect(useInspectorStore.getState().active).toBe(false);
+  expect(useCanvasToolStore.getState().tool).toBe("pointer");
   // Hidden, then back from the canvas's corner.
   await press("Hide panel (Ctrl+Alt+B)");
   expect(useDesignStore.getState().panelOpen).toBe(false);
@@ -372,8 +373,7 @@ it("× on a comment takes it away, and only that: the tool and what's open stay"
   await press("Comments (C)");
   await press("Delete");
   expect(requests).toContainEqual({ url: `antidraw://app/api/workspaces/${WS}/comments/1`, method: "DELETE" });
-  expect(useInspectorStore.getState().active).toBe(true);
-  expect(useCommentStore.getState().active).toBe(false);
+  expect(useCanvasToolStore.getState().tool).toBe("inspect");
   expect(useCommentStore.getState().opened).toBe(null);
 });
 

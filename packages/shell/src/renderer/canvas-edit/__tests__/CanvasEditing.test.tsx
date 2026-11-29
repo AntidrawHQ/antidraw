@@ -10,6 +10,7 @@ import { queryKeys } from "@/renderer/lib/query-keys";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 useAppKeys();
 
@@ -581,15 +582,15 @@ it("leaves Escape to the Inspect tool while it's on", async () => {
   await pick("Card");
   // Off the frame: React Flow has a focused frame's Escape itself.
   await act(async () => (document.activeElement as HTMLElement).blur());
-  useInspectorStore.setState({ active: true });
+  useCanvasToolStore.setState({ tool: "inspect" });
   try {
     await press("Escape", {}, document.body);
     const inspecting = selected();
-    useInspectorStore.setState({ active: false });
+    useCanvasToolStore.setState({ tool: "pointer" });
     await press("Escape", {}, document.body);
     expect({ inspecting, after: selected() }).toEqual({ inspecting: ["Card-1"], after: [] });
   } finally {
-    useInspectorStore.setState({ active: false });
+    useCanvasToolStore.setState({ tool: "pointer" });
   }
 });
 

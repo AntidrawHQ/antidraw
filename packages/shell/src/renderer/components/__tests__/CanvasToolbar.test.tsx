@@ -5,8 +5,8 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { TooltipProvider } from "@/renderer/components/ui/tooltip";
 import { useInspectorStore } from "@/renderer/inspector/store";
-import { useCommentStore } from "@/renderer/comments/store";
 import { CanvasToolbar } from "../CanvasToolbar";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 // Which tool the rail shows as active, and what clicking each one does to
 // the inspector. Comment turns the inspector off.
@@ -32,15 +32,15 @@ beforeEach(async () => {
 
 afterEach(() => {
   act(() => root.unmount());
-  useInspectorStore.setState({ active: false, selection: null, tags: [] });
-  useCommentStore.setState({ active: false });
+  useInspectorStore.setState({ selection: null, tags: [] });
+  useCanvasToolStore.setState({ tool: "pointer" });
 });
 
 // Clicks a tool; says which tool is active and whether the inspector is on.
 const click = (label: string) => {
   act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
   const active = [...host.querySelectorAll("button[aria-pressed=true]")].map((b) => b.getAttribute("aria-label"));
-  return `${label}: ${active.join(", ")} active, ${useInspectorStore.getState().active ? "inspecting" : "not inspecting"}`;
+  return `${label}: ${active.join(", ")} active, ${useCanvasToolStore.getState().tool === "inspect" ? "inspecting" : "not inspecting"}`;
 };
 
 it("switches the inspector from the rail", () => {
@@ -64,7 +64,7 @@ it("switches the inspector from the rail", () => {
 });
 
 it("follows the inspector when I turns it on", () => {
-  act(() => useInspectorStore.getState().setActive(true));
+  act(() => useCanvasToolStore.setState({ tool: "inspect" }));
   expect(host.querySelector("button[aria-pressed=true]")?.getAttribute("aria-label")).toMatchInlineSnapshot(`"Inspect"`);
 });
 

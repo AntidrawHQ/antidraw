@@ -18,6 +18,7 @@ import { useInspectorStore } from "../store";
 import { useWorkspaceStore } from "../../store/workspace";
 import { readContext } from "../../keys/context";
 import { describeContext, describePendingTags, describeTags, retagTags, splitTagged, untagTags } from "../tags";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 // The shell's side of its agent, against a frame played by the test: what it
 // asks, and which answers and news it believes.
@@ -69,7 +70,8 @@ const lastAsked = () => asked.at(-1)!.msg as { type: string; id: number };
 const frameIsReady = () => frameSays({ type: "ready", componentName: "Card", tagged: true });
 
 beforeEach(() => {
-  useInspectorStore.setState({ active: true, frames: {}, selection: null, tags: [] });
+  useInspectorStore.setState({ frames: {}, selection: null, tags: [] });
+  useCanvasToolStore.setState({ tool: "inspect" });
   iframe = document.createElement("iframe");
   iframe.src = `${ORIGIN}/preview?componentName=Card`;
   document.body.append(iframe);
@@ -448,10 +450,10 @@ it("takes a click's selection, deselects in a frame the selection leaves, and dr
   expect(toOther.at(-1)).toMatchObject({ type: "select", ref: null });
 
   // Not inspecting: a late click doesn't count.
-  useInspectorStore.setState({ active: false });
+  useCanvasToolStore.setState({ tool: "pointer" });
   otherSays({ type: "selected", info: info({ text: "Late" }) });
   expect(selected()).toMatchInlineSnapshot(`"Card: Buy"`);
-  useInspectorStore.setState({ active: true });
+  useCanvasToolStore.setState({ tool: "inspect" });
 
   // A walk answered after Escape cleared the selection.
   const walking = walk("parent");

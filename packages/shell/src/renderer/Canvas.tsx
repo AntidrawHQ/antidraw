@@ -16,7 +16,7 @@ import { InspectorControls } from "./inspector/InspectorControls";
 import { keepSelectionIn } from "./inspector/bridge";
 import { CommentFlow, renderFrameComments } from "./comments/CommentFlow";
 import { CommentControls } from "./comments/CommentControls";
-import { useCanvasTool } from "./comments/store";
+import { useCanvasTool } from "./store/canvas-tool";
 import { RightPanel, ShowPanel } from "./design/RightPanel";
 import { EditBar } from "./design/EditBar";
 import { DesignSync } from "./design/use-design";

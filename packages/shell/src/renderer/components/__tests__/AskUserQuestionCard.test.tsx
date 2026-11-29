@@ -685,14 +685,14 @@ describe("the connected card", () => {
 describe("with the app's keys", () => {
   test("keeps its Escape and Tab from Inspect and the canvas", async () => {
     const { installKeys, registerCommand, resetKeys } = await import("@/renderer/keys/dispatcher");
-    const { useInspectorStore } = await import("@/renderer/inspector/store");
+    const { useCanvasToolStore } = await import("@/renderer/store/canvas-tool");
     resetKeys("mac");
     const uninstall = installKeys();
     const ran: string[] = [];
     const off = (["inspect.escape", "canvas.next"] as const).map((id) =>
       registerCommand(id, () => void ran.push(id)),
     );
-    useInspectorStore.setState({ active: true });
+    useCanvasToolStore.setState({ tool: "inspect" });
     try {
       render();
       const option = button("Split hero");
@@ -704,7 +704,7 @@ describe("with the app's keys", () => {
       key(document.activeElement as HTMLElement, "Escape");
       expect(ran).toEqual([]);
     } finally {
-      useInspectorStore.setState({ active: false });
+      useCanvasToolStore.setState({ tool: "pointer" });
       off.forEach((f) => f());
       uninstall();
     }

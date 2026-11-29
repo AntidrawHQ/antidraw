@@ -4,7 +4,7 @@ import { getKeyLog, installKeys, markFromFrame, pushLayer, registerCommand, rese
 import { toggleAll } from "../WorkspaceKeys";
 import type { CommandId } from "../keymap";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { useInspectorStore } from "@/renderer/inspector/store";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 // The app's keys over a window laid out as the app's: the side panel, the
 // canvas with the right panel beside it, and a titlebar. Each command records
@@ -43,7 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   uninstall();
-  useInspectorStore.setState({ active: false });
+  useCanvasToolStore.setState({ tool: "pointer" });
   useWorkspaceStore.setState({ dashboardShown: false, uiHidden: false, sidePanelOpen: true });
 });
 
@@ -103,7 +103,7 @@ it("has the canvas's keys from the start, with the focus in the titlebar, and ag
 });
 
 it("gives a key pressed in a frame only to the tools", () => {
-  useInspectorStore.setState({ active: true });
+  useCanvasToolStore.setState({ tool: "inspect" });
   const fromFrame = (key: string) => {
     const before = getKeyLog().length;
     const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
@@ -288,7 +288,7 @@ it("runs an open layer before the page's own handlers, which leave a handled key
 });
 
 it("leaves a key to what it's pressed in when that handles it (the question card's Escape)", () => {
-  useInspectorStore.setState({ active: true });
+  useCanvasToolStore.setState({ tool: "inspect" });
   const notHandled = press("Escape", {}, $("row"));
   // As the question card: its Escape skips the question.
   $("hide").addEventListener("keydown", (e) => {
@@ -402,6 +402,6 @@ it("copies the frames after a field that selected its value let go of the focus 
 });
 
 it("stops the inspector with Shift+Esc too, as on main", () => {
-  useInspectorStore.setState({ active: true });
+  useCanvasToolStore.setState({ tool: "inspect" });
   expect(press("Escape", { shiftKey: true })).toBe("inspect.escape");
 });

@@ -16,6 +16,7 @@ import { useInspectorStore, type Picked } from "./store";
 import { track } from "@/renderer/lib/analytics";
 import { markFromFrame } from "@/renderer/keys/dispatcher";
 import { letGoOfFocus } from "@/renderer/keys/context";
+import { getCanvasTool } from "@/renderer/store/canvas-tool";
 
 // The shell's side of its agent in each preview frame (@/agent/protocol):
 // which iframe is which frame, requests and their answers, and the frames'
@@ -133,7 +134,7 @@ function onMessage(event: MessageEvent) {
     }
     // A click with Inspect.
     case "selected":
-      if (data.id !== undefined || !s.active) return;
+      if (data.id !== undefined || getCanvasTool() !== "inspect") return;
       latestSelect = nextId++;
       // A pick gives the keys to the tools: the frame took neither the press
       // nor the focus, so what the shell had focused (a chat draft, a button)

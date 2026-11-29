@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ElementInfo } from "@/agent/protocol";
-import { setCanvasTool, useCommentStore } from "@/renderer/comments/store";
+import { useCommentStore } from "@/renderer/comments/store";
+import { setCanvasTool } from "@/renderer/store/canvas-tool";
 import { useInspectorStore } from "../store";
 
 // Which frames hear the canvas's zoom while a tool is on: only the one that

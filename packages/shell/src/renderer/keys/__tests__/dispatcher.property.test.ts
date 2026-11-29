@@ -4,8 +4,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { getKeyLog, installKeys, pushLayer, registerCommand, resetKeys } from "../dispatcher";
 import { COMMANDS, type CommandId } from "../keymap";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { useInspectorStore } from "@/renderer/inspector/store";
-import { useCommentStore } from "@/renderer/comments/store";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 // The keys for any focus, tool, screen and key. A key's outcome is worked out
 // from what's true when it's pressed (keys/context), so whatever was pressed
@@ -96,8 +95,7 @@ const apply = (s: State) => {
     dashboardShown: s.screen === "dashboard",
     publishedSite: s.screen === "published" ? ({ id: "s" } as never) : null,
   });
-  useInspectorStore.setState({ active: s.tool === "inspect" });
-  useCommentStore.setState({ active: s.tool === "comment" });
+  useCanvasToolStore.setState({ tool: s.tool });
   if (s.focus === "none") (document.activeElement as HTMLElement | null)?.blur();
   else $(s.focus).focus();
   const selection = document.getSelection()!;

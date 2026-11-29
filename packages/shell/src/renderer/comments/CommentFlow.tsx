@@ -13,7 +13,8 @@ import { CommentCard, PlacementContext, Pins, useBeside, type Placement } from "
 import { useAnchoredFlow } from "./anchors";
 import type { Actions } from "./model";
 import { sayNotOnCanvas, useCommentActions } from "./use-comment-actions";
-import { setCanvasTool, useCommentStore, type Pos } from "./store";
+import { useCommentStore, type Pos } from "./store";
+import { setCanvasTool, useCanvasTool } from "@/renderer/store/canvas-tool";
 import { showComments } from "@/renderer/design/store";
 
 // Comments for Claude, on the canvas, with the Comment tool on (design:
@@ -75,7 +76,7 @@ export const renderFrameComments = ({ componentName }: { componentName: string }
 export const CommentFlow = () => {
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const showConversation = useWorkspaceStore((s) => s.showConversation);
-  const active = useCommentStore((s) => s.active);
+  const active = useCanvasTool() === "comment";
   const box = useCommentStore((s) => s.box);
   const opened = useCommentStore((s) => s.opened);
   const lit = useCommentStore((s) => s.lit);
