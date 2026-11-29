@@ -169,8 +169,10 @@ export const RightPanel = () => {
     panelOpen && (
       <aside
         ref={aside}
+        // A part the keys tell apart (keys/context): a press anywhere in it puts the focus in it.
         data-key-region="panel"
-        className="dk-root relative shrink-0 overflow-hidden border-l border-[#333] bg-[#2A2A2A] text-white"
+        tabIndex={-1}
+        className="dk-root relative shrink-0 overflow-hidden border-l border-[#333] bg-[#2A2A2A] text-white outline-none"
         style={{ width }}
       >
         <ResizeHandle panel={aside} />

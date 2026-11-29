@@ -15,7 +15,6 @@ import {
 import { useInspectorStore, type Picked } from "./store";
 import { track } from "@/renderer/lib/analytics";
 import { markFromFrame } from "@/renderer/keys/dispatcher";
-import { setRegion } from "@/renderer/keys/context";
 
 // The shell's side of its agent in each preview frame (@/agent/protocol):
 // which iframe is which frame, requests and their answers, and the frames'
@@ -181,13 +180,11 @@ function onMessage(event: MessageEvent) {
 }
 
 // A pick or a comment's click in a frame gives the keys to the tools
-// (keys/keymap). The frame takes neither the press nor the focus, so the
-// shell is told here: the canvas is in use again (not the chat or the panel
-// pressed last), and what the shell had focused lets go. A text field would
-// keep the keys, and Enter there would send the chat's draft instead of
-// tagging the pick; a button would take Enter as a click.
+// (keys/keymap). The frame takes neither the press nor the focus, so what the
+// shell had focused lets go here, and with nothing focused the canvas is in
+// use. A text field would keep the keys, and Enter there would send the chat's
+// draft instead of tagging the pick; a button would take Enter as a click.
 function takeKeys() {
-  setRegion("canvas");
   const el = document.activeElement;
   if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
 }

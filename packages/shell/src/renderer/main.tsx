@@ -5,11 +5,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import { router, queryClient } from "./router";
 import { installKeys } from "./keys/dispatcher";
-import { registerAppCommands } from "./keys/app-commands";
 
-// The app's keys: one listener for the window, and the commands no component owns.
+// The app's keys: one listener for the window. Each command is registered by
+// what owns it, while it's mounted (keys/keymap).
 installKeys();
-registerAppCommands();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

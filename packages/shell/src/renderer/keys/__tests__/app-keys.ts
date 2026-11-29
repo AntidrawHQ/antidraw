@@ -1,15 +1,13 @@
 import { afterEach, beforeEach } from "vitest";
-import { installKeys } from "../dispatcher";
-import { registerAppCommands } from "../app-commands";
-import { setRegion } from "../context";
+import { installKeys, registerCommand } from "../dispatcher";
+import { toggleAll, toggleSide } from "../WorkspaceKeys";
 
-// The app's keys, as main.tsx installs them, for a test file that presses
-// keys: each test starts on the canvas, as the app does.
+// The app's keys, as main.tsx installs them, with the workspace view's own
+// (WorkspaceKeys, as App mounts it), for a test file that presses keys.
 export const useAppKeys = () => {
   let off: (() => void)[] = [];
   beforeEach(() => {
-    setRegion("canvas");
-    off = [installKeys(), registerAppCommands()];
+    off = [installKeys(), registerCommand("panels.toggleSide", toggleSide), registerCommand("panels.toggleAll", toggleAll)];
   });
   afterEach(() => {
     off.forEach((f) => f());

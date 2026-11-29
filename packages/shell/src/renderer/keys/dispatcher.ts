@@ -1,6 +1,6 @@
 import { detectPlatform, matchesKeyboardEvent, parseHotkey, type HotkeyChord, type ParsedHotkeyChord } from "@tanstack/react-hotkeys";
 import { KEYMAP, type Binding, type CommandId, type KeyBinding, type Platform } from "./keymap";
-import { readContext, trackRegions, type KeyContext } from "./context";
+import { readContext, type KeyContext } from "./context";
 
 // The app's keys, in one place. A key goes through the window's keydown
 // listeners twice:
@@ -111,7 +111,7 @@ export type KeyLogEntry = {
   at: number;
   input: string;
   focus: string;
-  context: Pick<KeyContext, "region" | "focusIn" | "onCanvas" | "typing" | "tool" | "fromFrame">;
+  context: Pick<KeyContext, "region" | "onCanvas" | "typing" | "tool" | "fromFrame">;
   tried: { by: string; skipped?: Skip }[];
   handledBy: string | null;
 };
@@ -138,7 +138,7 @@ const entryFor = (event: Event, c: KeyContext): KeyLogEntry => ({
   at: Date.now(),
   input: inputName(event),
   focus: describe(document.activeElement),
-  context: { region: c.region, focusIn: c.focusIn, onCanvas: c.onCanvas, typing: c.typing, tool: c.tool, fromFrame: c.fromFrame },
+  context: { region: c.region, onCanvas: c.onCanvas, typing: c.typing, tool: c.tool, fromFrame: c.fromFrame },
   tried: [],
   handledBy: null,
 });
@@ -267,7 +267,6 @@ export const installKeys = (win: Window = window) => {
   win.addEventListener("keydown", early, true);
   win.addEventListener("keydown", late);
   for (const type of CLIPBOARD) doc.addEventListener(type, onClipboard);
-  const untrack = trackRegions(doc);
   // In development: __keys.log() in the console prints what each key did.
   if (import.meta.env?.DEV) {
     (win as unknown as { __keys: unknown }).__keys = {
@@ -288,7 +287,6 @@ export const installKeys = (win: Window = window) => {
     win.removeEventListener("keydown", early, true);
     win.removeEventListener("keydown", late);
     for (const type of CLIPBOARD) doc.removeEventListener(type, onClipboard);
-    untrack();
   };
 };
 

@@ -2,15 +2,16 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useCommentStore, type CanvasTool } from "@/renderer/comments/store";
 
-// What a binding's `when` sees: where the user is in the window, and what's on.
+// What a binding's `when` sees, worked out when the key is pressed from what's
+// true then: where the focus is, what the window shows, the tool that's on.
+// Nothing is kept between presses, so nothing can fall out of step.
 //
-// The workspace is in parts, each marked with data-key-region: the canvas,
-// the side panel (the chat, the components) and the right panel. The part the
-// user last pressed or focused is the one in use, and the canvas from the start.
-// A press outside them (the titlebar, a menu's portal) leaves it as it was.
-// The canvas is in use again when the part in use goes (the right panel
-// hidden, the UI hidden), or a field in it lets go of the focus by a key
-// (Enter in a Design field) rather than a press elsewhere.
+// The workspace is in parts, each marked with data-key-region: the side panel
+// (the chat, the components) and the right panel, inside the canvas's. The
+// side and right panels can take the focus as a whole (tabIndex -1), so a
+// press on their plain text puts it in them. The part in use is the one the
+// focus is in. Anywhere else is the canvas: nothing focused, the titlebar, a
+// menu's portal, a part that's hidden or gone, a field that let go.
 
 export type Region = "canvas" | "side" | "panel";
 
@@ -22,11 +23,9 @@ export type KeyContext = {
   screen: Screen;
   // A workspace is on screen: not under the dashboard, nor a published site in its place.
   workspaceVisible: boolean;
-  // The part of the workspace in use.
+  // The part of the workspace the focus is in.
   region: Region;
-  // Where the focus is: a part, nothing (the body), or somewhere else (the titlebar).
-  focusIn: Region | "none" | "elsewhere";
-  // The canvas is in use, and the focus isn't somewhere else: its keys are its.
+  // The workspace is on screen and the canvas is in use: its keys are its.
   onCanvas: boolean;
   // The focus is in a text field.
   typing: boolean;
@@ -43,93 +42,27 @@ export type KeyContext = {
 
 const REGION_ATTR = "data-key-region";
 
-let region: Region = "canvas";
-
-export const getRegion = () => region;
-export const setRegion = (next: Region) => {
-  region = next;
+// On screen. checkVisibility where the browser has it (Chromium); else no
+// ancestor is display: none or hidden (jsdom, in tests).
+const shown = (el: Element) => {
+  if (typeof el.checkVisibility === "function") return el.checkVisibility();
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (n.hasAttribute("hidden") || n.ownerDocument.defaultView?.getComputedStyle(n).display === "none") return false;
+  }
+  return true;
 };
 
-const regionShown = (doc: Document, r: Region) =>
-  r === "canvas" || (!useWorkspaceStore.getState().uiHidden && !!doc.querySelector(`[${REGION_ATTR}="${r}"]`));
-
-// The part in use, or the canvas once it's gone.
-const inUse = (doc: Document): Region => {
-  if (!regionShown(doc, region)) region = "canvas";
-  return region;
+// The element a key goes to: its target, or what has the focus. Nothing when
+// that's the page itself, or isn't on screen (a field left focused in a part
+// that was hidden).
+const keyTarget = (event: Event, doc: Document): Element | null => {
+  const t = event.target instanceof Element ? event.target : doc.activeElement;
+  if (!t || t === doc.body || t === doc.documentElement || !shown(t)) return null;
+  return t;
 };
 
-// Whether the workspace's side panel is in this window: not on the login or
-// onboarding pages, nor in a frame's own window (PreviewWindow).
-export const workspaceMounted = (doc: Document = document) => !!doc.querySelector(`[${REGION_ATTR}="side"]`);
-
-const regionOf = (node: EventTarget | null): Region | null => {
-  const el = node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
-  return (el?.closest(`[${REGION_ATTR}]`)?.getAttribute(REGION_ATTR) as Region | undefined) ?? null;
-};
-
-const focused = (doc: Document) => {
-  const el = doc.activeElement;
-  return el && el !== doc.body && el !== doc.documentElement ? el : null;
-};
-
-// Follows the user from part to part. Back on the workspace (from the
-// dashboard, or another workspace), the canvas is in use again, and the
-// focus leaves the titlebar or dashboard control that took it there.
-export const trackRegions = (doc: Document = document) => {
-  // Between a press and its release: a focus let go then is the press's.
-  let pressing = false;
-  const follow = (e: Event) => {
-    const r = regionOf(e.target);
-    if (r) region = r;
-  };
-  const down = (e: Event) => {
-    pressing = true;
-    follow(e);
-  };
-  const up = () => {
-    pressing = false;
-  };
-  // Focus let go to nothing, not by a press: a field blurred by its own key
-  // (Enter in a Design field), the window left. Back in the window, the
-  // field's focus comes back with its part.
-  const out = (e: FocusEvent) => {
-    if (pressing || e.relatedTarget) return;
-    const r = regionOf(e.target);
-    if (r && r === region) region = "canvas";
-  };
-  doc.addEventListener("pointerdown", down, true);
-  doc.addEventListener("pointerup", up, true);
-  doc.addEventListener("pointercancel", up, true);
-  doc.addEventListener("focusin", follow, true);
-  doc.addEventListener("focusout", out, true);
-  const unsubscribe = useWorkspaceStore.subscribe((s, prev) => {
-    const back = (prev.dashboardShown && !s.dashboardShown) || s.activeWorkspaceId !== prev.activeWorkspaceId;
-    if (back) {
-      region = "canvas";
-      const el = focused(doc);
-      if (el instanceof HTMLElement && !regionOf(el)) el.blur();
-      return;
-    }
-    // Parts hidden (Mod+\ all but the canvas, Mod+B the side panel): the
-    // canvas is in use, and a field in them, still focused while hidden,
-    // lets go of the keys.
-    const gone: Region[] = s.uiHidden && !prev.uiHidden ? ["side", "panel"] : !s.sidePanelOpen && prev.sidePanelOpen ? ["side"] : [];
-    if (gone.length === 0) return;
-    if (gone.includes(region)) region = "canvas";
-    const el = focused(doc);
-    const r = el && regionOf(el);
-    if (el instanceof HTMLElement && r && gone.includes(r)) el.blur();
-  });
-  return () => {
-    doc.removeEventListener("pointerdown", down, true);
-    doc.removeEventListener("pointerup", up, true);
-    doc.removeEventListener("pointercancel", up, true);
-    doc.removeEventListener("focusin", follow, true);
-    doc.removeEventListener("focusout", out, true);
-    unsubscribe();
-  };
-};
+const partOf = (el: Element | null): Region =>
+  (el?.closest(`[${REGION_ATTR}]`)?.getAttribute(REGION_ATTR) as Region | null | undefined) ?? "canvas";
 
 const NOT_TEXT = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image", "hidden"]);
 
@@ -211,24 +144,20 @@ const toolOn = (): CanvasTool =>
 
 export const readContext = (event: Event, fromFrame = false): KeyContext => {
   const doc = (event.target instanceof Node && event.target.ownerDocument) || document;
-  // A key event is the focused element's: its target (the body when nothing is).
-  const target = event.target instanceof Element && event.target !== doc.body && event.target !== doc.documentElement ? event.target : null;
-  const el = target ?? focused(doc);
+  const el = fromFrame ? null : keyTarget(event, doc);
   const w = useWorkspaceStore.getState();
   const screen: Screen = w.dashboardShown ? "dashboard" : w.publishedSite ? "published" : "workspace";
   const workspaceVisible = screen === "workspace";
-  const focusIn = el ? (regionOf(el) ?? "elsewhere") : "none";
+  const region = partOf(el);
   const selection = doc.getSelection();
-  const region = inUse(doc);
   return {
     screen,
     workspaceVisible,
     region,
-    focusIn,
-    onCanvas: workspaceVisible && (fromFrame || (region === "canvas" && (focusIn === "canvas" || focusIn === "none"))),
-    typing: !fromFrame && isTextField(el),
-    inOverlay: !fromFrame && !!el?.closest(OVERLAY),
-    controlOwnsKey: !fromFrame && event instanceof KeyboardEvent && controlOwnsKey(el, event),
+    onCanvas: workspaceVisible && region === "canvas",
+    typing: isTextField(el),
+    inOverlay: !!el?.closest(OVERLAY),
+    controlOwnsKey: event instanceof KeyboardEvent && controlOwnsKey(el, event),
     textSelected: !!selection && !selection.isCollapsed && selection.toString().length > 0,
     tool: toolOn(),
     fromFrame,

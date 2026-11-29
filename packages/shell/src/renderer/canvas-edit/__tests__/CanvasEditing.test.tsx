@@ -352,14 +352,12 @@ it("leaves the keys to a text field being typed in", async () => {
     .toEqual({ deleted: 0, created: 0, selected: ["Card-1"] });
 });
 
-it("acts on the canvas after a press outside every part of the workspace (the titlebar), not only after a press on it", async () => {
+it("acts on the canvas with the focus on nothing, not only from a frame", async () => {
   await renderEditing();
   await pick("Card");
-  // A press outside the workspace's parts leaves the canvas in use. (A press
-  // in the chat doesn't: keys/__tests__/dispatcher.test.ts.)
-  await act(async () => {
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  });
+  // Nothing focused (a field let go, a press outside the workspace's parts):
+  // the canvas is in use. The chat's part isn't: keys/__tests__/dispatcher.test.ts.
+  await act(async () => (document.activeElement as HTMLElement | null)?.blur());
   await press("d", { ctrlKey: true }, document.body);
   expect(api.createComponents.mock.calls.length).toBe(1);
 });

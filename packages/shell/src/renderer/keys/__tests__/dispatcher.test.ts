@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { getKeyLog, installKeys, markFromFrame, pushLayer, registerCommand, resetKeys } from "../dispatcher";
-import { setRegion } from "../context";
-import { registerAppCommands } from "../app-commands";
+import { toggleAll } from "../WorkspaceKeys";
 import type { CommandId } from "../keymap";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useInspectorStore } from "@/renderer/inspector/store";
 
 // The app's keys over a window laid out as the app's: the side panel, the
-// canvas, and a titlebar outside both. Each command records that it ran.
+// canvas with the right panel in it, and a titlebar outside them. Each command
+// records that it ran.
 
 let uninstall = () => {};
 let ran: string[] = [];
@@ -21,11 +21,10 @@ const command = (id: CommandId, result?: boolean) =>
 
 beforeEach(() => {
   resetKeys("mac");
-  setRegion("canvas");
   ran = [];
   document.body.innerHTML = `
     <header><button id="tab">Dashboard</button></header>
-    <div data-key-region="side">
+    <div id="side" data-key-region="side" tabindex="-1">
       <button id="row">A chat</button>
       <p id="transcript">Some text from the chat</p>
       <textarea id="composer"></textarea>
@@ -34,7 +33,7 @@ beforeEach(() => {
       <div class="react-flow"><div id="frame" tabindex="0"></div></div>
       <div role="toolbar"><button id="tool">Code</button></div>
       <div role="menu" tabindex="-1"><div id="item" role="menuitem" tabindex="-1">Opus</div></div>
-      <aside data-key-region="panel"><input id="width" /><button id="hide">Hide panel</button></aside>
+      <aside data-key-region="panel" tabindex="-1"><input id="width" /><button id="hide">Hide panel</button></aside>
     </div>`;
   uninstall = installKeys();
   for (const id of ["canvas.delete", "canvas.selectAll", "canvas.deselect", "tool.pointer", "inspect.escape", "panels.toggleSide"] as const) {
@@ -55,17 +54,20 @@ const $ = (id: string) => document.getElementById(id)!;
 const press = (key: string, init: KeyboardEventInit = {}, on?: HTMLElement) => {
   on?.focus();
   const before = getKeyLog().length;
-  const target = document.activeElement ?? document.body;
+  const focused = document.activeElement;
+  const target = focused?.isConnected ? focused : document.body;
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);
   return getKeyLog().slice(before).find((e) => e.handledBy)?.handledBy ?? "page";
 };
 
-// A press: down and up. `hold` runs while it's down (the focus it moves).
-const pressOn = (el: Element, hold?: () => void) => {
-  el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  hold?.();
-  el.dispatchEvent(new Event("pointerup", { bubbles: true }));
+// A press, and the focus as a browser moves it for one: to the element if it
+// can take it, else to the nearest ancestor that can (a part, for its text),
+// else to nothing.
+const pressOn = (el: Element) => {
+  const to = el.closest<HTMLElement>("button, input, textarea, select, a[href], [tabindex]");
+  if (to) to.focus();
+  else (document.activeElement as HTMLElement | null)?.blur();
 };
 
 // Why each binding passed on the last key.
@@ -82,7 +84,7 @@ it("leaves the canvas's keys alone in the chat: on a focused row, or after a pre
   expect({ onRow, onText, backOnCanvas }).toEqual({ onRow: "page", onText: "page", backOnCanvas: "canvas.delete" });
 });
 
-it("has the canvas's keys from the start, and again back from the dashboard, wherever the titlebar left the focus", () => {
+it("has the canvas's keys from the start, with the focus in the titlebar, and again back from the dashboard", () => {
   const atStart = press("Backspace");
   const onTab = press("Backspace", {}, $("tab"));
   useWorkspaceStore.setState({ dashboardShown: true });
@@ -91,7 +93,9 @@ it("has the canvas's keys from the start, and again back from the dashboard, whe
   const back = press("Backspace");
   expect({ atStart, onTab, underDashboard, back }).toEqual({
     atStart: "canvas.delete",
-    onTab: "page",
+    // Outside every part of the workspace: the canvas's (the Publish button,
+    // say, that a closing panel gives the focus back to).
+    onTab: "canvas.delete",
     underDashboard: "page",
     back: "canvas.delete",
   });
@@ -216,7 +220,7 @@ it("gives ⌘F to the dashboard's search while it's up, and to the canvas's find
 
 it("hides the UI once for ⌘\\ held down, by the key wherever the layout puts \\", () => {
   resetKeys("mac");
-  const off = registerAppCommands();
+  const off = registerCommand("panels.toggleAll", toggleAll);
   try {
     useWorkspaceStore.setState({ uiHidden: false });
     const taken = [
@@ -243,34 +247,23 @@ it("leaves the workspace's keys alone while a published site fills the tab", () 
   }
 });
 
-it("has the canvas in use again once the part in use is gone: the right panel hidden, the UI hidden, the side panel closed", () => {
-  pressOn($("hide"), () => $("hide").focus());
+it("has the canvas in use once the part with the focus is gone or hidden: the right panel closed, the side panel or all the UI hidden", () => {
+  pressOn($("hide"));
   document.querySelector("aside")!.remove();
-  const panelHidden = press("Backspace");
-  pressOn($("composer"), () => $("composer").focus());
-  useWorkspaceStore.setState({ uiHidden: true });
-  const uiHidden = press("Backspace");
-  const composerLetGo = document.activeElement !== $("composer");
-  useWorkspaceStore.setState({ uiHidden: false });
-  pressOn($("composer"), () => $("composer").focus());
-  useWorkspaceStore.setState({ sidePanelOpen: false });
-  const sideClosed = press("Backspace");
-  expect({ panelHidden, uiHidden, composerLetGo, sideClosed }).toEqual({
-    panelHidden: "canvas.delete",
-    uiHidden: "canvas.delete",
-    composerLetGo: true,
-    sideClosed: "canvas.delete",
-  });
+  const panelGone = press("Backspace");
+  pressOn($("composer"));
+  // As Mod+B or Mod+\ hide it (display: none), with the composer still focused.
+  $("side").hidden = true;
+  const sideHidden = press("Backspace");
+  expect({ panelGone, sideHidden }).toEqual({ panelGone: "canvas.delete", sideHidden: "canvas.delete" });
 });
 
-it("has the canvas in use again when a field lets go of the focus by a key, not when a press elsewhere takes it", () => {
-  pressOn($("width"), () => $("width").focus());
-  // Enter in a Design field blurs it.
+it("has the canvas in use when a field lets go of the focus (Enter in a Design field), and not after a press on the chat's text", () => {
+  pressOn($("width"));
   $("width").blur();
   const fieldLetGo = press("Backspace");
-  pressOn($("composer"), () => $("composer").focus());
-  // A press on the chat's text takes the focus from the composer.
-  pressOn($("transcript"), () => $("composer").blur());
+  pressOn($("composer"));
+  pressOn($("transcript"));
   const pressedInChat = press("Backspace");
   expect({ fieldLetGo, pressedInChat }).toEqual({ fieldLetGo: "canvas.delete", pressedInChat: "page" });
 });
@@ -283,17 +276,10 @@ it("runs the tools' keys before the canvas's own handlers, which would take arro
   expect(press("ArrowUp", {}, $("frame"))).toBe("inspect.parent");
 });
 
-it("leaves Mod+B and Mod+\\ to the page in a window with no workspace (login, onboarding, a frame's own window)", () => {
+it("leaves Mod+B and Mod+\\ to the page where no workspace view registered them (login, onboarding, a frame's own window)", () => {
+  // Nothing registered: as before App mounts WorkspaceKeys.
   resetKeys("mac");
-  const off = registerAppCommands();
-  try {
-    document.querySelector('[data-key-region="side"]')!.remove();
-    const taken = [press("b", { metaKey: true }), press("\\", { code: "Backslash", metaKey: true })];
-    expect({ taken, store: { uiHidden: useWorkspaceStore.getState().uiHidden, side: useWorkspaceStore.getState().sidePanelOpen } }).toEqual({
-      taken: ["page", "page"],
-      store: { uiHidden: false, side: true },
-    });
-  } finally {
-    off();
-  }
+  const taken = [press("b", { metaKey: true }), press("\\", { code: "Backslash", metaKey: true })];
+  const why = skips();
+  expect({ taken, why }).toEqual({ taken: ["page", "page"], why: { "panels.toggleAll": "not registered" } });
 });

@@ -16,7 +16,7 @@ import {
 } from "../bridge";
 import { useInspectorStore } from "../store";
 import { useWorkspaceStore } from "../../store/workspace";
-import { getRegion, setRegion } from "../../keys/context";
+import { readContext } from "../../keys/context";
 import { describeContext, describePendingTags, describeTags, retagTags, splitTagged, untagTags } from "../tags";
 
 // The shell's side of its agent, against a frame played by the test: what it
@@ -170,12 +170,17 @@ it("hands a frame's comment clicks and wheel to whoever listens, and its keys to
 it("leaves the keys to the tools after a pick: a chat draft being typed doesn't get Enter, a button doesn't take it as a click", () => {
   const draft = document.createElement("textarea");
   const button = document.createElement("button");
-  document.body.append(draft, button);
+  // In the side panel, as the chat's are: with the focus let go, the canvas is
+  // in use (keys/context), so the tools' keys are live.
+  const side = document.createElement("div");
+  side.setAttribute("data-key-region", "side");
+  side.append(draft, button);
+  document.body.append(side);
   const after = (focus: HTMLElement, msg: FromFrame) => {
-    setRegion("side");
     focus.focus();
     frameSays(msg);
-    return { focusLetGo: document.activeElement !== focus, region: getRegion() };
+    const event = new KeyboardEvent("keydown", { key: "Enter" });
+    return { focusLetGo: document.activeElement !== focus, region: readContext(event).region };
   };
   const results = [
     after(draft, { type: "selected", info: info() }),
@@ -183,8 +188,7 @@ it("leaves the keys to the tools after a pick: a chat draft being typed doesn't 
     after(draft, { type: "comment-at", x: 1, y: 1, info: null }),
   ];
   expect(results).toEqual(Array(3).fill({ focusLetGo: true, region: "canvas" }));
-  draft.remove();
-  button.remove();
+  side.remove();
 });
 
 it("takes a page that's going as not ready until its agent is back, and gives it its tool again", () => {
