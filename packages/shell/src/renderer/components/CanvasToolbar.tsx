@@ -4,6 +4,7 @@ import { cn } from "@/renderer/lib/utils";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/renderer/components/ui/tooltip";
 import { pickCanvasTool, useCanvasTool, type CanvasTool } from "@/renderer/comments/store";
+import { letGoOfFocus } from "@/renderer/keys/context";
 
 // The canvas's tool rail, floating at its top left. The active tool stays
 // neutral: a soft white fill and a brighter icon, no mode colours.
@@ -44,8 +45,12 @@ export const ToolButton = ({
       <button
         type="button"
         // A click picks the tool without taking focus, which would ring it
-        // once a key is pressed: Tab still focuses (and rings) it.
-        onMouseDown={(e) => e.preventDefault()}
+        // once a key is pressed: Tab still focuses (and rings) it. What had the
+        // focus (the chat) lets go of it, so the tools' keys are the canvas's.
+        onMouseDown={(e) => {
+          e.preventDefault();
+          letGoOfFocus();
+        }}
         onClick={onClick}
         aria-pressed={active}
         aria-label={label}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { formatForDisplay } from "@tanstack/react-hotkeys";
 import { keyPlatform, pushLayer, registerCommand, type LayerKeys, type LayerOptions, type Run } from "./dispatcher";
 import { KEYMAP, type CommandId } from "./keymap";
+import { focusScrollerOnPress, type Region } from "./context";
 
 // A command this component handles while it's mounted. The handler can change
 // every render: the latest one runs.
@@ -37,3 +38,12 @@ export const keyLabel = (id: CommandId): string | undefined => {
   if (!b) return undefined;
   return formatForDisplay("key" in b ? b.key : b.shows, { platform }).replace(/ /g, "");
 };
+
+// A part of the workspace the keys tell apart (keys/context). A press anywhere
+// in it puts the focus in it: on what it pressed, the scroller under it, or the
+// part itself (its plain text).
+export const keyRegion = (part: Region) => ({
+  "data-key-region": part,
+  tabIndex: -1,
+  onMouseDown: (e: React.MouseEvent<HTMLElement>) => focusScrollerOnPress(e.nativeEvent, e.currentTarget),
+});

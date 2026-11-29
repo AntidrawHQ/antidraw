@@ -61,6 +61,34 @@ const keyTarget = (event: Event, doc: Document): Element | null => {
   return t;
 };
 
+// A tool used without the press taking the focus (a pick in a frame, a
+// toolbar button that keeps it off itself): what the shell had focused lets
+// go, so with nothing focused the canvas is in use. A frame keeps its own.
+export const letGoOfFocus = () => {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
+};
+
+const FOCUSABLE = "button, input, textarea, select, a[href], [tabindex], [contenteditable]";
+const scrolls = (el: Element) =>
+  /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
+
+// A press in a part that lands on nothing focusable: the scroller under it, if
+// any, can take the focus for this press, so the browser focuses it rather than
+// the part. Its keys scroll it then (↑ ↓ Space), which they wouldn't from the
+// part around it. Found at the press, the chat's or a viewer's own (in a shadow
+// root), with no list of them to keep.
+export const focusScrollerOnPress = (event: MouseEvent, part: Element) => {
+  for (const n of event.composedPath()) {
+    if (n === part || !(n instanceof Element)) return;
+    if (n.matches(FOCUSABLE)) return;
+    if (scrolls(n)) {
+      (n as HTMLElement).tabIndex = -1;
+      return;
+    }
+  }
+};
+
 const partOf = (el: Element | null): Region =>
   (el?.closest(`[${REGION_ATTR}]`)?.getAttribute(REGION_ATTR) as Region | null | undefined) ?? "canvas";
 

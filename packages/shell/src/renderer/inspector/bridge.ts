@@ -15,6 +15,7 @@ import {
 import { useInspectorStore, type Picked } from "./store";
 import { track } from "@/renderer/lib/analytics";
 import { markFromFrame } from "@/renderer/keys/dispatcher";
+import { letGoOfFocus } from "@/renderer/keys/context";
 
 // The shell's side of its agent in each preview frame (@/agent/protocol):
 // which iframe is which frame, requests and their answers, and the frames'
@@ -134,12 +135,15 @@ function onMessage(event: MessageEvent) {
     case "selected":
       if (data.id !== undefined || !s.active) return;
       latestSelect = nextId++;
-      takeKeys();
+      // A pick gives the keys to the tools: the frame took neither the press
+      // nor the focus, so what the shell had focused (a chat draft, a button)
+      // lets go, and Enter tags the pick.
+      letGoOfFocus();
       takeSelection(frame, data.info);
       return;
     case "comment-at":
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-      takeKeys();
+      letGoOfFocus();
       commentClicks.get(frame)?.({ x: data.x, y: data.y }, data.info);
       return;
     case "hovering":
@@ -179,15 +183,6 @@ function onMessage(event: MessageEvent) {
   }
 }
 
-// A pick or a comment's click in a frame gives the keys to the tools
-// (keys/keymap). The frame takes neither the press nor the focus, so what the
-// shell had focused lets go here, and with nothing focused the canvas is in
-// use. A text field would keep the keys, and Enter there would send the chat's
-// draft instead of tagging the pick; a button would take Enter as a click.
-function takeKeys() {
-  const el = document.activeElement;
-  if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
-}
 
 // The frame the pointer is in, with a tool on. A frame isn't always told when
 // the pointer leaves it (fast, or straight into the next frame), so the
