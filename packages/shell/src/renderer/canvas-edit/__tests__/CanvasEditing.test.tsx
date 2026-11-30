@@ -15,7 +15,7 @@ import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 useAppKeys();
 
 // The shell's editing of the canvas, over the real canvas in jsdom: what the
-// clipboard, the keys and the menu ask of the files (mocked: the API), and
+// clipboard and the keys ask of the files (mocked: the API), and
 // where the frames they make land.
 
 const api = vi.hoisted(() => ({
@@ -83,8 +83,7 @@ const savedLayouts: FrameLayout[] = [
 // The canvas as the shell has it: its components and their places are what
 // the app knows of the files (its queries). `sync` is the watcher: the list
 // read again from the files.
-const hosts = { onSeeCode: vi.fn(), onFullscreen: vi.fn() };
-async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: boolean; withFind?: boolean } = {}) {
+async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) {
   const { Canvas } = await import("@/renderer/canvas/Canvas");
   const { CanvasEditing } = await import("../CanvasEditing");
   const { CanvasFind } = await import("@/renderer/canvas-find/CanvasFind");
@@ -116,7 +115,7 @@ async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: 
         onLayoutsChange={saveLayouts}
         onFullscreen={() => {}}
       >
-        <CanvasEditing workspaceId={workspaceId} keysOff={keysOff} onFullscreen={hosts.onFullscreen} onSeeCode={hosts.onSeeCode} />
+        <CanvasEditing workspaceId={workspaceId} />
         {withFind && <CanvasFind components={components} />}
         <CatchStore />
       </Canvas>
@@ -389,52 +388,6 @@ it("selects all, clears the selection, and steps from frame to frame", async () 
   });
 });
 
-it("opens its menu on a right-click on a frame, selecting it, and duplicates from it", async () => {
-  const canvas = await renderEditing();
-  await pick("Card");
-  await act(async () => {
-    node("Hero").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 100 }));
-  });
-  const items = [...document.querySelectorAll("[role=menuitem]")].map((i) => i.textContent);
-  const picked = selected();
-  await act(async () => {
-    [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((i) => i.textContent?.startsWith("Duplicate"))!.click();
-  });
-  await settle();
-  await canvas.sync();
-  expect({
-    items,
-    picked,
-    created: api.createComponents.mock.calls.map(([, c]) => c),
-    at: positions()["HeroCopy-1"],
-  }).toMatchInlineSnapshot(`
-    {
-      "at": "translate(640px,60px)",
-      "created": [
-        [
-          {
-            "name": "HeroCopy",
-            "source": "// Hero
-    ",
-          },
-        ],
-      ],
-      "items": [
-        "CopyCtrl+C",
-        "CutCtrl+X",
-        "PasteCtrl+V",
-        "DuplicateCtrl+D",
-        "Open in window",
-        "See code",
-        "Delete⌦",
-      ],
-      "picked": [
-        "Hero-1",
-      ],
-    }
-  `);
-});
-
 it("cuts a frame and pastes it back under its own name, and one undo each", async () => {
   const canvas = await renderEditing();
   await pick("Card");
@@ -459,16 +412,6 @@ it("cuts a frame and pastes it back under its own name, and one undo each", asyn
     at: "translate(10px,20px)",
   });
 });
-
-const menuItems = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
-const rightClick = (target: Element) =>
-  act(async () => {
-    target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 100 }));
-  });
-const choose = (label: string) =>
-  act(async () => {
-    menuItems().find((i) => i.textContent?.startsWith(label))!.click();
-  });
 
 it("gives each of two duplicates pressed one after the other its own name", async () => {
   await renderEditing();
@@ -556,27 +499,6 @@ it("brings every frame back to a canvas emptied of them", async () => {
   });
 });
 
-it("makes its menu for the frame right-clicked, not the one selected before", async () => {
-  await renderEditing();
-  await pick("Card");
-  await rightClick(node("Hero"));
-  await choose("See code");
-  // And with none selected before: the frame's own items are there.
-  await press("Escape", {}, document.body);
-  await rightClick(node("Card"));
-  const items = menuItems().map((i) => i.textContent);
-  await choose("Open in window");
-  expect({
-    code: hosts.onSeeCode.mock.calls,
-    items: items.filter((i) => i === "See code" || i === "Open in window"),
-    window: hosts.onFullscreen.mock.calls,
-  }).toEqual({
-    code: [["Hero"]],
-    items: ["Open in window", "See code"],
-    window: [["https://site.test/preview?componentName=Card"]],
-  });
-});
-
 it("leaves Escape to the Inspect tool while it's on", async () => {
   await renderEditing();
   await pick("Card");
@@ -592,20 +514,6 @@ it("leaves Escape to the Inspect tool while it's on", async () => {
   } finally {
     useCanvasToolStore.setState({ tool: "pointer" });
   }
-});
-
-it("keeps the keys after a press that only closed its menu", async () => {
-  await renderEditing();
-  await rightClick(node("Card"));
-  // The menu takes every press while it's open: this one lands on the page.
-  await act(async () => {
-    document.documentElement.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  });
-  await settle();
-  const open = menuItems().length;
-  await press("Delete", {}, document.body);
-  await settle();
-  expect({ open, deleted: api.deleteComponents.mock.calls.map(([, names]) => names) }).toEqual({ open: 0, deleted: [["Card"]] });
 });
 
 it("redoes an undone paste as the frames the trash took, and cuts nothing the trash refused", async () => {
@@ -728,51 +636,10 @@ it("copies the frame, not text left selected elsewhere in the window", async () 
   });
 });
 
-it("leaves a right press on the canvas to React Flow, which knows a click from a pan", async () => {
-  await renderEditing();
-  const pane = document.querySelector(".react-flow__pane")!;
-  const rightPress = (init: MouseEventInit) =>
-    act(async () => {
-      pane.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 300, ...init }));
-    });
-  // The press that may begin a pan: no menu yet.
-  await rightPress({ button: 2 });
-  const onPress = menuItems().length;
-  // Ctrl+click pans nothing: its menu, at once.
-  await rightPress({ button: 0, ctrlKey: true });
-  const onCtrlClick = menuItems().map((i) => i.textContent);
-  await press("Escape", {}, document.activeElement ?? document.body);
-  await settle();
-  // And a right press let go where it was: React Flow's word that it was a click.
-  const mouse = (type: string, target: EventTarget, at = 300) =>
-    act(async () => {
-      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, buttons: 2, clientX: at, clientY: at });
-      // d3-zoom listens on the event's window; jsdom won't take vitest's as one.
-      Object.defineProperty(event, "view", { value: window });
-      target.dispatchEvent(event);
-    });
-  // Dragged first (a pan): still no menu.
-  await mouse("mousedown", pane);
-  await mouse("mousemove", window, 340);
-  await mouse("mousemove", window, 380);
-  await mouse("mouseup", window, 380);
-  await settle();
-  const onPan = menuItems().length;
-  await mouse("mousedown", pane);
-  await mouse("mouseup", window);
-  await settle();
-  expect({ onPress, onPan, onCtrlClick, onClick: menuItems().map((i) => i.textContent) }).toEqual({
-    onPress: 0,
-    onPan: 0,
-    onCtrlClick: ["Paste hereCtrl+V", "Select allCtrl+A"],
-    onClick: ["Paste hereCtrl+V", "Select allCtrl+A"],
-  });
-});
-
 it("does nothing while its keys are off (the dashboard is over the canvas)", async () => {
-  await renderEditing({ keysOff: true });
+  await renderEditing();
   await pick("Card");
-  // The keys and the clipboard follow the dashboard (keys/context); keysOff is the menu's.
+  // The keys and the clipboard follow the dashboard (keys/context).
   const data = clipboard();
   useWorkspaceStore.setState({ dashboardShown: true });
   try {
@@ -782,13 +649,11 @@ it("does nothing while its keys are off (the dashboard is over the canvas)", asy
   } finally {
     useWorkspaceStore.setState({ dashboardShown: false });
   }
-  await rightClick(node("Card"));
   expect({
     deleted: api.deleteComponents.mock.calls.length,
     created: api.createComponents.mock.calls.length,
     copied: data.types,
-    menu: menuItems().length,
-  }).toEqual({ deleted: 0, created: 0, copied: [], menu: 0 });
+  }).toEqual({ deleted: 0, created: 0, copied: [] });
 });
 
 it("pastes again under a pointer that hasn't moved further on, not on top", async () => {
@@ -836,7 +701,7 @@ it("undoes a paste one of whose files is gone already, and redoes the rest", asy
 // The find (⌘F) over the canvas: its field keeps every key it's typed in,
 // Tab included, which would otherwise take the focus to its buttons, where
 // Delete and Escape are the canvas's.
-it("leaves the find's keys to the find: Tab, Delete, Escape and a right-click in it", async () => {
+it("leaves the find's keys to the find: Tab, Delete and Escape", async () => {
   await renderEditing({ withFind: true });
   Element.prototype.scrollIntoView ??= () => {};
   await pick("Card");
@@ -850,10 +715,6 @@ it("leaves the find's keys to the find: Tab, Delete, Escape and a right-click in
   });
   const buttons = [...field.closest(".w-\\[280px\\]")!.querySelectorAll("button")];
   await press("Delete", {}, field);
-  await act(async () => {
-    field.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 900, clientY: 20 }));
-  });
-  const menu = document.querySelectorAll("[role=menuitem]").length;
   await press("Escape", {}, field);
   await settle();
 
@@ -861,8 +722,7 @@ it("leaves the find's keys to the find: Tab, Delete, Escape and a right-click in
     tabStays: tab.defaultPrevented,
     tabbable: buttons.filter((b) => b.tabIndex >= 0).length,
     deleted: api.deleteComponents.mock.calls.length,
-    menu,
     findOpen: !!document.querySelector('input[placeholder="Find a component"]'),
     selected: selected(),
-  }).toEqual({ tabStays: true, tabbable: 0, deleted: 0, menu: 0, findOpen: false, selected: ["Card-1"] });
+  }).toEqual({ tabStays: true, tabbable: 0, deleted: 0, findOpen: false, selected: ["Card-1"] });
 });

@@ -112,13 +112,7 @@ const WorkspaceCanvas = ({
       className={className}
     >
       <FocusRequestedComponent />
-      <CanvasEditing
-        key={workspaceId}
-        workspaceId={workspaceId}
-        keysOff={dashboardShown}
-        onFullscreen={openFullscreen}
-        onSeeCode={seeCode}
-      />
+      <CanvasEditing key={workspaceId} workspaceId={workspaceId} />
       {empty ? (
         // No frames (a new workspace, or its last one deleted): the
         // onboarding's prompts, each run in the chat. Over the canvas, not in
