@@ -14,6 +14,8 @@ import {
 } from "@/agent/protocol";
 import { useInspectorStore, type Picked } from "./store";
 import { track } from "@/renderer/lib/analytics";
+import { markFromFrame } from "@/renderer/keys/dispatcher";
+import { letGoOfFocus } from "@/renderer/keys/context";
 
 // The shell's side of its agent in each preview frame (@/agent/protocol):
 // which iframe is which frame, requests and their answers, and the frames'
@@ -133,12 +135,15 @@ function onMessage(event: MessageEvent) {
     case "selected":
       if (data.id !== undefined || !s.active) return;
       latestSelect = nextId++;
-      leaveTyping();
+      // A pick gives the keys to the tools: the frame took neither the press
+      // nor the focus, so what the shell had focused (a chat draft, a button)
+      // lets go, and Enter tags the pick.
+      letGoOfFocus();
       takeSelection(frame, data.info);
       return;
     case "comment-at":
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-      leaveTyping();
+      letGoOfFocus();
       commentClicks.get(frame)?.({ x: data.x, y: data.y }, data.info);
       return;
     case "hovering":
@@ -152,8 +157,7 @@ function onMessage(event: MessageEvent) {
       if (tools.get(frame)?.tool) wheels.get(frame)?.(data);
       return;
     // A key pressed or let go in the frame, as if on the canvas around it:
-    // the tools' keys (InspectorControls, CommentControls) take it from
-    // there. Not on the frame itself, whose canvas node would take arrows,
+    // the keymap's tool bindings (keys/keymap) take it from there. Not on the frame itself, whose canvas node would take arrows,
     // Enter and Esc as its own (moving it, selecting it). One let go always
     // counts: whatever has it as held must hear of it. Never with Cmd, Ctrl
     // or Alt: the agent sends none, and the page, which can post as it,
@@ -162,29 +166,23 @@ function onMessage(event: MessageEvent) {
       const iframe = iframes.get(frame);
       if (!iframe || typeof data.key !== "string" || typeof data.code !== "string") return;
       if (data.kind !== "up" && (!tools.get(frame)?.tool || data.ctrlKey || data.metaKey || data.altKey)) return;
-      (iframe.closest(".react-flow, [data-inspector-keys]") ?? document.body).dispatchEvent(
-        new KeyboardEvent(data.kind === "up" ? "keyup" : "keydown", {
-          key: data.key,
-          code: data.code,
-          shiftKey: !!data.shiftKey,
-          repeat: !!data.repeat,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      const replayed = new KeyboardEvent(data.kind === "up" ? "keyup" : "keydown", {
+        key: data.key,
+        code: data.code,
+        shiftKey: !!data.shiftKey,
+        repeat: !!data.repeat,
+        bubbles: true,
+        cancelable: true,
+      });
+      // Marked: only the keymap's bindings for keys from frames (the tools')
+      // take it, not the canvas's own (Backspace deleting the selected frames).
+      markFromFrame(replayed);
+      (iframe.closest(".react-flow, [data-inspector-keys]") ?? document.body).dispatchEvent(replayed);
       return;
     }
   }
 }
 
-// A pick in a frame leaves the keys to the tools (InspectorControls): a
-// text field the shell had focused would keep them, and Enter there would
-// send the chat's draft instead of tagging the pick.
-function leaveTyping() {
-  const el = document.activeElement;
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
-    el.blur();
-}
 
 // The frame the pointer is in, with a tool on. A frame isn't always told when
 // the pointer leaves it (fast, or straight into the next frame), so the

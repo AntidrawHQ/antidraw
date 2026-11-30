@@ -194,13 +194,15 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
     // option, the Other input or the card, Enter is next / send.
     const role = target.getAttribute("role");
     const ownButton = target.tagName === "BUTTON" && role !== "radio" && role !== "checkbox";
+    // A key the card uses is handled, so the canvas's keys leave it alone
+    // (keys/dispatcher): a tool's Escape.
     if (e.key === "Escape") onSkip();
-    else if (e.key === "Enter" && !ownButton) {
-      e.preventDefault();
-      go();
-    } else if (!typing && /^[1-9]$/.test(e.key) && +e.key <= q.options.length) choose(q.options[+e.key - 1]!.label);
+    else if (e.key === "Enter" && !ownButton) go();
+    else if (!typing && /^[1-9]$/.test(e.key) && +e.key <= q.options.length) choose(q.options[+e.key - 1]!.label);
     else if (!typing && many && e.key === "ArrowRight") moveTo(Math.min(step + 1, qs.length - 1));
     else if (!typing && many && e.key === "ArrowLeft") moveTo(Math.max(step - 1, 0));
+    else return;
+    e.preventDefault();
   };
 
   const shownIdx = hover ?? q.options.findIndex((o) => c.selected.includes(o.label));
@@ -217,7 +219,15 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
     );
 
   return (
-    <div ref={box} data-testid="ask-user-question" tabIndex={interactive ? 0 : -1} onKeyDown={onKey} className={cn(BOX, className)}>
+    // Tab is the card's (keys/context): it moves through the options, not the canvas's frames.
+    <div
+      ref={box}
+      data-testid="ask-user-question"
+      data-owns-keys="Tab"
+      tabIndex={interactive ? 0 : -1}
+      onKeyDown={onKey}
+      className={cn(BOX, className)}
+    >
       <div className="flex flex-col gap-1.5 px-1.5 pb-1 pt-1.5">
         <div className="flex min-h-[18px] items-center gap-2">
           {many ? (

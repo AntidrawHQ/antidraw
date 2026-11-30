@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Tabs, ToggleGroup } from "radix-ui";
 import { cn } from "@/renderer/lib/utils";
 import { SortMenu, type Sort } from "./LocalList";
 
 export type View = "list" | "grid";
 import { Btn, Svg, ic } from "./kit";
+import { useCommand } from "@/renderer/keys/react";
 
 // The top of the dashboard: the title and New workspace, then one row on a
 // rule: the sections as tabs with their counts, and search and sort at its
@@ -39,16 +40,11 @@ const LABEL: Record<Section, string> = { local: "Local", published: "Published" 
 const Search = ({ section, query, onQuery }: Pick<HeaderProps, "section" | "query" | "onQuery">) => {
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
-      e.preventDefault();
-      input.current?.focus();
-      input.current?.select();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // The keymap's dashboard.find (Mod+F, while the dashboard is up).
+  useCommand("dashboard.find", () => {
+    input.current?.focus();
+    input.current?.select();
+  });
 
   return (
     <div className="flex h-[32px] w-[260px] shrink-0 items-center gap-2 rounded-[8px] bg-[#313131] pr-2 pl-2.5">

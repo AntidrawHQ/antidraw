@@ -16,6 +16,7 @@ import {
 } from "../bridge";
 import { useInspectorStore } from "../store";
 import { useWorkspaceStore } from "../../store/workspace";
+import { readContext } from "../../keys/context";
 import { describeContext, describePendingTags, describeTags, retagTags, splitTagged, untagTags } from "../tags";
 
 // The shell's side of its agent, against a frame played by the test: what it
@@ -166,16 +167,31 @@ it("hands a frame's comment clicks and wheel to whoever listens, and its keys to
   canvas.remove();
 });
 
-it("leaves the keys to the tools after a pick: a chat draft being typed doesn't get Enter", () => {
+it("leaves the keys to the tools after a pick: a chat draft being typed doesn't get Enter, a button doesn't take it as a click", () => {
   const draft = document.createElement("textarea");
-  document.body.append(draft);
-  draft.focus();
-  frameSays({ type: "selected", info: info() });
-  expect(document.activeElement).not.toBe(draft);
-  draft.focus();
-  frameSays({ type: "comment-at", x: 1, y: 1, info: null });
-  expect(document.activeElement).not.toBe(draft);
-  draft.remove();
+  const button = document.createElement("button");
+  // In the side panel, as the chat's are: with the focus let go, a key isn't
+  // typed or clicked there (keys/context), so the tools' keys are live.
+  const side = document.createElement("div");
+  side.append(draft, button);
+  document.body.append(side);
+  const after = (focus: HTMLElement, msg: FromFrame) => {
+    focus.focus();
+    frameSays(msg);
+    // Sent where the focus is, as Chromium does, and read as it's handled.
+    const at = document.activeElement ?? document.body;
+    let c!: ReturnType<typeof readContext>;
+    at.addEventListener("keydown", (e) => void (c = readContext(e)), { once: true });
+    at.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    return { focusLetGo: document.activeElement !== focus, typing: c.typing, controlOwnsKey: c.controlOwnsKey };
+  };
+  const results = [
+    after(draft, { type: "selected", info: info() }),
+    after(button, { type: "selected", info: info() }),
+    after(draft, { type: "comment-at", x: 1, y: 1, info: null }),
+  ];
+  expect(results).toEqual(Array(3).fill({ focusLetGo: true, typing: false, controlOwnsKey: false }));
+  side.remove();
 });
 
 it("takes a page that's going as not ready until its agent is back, and gives it its tool again", () => {

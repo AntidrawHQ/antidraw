@@ -67,3 +67,12 @@ it("follows the inspector when I turns it on", () => {
   act(() => useInspectorStore.getState().setActive(true));
   expect(host.querySelector("button[aria-pressed=true]")?.getAttribute("aria-label")).toMatchInlineSnapshot(`"Inspect"`);
 });
+
+it("takes no focus on a press, and lets go of what had it (the chat's draft), so the tools' keys are the canvas's", () => {
+  const draft = document.body.appendChild(document.createElement("textarea"));
+  draft.focus();
+  const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => void host.querySelector<HTMLButtonElement>('button[aria-label="Inspect"]')!.dispatchEvent(press));
+  expect({ kept: press.defaultPrevented, focus: document.activeElement === document.body }).toEqual({ kept: true, focus: true });
+  draft.remove();
+});

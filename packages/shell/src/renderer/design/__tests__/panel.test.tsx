@@ -17,6 +17,9 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { RightPanel } from "../RightPanel";
 import { EditBar } from "../EditBar";
 import { PANEL_W, showCode, showComments, useDesignStore } from "../store";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // The code viewer highlights in a worker, which jsdom hasn't: the source as text.
 vi.mock("@pierre/diffs/react", () => ({

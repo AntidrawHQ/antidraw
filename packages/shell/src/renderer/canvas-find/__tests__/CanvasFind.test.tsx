@@ -2,6 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // ⌘F (Ctrl+F here: jsdom isn't a Mac) opens the find. Typing and ↓ / ↑ only
 // move the highlight; ↵ (or a click) goes to it, as a jump, not a flight.

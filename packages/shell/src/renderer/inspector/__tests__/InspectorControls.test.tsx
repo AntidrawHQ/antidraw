@@ -6,9 +6,13 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import type { ElementInfo } from "@/agent/protocol";
 import { InspectorControls } from "../InspectorControls";
 import { useInspectorStore } from "../store";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // Which keys the inspector takes while inspecting: those pressed on the
-// canvas or with nothing focused, and not those a menu, dialog or panel has.
+// canvas or with nothing focused, and not those a menu, a dialog or a field
+// has, or that a control handled.
 
 const info: ElementInfo = {
   ref: { loc: "src/components/user-components/Card.tsx:4:7", index: 0, path: [0], tag: "h3" },
@@ -53,7 +57,6 @@ const press = async (
   const layer = (e: KeyboardEvent) => e.preventDefault();
   if (handledBy) document.addEventListener("keydown", layer, true);
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-  // Enter tags once the frame has said what it sees (tagSelection).
   await act(async () => void target.dispatchEvent(event));
   document.removeEventListener("keydown", layer, true);
   const s = useInspectorStore.getState();
@@ -70,8 +73,6 @@ it("takes keys on the canvas and with nothing focused, and leaves a menu's alone
     await press("Escape", canvas),
     await press("Escape", menu),
     await press("Escape", canvas, { handledBy: "a menu" }),
-    await press("Enter", canvas),
-    await press("Enter", menu),
     await press("i", menu, { inspecting: false }),
     await press("i", document.body, { inspecting: false }),
     await press("i", document.body),
@@ -84,8 +85,6 @@ it("takes keys on the canvas and with nothing focused, and leaves a menu's alone
       "Escape on the canvas: cleared, inspecting, 0 tagged",
       "Escape on a menu: selected, inspecting, 0 tagged",
       "Escape on the canvas, handled by a menu: selected, inspecting, 0 tagged",
-      "Enter on the canvas: selected, inspecting, 1 tagged",
-      "Enter on a menu: selected, inspecting, 0 tagged",
       "i on a menu, from not inspecting: selected, not inspecting, 0 tagged",
       "i on nothing focused, from not inspecting: selected, inspecting, 0 tagged",
       "i on nothing focused: selected, inspecting, 0 tagged",

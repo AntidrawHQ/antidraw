@@ -22,6 +22,7 @@ import {
 import { Check as CheckIcon, ChevronDown, Pipette } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
 import { rgba, type Align, type Sizing } from "@/shared/design";
+import { useKeyLayer } from "@/renderer/keys/react";
 
 // Neutral grays, as the app's own chrome (#2A2A2A panels, #333 lines,
 // white at 6% for a chip): no blue in them.
@@ -115,25 +116,18 @@ const useDraft = (commit: (text: string) => void) => {
   };
 };
 
-// A popover closes on a press outside it, and on Esc, which it marks
-// handled so the canvas's Esc (deselect) leaves the selection alone.
-const useDismiss = (open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) =>
+// A popover closes on a press outside it, and on Esc: a key layer, so the
+// canvas's Esc (deselect) leaves the selection alone.
+const useDismiss = (open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) => {
+  useKeyLayer("design-popover", open, { Escape: close }, { whileTyping: true });
   useEffect(() => {
     if (!open) return;
     const press = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close();
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      close();
-    };
     window.addEventListener("pointerdown", press);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("pointerdown", press);
-      window.removeEventListener("keydown", key, true);
-    };
+    return () => window.removeEventListener("pointerdown", press);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+};
 
 /* ── Rows and menus ───────────────────────────────────────────────────── */
 

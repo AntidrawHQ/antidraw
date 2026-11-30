@@ -7,6 +7,7 @@ import { useOutsideAgent } from "@/renderer/lib/outside-agent";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { Dashboard } from "@/renderer/dashboard/Dashboard";
 import { PublishedViewer } from "@/renderer/published/PublishedViewer";
+import { WorkspaceKeys } from "@/renderer/keys/WorkspaceKeys";
 
 const App = () => {
   useAutoSelectWorkspace();
@@ -35,6 +36,7 @@ const App = () => {
         </div>
       ) : (
         <div className="isolate flex h-full overflow-hidden" inert={dashboardShown}>
+          <WorkspaceKeys />
           <IconStrip />
           <SidePanel />
           <AppCanvas className="flex-1 border-l border-[#333]" />

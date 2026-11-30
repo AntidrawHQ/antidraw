@@ -679,3 +679,34 @@ describe("the connected card", () => {
     expect(shown().submitError).toMatchInlineSnapshot(`"Failed to answer the question"`);
   });
 });
+
+// With the app's keys installed: the card's keys are its own, also while a
+// tool that takes Escape on the canvas is on, and the canvas takes Tab.
+describe("with the app's keys", () => {
+  test("keeps its Escape and Tab from Inspect and the canvas", async () => {
+    const { installKeys, registerCommand, resetKeys } = await import("@/renderer/keys/dispatcher");
+    const { useInspectorStore } = await import("@/renderer/inspector/store");
+    resetKeys("mac");
+    const uninstall = installKeys();
+    const ran: string[] = [];
+    const off = (["inspect.escape", "canvas.next"] as const).map((id) =>
+      registerCommand(id, () => void ran.push(id)),
+    );
+    useInspectorStore.setState({ active: true });
+    try {
+      render();
+      const option = button("Split hero");
+      act(() => option.focus());
+      key(option, "ArrowRight");
+      key(document.activeElement as HTMLElement, "ArrowLeft");
+      key(document.activeElement as HTMLElement, "Tab");
+      key(document.activeElement as HTMLElement, "Enter");
+      key(document.activeElement as HTMLElement, "Escape");
+      expect(ran).toEqual([]);
+    } finally {
+      useInspectorStore.setState({ active: false });
+      off.forEach((f) => f());
+      uninstall();
+    }
+  });
+});

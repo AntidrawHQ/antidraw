@@ -8,6 +8,10 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { FrameLayout } from "@/renderer/canvas/Canvas";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { useInspectorStore } from "@/renderer/inspector/store";
+import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+
+useAppKeys();
 
 // The shell's editing of the canvas, over the real canvas in jsdom: what the
 // clipboard, the keys and the menu ask of the files (mocked: the API), and
@@ -125,6 +129,7 @@ async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: 
       root!.render(
         <QueryClientProvider client={queryClient}>
           <ReactFlowProvider>
+            {/* The canvas's size in the window. */}
             <div style={{ width: 1200, height: 800 }}>
               <Host />
             </div>
@@ -160,8 +165,7 @@ const positions = () =>
 const selected = () =>
   [...document.querySelectorAll<HTMLElement>(".react-flow__node.selected")].map((n) => n.dataset.id);
 
-// A press on the frame (the canvas is then the part of the window in use),
-// and Enter, which selects it.
+// A press on the frame, and Enter, which selects it.
 const pick = (name: string) =>
   act(async () => {
     node(name).dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -250,7 +254,7 @@ it("leaves the page's clipboard be with nothing selected, and text copied since"
 it("deletes the selected frame to the trash, and undo writes it back where it was", async () => {
   const canvas = await renderEditing();
   await pick("Card");
-  await press("Backspace");
+  await press("Delete");
   await settle();
   await canvas.sync();
   const afterDelete = Object.keys(positions());
@@ -340,20 +344,19 @@ it("leaves the keys to a text field being typed in", async () => {
   const canvas = await renderEditing();
   await pick("Card");
   canvas.outside.focus();
-  await press("Backspace", {}, canvas.outside);
+  await press("Delete", {}, canvas.outside);
   await press("a", { ctrlKey: true }, canvas.outside);
   await press("d", { ctrlKey: true }, canvas.outside);
   expect({ deleted: api.deleteComponents.mock.calls.length, created: api.createComponents.mock.calls.length, selected: selected() })
     .toEqual({ deleted: 0, created: 0, selected: ["Card-1"] });
 });
 
-it("acts on the canvas from anywhere else in the window, not only after a press on it", async () => {
+it("acts on the canvas with the focus on nothing, not only from a frame", async () => {
   await renderEditing();
   await pick("Card");
-  // A press outside the canvas (the chat, the titlebar): the keys still act.
-  await act(async () => {
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  });
+  // Nothing focused (a field let go): the canvas's keys work, as they do from
+  // a chat row (keys/__tests__/dispatcher.test.ts).
+  await act(async () => (document.activeElement as HTMLElement | null)?.blur());
   await press("d", { ctrlKey: true }, document.body);
   expect(api.createComponents.mock.calls.length).toBe(1);
 });
@@ -422,7 +425,7 @@ it("opens its menu on a right-click on a frame, selecting it, and duplicates fro
         "DuplicateCtrl+D",
         "Open in window",
         "See code",
-        "Delete⌫",
+        "Delete⌦",
       ],
       "picked": [
         "Hero-1",
@@ -493,7 +496,7 @@ it("undoes a delete and the move before it, pressed one after the other, back to
   await pick("Hero");
   await press("ArrowRight");
   await press("ArrowRight");
-  await press("Backspace");
+  await press("Delete");
   await settle();
   const deleted = Object.keys(positions());
   // The second undo before the first has its frame back on the canvas.
@@ -520,7 +523,7 @@ it("undoes on the canvas that's up now what was done on one since taken down", a
   // Saved, as the shell saves a move a moment after it.
   await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
   await pick("Card");
-  await press("Backspace");
+  await press("Delete");
   await settle();
   await canvas.remount();
   const remounted = positions();
@@ -541,7 +544,7 @@ it("brings every frame back to a canvas emptied of them", async () => {
   await renderEditing();
   await pick("Card");
   await press("a", { ctrlKey: true });
-  await press("Backspace");
+  await press("Delete");
   await settle();
   const emptied = Object.keys(positions());
   await press("z", { ctrlKey: true }, document.body);
@@ -599,7 +602,7 @@ it("keeps the keys after a press that only closed its menu", async () => {
   });
   await settle();
   const open = menuItems().length;
-  await press("Backspace", {}, document.body);
+  await press("Delete", {}, document.body);
   await settle();
   expect({ open, deleted: api.deleteComponents.mock.calls.map(([, names]) => names) }).toEqual({ open: 0, deleted: [["Card"]] });
 });
@@ -655,10 +658,10 @@ const keys = (key: string, init: KeyboardEventInit, times: number, target: Event
     }
   });
 
-it("deletes a frame once, though Backspace is pressed again before it's gone", async () => {
+it("deletes a frame once, though Delete is pressed again before it's gone", async () => {
   await renderEditing();
   await pick("Card");
-  await keys("Backspace", {}, 2, document.activeElement!);
+  await keys("Delete", {}, 2, document.activeElement!);
   await settle();
   expect(api.deleteComponents.mock.calls.map(([, names]) => names)).toEqual([["Card"]]);
 });
@@ -688,7 +691,7 @@ it("keeps a cut's frames to paste, though it's cut again before it's gone", asyn
 it("leaves a frame its place when an undo that would write over it is refused", async () => {
   const canvas = await renderEditing();
   await pick("Card");
-  await press("Backspace");
+  await press("Delete");
   await settle();
   // The agent writes a Card of its own, and it's put somewhere.
   files.set("Card", "// the agent's\n");
@@ -768,10 +771,16 @@ it("leaves a right press on the canvas to React Flow, which knows a click from a
 it("does nothing while its keys are off (the dashboard is over the canvas)", async () => {
   await renderEditing({ keysOff: true });
   await pick("Card");
-  await press("Backspace");
-  await press("d", { ctrlKey: true });
+  // The keys and the clipboard follow the dashboard (keys/context); keysOff is the menu's.
   const data = clipboard();
-  await clipboardEvent("copy", data);
+  useWorkspaceStore.setState({ dashboardShown: true });
+  try {
+    await press("Delete");
+    await press("d", { ctrlKey: true });
+    await clipboardEvent("copy", data);
+  } finally {
+    useWorkspaceStore.setState({ dashboardShown: false });
+  }
   await rightClick(node("Card"));
   expect({
     deleted: api.deleteComponents.mock.calls.length,
@@ -825,8 +834,8 @@ it("undoes a paste one of whose files is gone already, and redoes the rest", asy
 
 // The find (⌘F) over the canvas: its field keeps every key it's typed in,
 // Tab included, which would otherwise take the focus to its buttons, where
-// Backspace and Escape are the canvas's.
-it("leaves the find's keys to the find: Tab, Backspace, Escape and a right-click in it", async () => {
+// Delete and Escape are the canvas's.
+it("leaves the find's keys to the find: Tab, Delete, Escape and a right-click in it", async () => {
   await renderEditing({ withFind: true });
   Element.prototype.scrollIntoView ??= () => {};
   await pick("Card");
@@ -839,7 +848,7 @@ it("leaves the find's keys to the find: Tab, Backspace, Escape and a right-click
     field.dispatchEvent(tab);
   });
   const buttons = [...field.closest(".w-\\[280px\\]")!.querySelectorAll("button")];
-  await press("Backspace", {}, field);
+  await press("Delete", {}, field);
   await act(async () => {
     field.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 900, clientY: 20 }));
   });

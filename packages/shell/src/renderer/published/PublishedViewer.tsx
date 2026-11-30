@@ -17,6 +17,7 @@ import { useSwitchWorkspace } from "@/renderer/lib/workspace-ops";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { FINAL, NOT_FORKABLE } from "./Fork";
 import { useTitlebarSlot } from "./titlebar-slot";
+import { useKeyLayer } from "@/renderer/keys/react";
 
 // A published site in the window's tab: its canvas and nothing to change it
 // with. No chat, no panels and no tools; the frames load the site's own
@@ -127,16 +128,17 @@ const ViewOnly = ({ site }: { site: PublishedSite }) => {
   useEffect(() => () => clearTimeout(timer.current), []);
   // Hover and focus content can be put away where it is, wherever the keys
   // are (WCAG 1.4.13): a card the pointer opened hasn't the focus.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      clearTimeout(timer.current);
-      setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  useKeyLayer(
+    "view-only-card",
+    open,
+    {
+      Escape: () => {
+        clearTimeout(timer.current);
+        setOpen(false);
+      },
+    },
+    { whileTyping: true },
+  );
 
   return (
     <div

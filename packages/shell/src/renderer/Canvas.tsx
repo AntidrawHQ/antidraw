@@ -8,6 +8,7 @@ import type { FrameLayoutData } from "./lib/api";
 import { cn } from "./lib/utils";
 import { Canvas, useFocusComponent, type FrameLayer } from "./canvas/Canvas";
 import { CanvasToolbar } from "./components/CanvasToolbar";
+import { pressTakesFocus } from "./keys/react";
 import { CanvasFind } from "./canvas-find/CanvasFind";
 import { OnboardingList } from "./onboarding/OnboardingList";
 import { renderFrameInspector } from "./inspector/FrameInspector";
@@ -203,7 +204,9 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   // The right panel (Design, Comments) beside the frames.
   return (
     <ReactFlowProvider>
-      <div className={cn("flex min-w-0", className)}>
+      {/* A press here takes the focus from the side panel (keys/react): the
+          chat's draft doesn't keep the canvas's keys after a Shift+click. */}
+      <div {...pressTakesFocus} className={cn("flex min-w-0", className)}>
         <WorkspaceCanvas
           workspaceId={activeWorkspaceId}
           userComponents={userComponents}
