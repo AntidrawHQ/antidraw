@@ -137,8 +137,8 @@ it("leaves a key to a text field, a menu, and a control that uses it, but not Mo
   const typing = press("Backspace", {}, $("width"));
   const typingWhy = skips()["canvas.delete"];
   const typingModB = press("b", { metaKey: true }, $("width"));
-  const inMenu = press("a", { metaKey: true }, $("item"));
-  const inMenuWhy = skips()["canvas.selectAll"];
+  const inMenu = press("Backspace", {}, $("item"));
+  const inMenuWhy = skips()["canvas.delete"];
   const inMenuModB = press("b", { metaKey: true }, $("item"));
   useInspectorStore.setState({ active: true });
   const onToolbar = press("Enter", {}, $("tool"));
@@ -363,7 +363,11 @@ it("knows a key typed in a field inside a shadow root (the Code viewer's) is typ
 
 it("leaves a copy to the page with text selected in a shadow root, which Chromium reports as collapsed", () => {
   command("canvas.copy");
-  const selection = vi.spyOn(document, "getSelection").mockReturnValue({ isCollapsed: true, toString: () => "const a = 1" } as Selection);
+  const host = document.createElement("div");
+  host.attachShadow({ mode: "open" }).append("const a = 1");
+  $("canvas").append(host);
+  const at = { isCollapsed: true, anchorNode: $("canvas"), anchorOffset: [...$("canvas").childNodes].indexOf(host), toString: () => "const a = 1" };
+  const selection = vi.spyOn(document, "getSelection").mockReturnValue(at as unknown as Selection);
   const event = new Event("copy", { bubbles: true, cancelable: true });
   document.body.dispatchEvent(event);
   selection.mockRestore();
@@ -376,4 +380,63 @@ it("leaves Mod+B and Mod+\\ to the page where no workspace view registered them 
   const taken = [press("b", { metaKey: true }), press("\\", { code: "Backslash", metaKey: true })];
   const why = skips();
   expect({ taken, why }).toEqual({ taken: ["page", "page"], why: { "panels.toggleAll": "not registered" } });
+});
+
+it("leaves the chat's input every key it types and edits with: cut, copy, paste, undo, select all, delete", () => {
+  for (const id of ["canvas.copy", "canvas.cut", "canvas.paste", "canvas.undo"] as const) command(id);
+  pressOn($("composer"));
+  const keys = [
+    press("Backspace"),
+    press("a", { metaKey: true }),
+    press("z", { metaKey: true }),
+    press("v"),
+  ];
+  // With some of its text selected, as for a cut.
+  const field = $("composer") as HTMLTextAreaElement;
+  field.value = "make the hero bigger";
+  field.setSelectionRange(5, 9);
+  const clipboard = ["copy", "cut", "paste"].map((type) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    field.dispatchEvent(event);
+    return event.defaultPrevented ? `canvas.${type}` : "page";
+  });
+  expect({ keys, clipboard, ran }).toEqual({
+    keys: ["page", "page", "page", "page"],
+    clipboard: ["page", "page", "page"],
+    ran: [],
+  });
+});
+
+it("in a menu, leaves it its bare keys but not Mod+C, Mod+D or Mod+Z (the canvas's own right-click menu)", () => {
+  for (const id of ["canvas.copy", "canvas.duplicate", "canvas.undo"] as const) command(id);
+  pressOn($("item"));
+  const bare = press("Backspace", {}, $("item"));
+  const duplicate = press("d", { metaKey: true }, $("item"));
+  const undo = press("z", { metaKey: true }, $("item"));
+  const event = new Event("copy", { bubbles: true, cancelable: true });
+  $("item").dispatchEvent(event);
+  expect({ bare, duplicate, undo, copy: event.defaultPrevented }).toEqual({
+    bare: "page",
+    duplicate: "canvas.duplicate",
+    undo: "canvas.undo",
+    copy: true,
+  });
+});
+
+it("copies the frames after a field that selected its value let go of the focus (Chromium keeps that selection, collapsed)", () => {
+  command("canvas.copy");
+  // As Chromium reports a text field's selection: collapsed at the field, with its text.
+  const field = $("width");
+  const at = { isCollapsed: true, anchorNode: field.parentNode, anchorOffset: [...field.parentNode!.childNodes].indexOf(field), toString: () => "120" };
+  const selection = vi.spyOn(document, "getSelection").mockReturnValue(at as unknown as Selection);
+  const event = new Event("copy", { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  selection.mockRestore();
+  expect(event.defaultPrevented).toBe(true);
+});
+
+it("walks the inspector with Shift held too, and stops it with Shift+Esc, as on main", () => {
+  command("inspect.parent");
+  useInspectorStore.setState({ active: true });
+  expect([press("ArrowUp", { shiftKey: true }), press("Escape", { shiftKey: true })]).toEqual(["inspect.parent", "inspect.escape"]);
 });

@@ -106,10 +106,18 @@ export const KEYMAP: readonly Binding[] = [
   { key: "ArrowDown", command: "inspect.child", when: using("inspect"), fromFrames: true, early: true },
   { key: "ArrowLeft", command: "inspect.previous", when: using("inspect"), fromFrames: true, early: true },
   { key: "ArrowRight", command: "inspect.next", when: using("inspect"), fromFrames: true, early: true },
+  // With Shift held too, as on main.
+  { key: "Shift+Enter", command: "inspect.tag", when: using("inspect"), fromFrames: true, early: true },
+  { key: "Shift+ArrowUp", command: "inspect.parent", when: using("inspect"), fromFrames: true, early: true },
+  { key: "Shift+ArrowDown", command: "inspect.child", when: using("inspect"), fromFrames: true, early: true },
+  { key: "Shift+ArrowLeft", command: "inspect.previous", when: using("inspect"), fromFrames: true, early: true },
+  { key: "Shift+ArrowRight", command: "inspect.next", when: using("inspect"), fromFrames: true, early: true },
 
   // Escape, after any open layer: the tool on, or with none, the canvas's selection.
   { key: "Escape", command: "comment.escape", when: using("comment"), fromFrames: true },
+  { key: "Shift+Escape", command: "comment.escape", when: using("comment"), fromFrames: true },
   { key: "Escape", command: "inspect.escape", when: using("inspect"), fromFrames: true },
+  { key: "Shift+Escape", command: "inspect.escape", when: using("inspect"), fromFrames: true },
   { key: "Escape", command: "canvas.deselect", when: using("pointer") },
 
   // The frames on the canvas.

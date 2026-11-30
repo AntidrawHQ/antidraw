@@ -6,8 +6,8 @@ import { useInspectorStore } from "./store";
 import { pickCanvasTool } from "../comments/store";
 
 // The inspector's commands, mounted inside the canvas. Its switch is the
-// canvas toolbar's Inspect tool. The keys, and when they apply (the canvas in
-// use, Inspect on), are the keymap's (keys/keymap):
+// canvas toolbar's Inspect tool. The keys, and when they apply (a workspace
+// up; Enter and the arrows while inspecting), are the keymap's (keys/keymap):
 //   I            start inspecting (it stays on: Esc or V stops it)
 //   V            back to the pointer: stop inspecting, as Figma's Move tool
 //   Esc          clear the selection, then stop inspecting

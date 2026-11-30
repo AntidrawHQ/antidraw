@@ -178,8 +178,11 @@ it("leaves the keys to the tools after a pick: a chat draft being typed doesn't 
   const after = (focus: HTMLElement, msg: FromFrame) => {
     focus.focus();
     frameSays(msg);
-    const event = new KeyboardEvent("keydown", { key: "Enter" });
-    const c = readContext(event);
+    // Sent where the focus is, as Chromium does, and read as it's handled.
+    const at = document.activeElement ?? document.body;
+    let c!: ReturnType<typeof readContext>;
+    at.addEventListener("keydown", (e) => void (c = readContext(e)), { once: true });
+    at.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     return { focusLetGo: document.activeElement !== focus, typing: c.typing, controlOwnsKey: c.controlOwnsKey };
   };
   const results = [

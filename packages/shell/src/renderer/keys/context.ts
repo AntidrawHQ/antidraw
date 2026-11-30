@@ -22,10 +22,13 @@ export type KeyContext = {
   workspaceVisible: boolean;
   // The focus is in a text field.
   typing: boolean;
-  // The focus is in a dialog or menu: its keys are its.
+  // The focus is in a dialog or menu: its keys are its (without Cmd, Ctrl or
+  // Alt: Mod+C in the canvas's own menu copies the frames, as on main).
   inOverlay: boolean;
   // The focused control uses this key itself (Enter on a button, arrows in a toolbar).
   controlOwnsKey: boolean;
+  // Cmd, Ctrl or Alt is held: not a key a menu or dialog uses (Mod+C, Mod+Z).
+  modified: boolean;
   // Text is selected (a copy is of it).
   textSelected: boolean;
   tool: CanvasTool;
@@ -75,6 +78,18 @@ export const letGoOfFocus = () => {
 // that's only the canvas's in React's tree (in a portal: a menu, a popover).
 export const letGoOfFocusOutside = (canvas: Element, pressed: EventTarget) => {
   if (pressed instanceof Node && canvas.contains(pressed) && !canvas.contains(document.activeElement)) letGoOfFocus();
+};
+
+// Text is selected on the page: a range with text in it, or text selected in
+// a shadow root (the Code viewer's), which Chromium has collapsed at its host.
+// Not what's selected in a text field, which Chromium also has collapsed with
+// its text, and keeps after the field lets go of the focus (a Design field
+// that selected its value on focus, left with Enter).
+export const hasSelectedText = (selection: Selection | null): boolean => {
+  if (!selection || selection.toString().length === 0) return false;
+  if (!selection.isCollapsed) return true;
+  const at = selection.anchorNode?.childNodes[selection.anchorOffset];
+  return at instanceof Element && !!at.shadowRoot;
 };
 
 const NOT_TEXT = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image", "hidden"]);
@@ -170,9 +185,8 @@ export const readContext = (event: Event, fromFrame = false): KeyContext => {
     typing: isTextField(el),
     inOverlay: !!el?.closest(OVERLAY),
     controlOwnsKey: event instanceof KeyboardEvent && controlOwnsKey(el, event),
-    // By the text alone: Chromium has a selection in a shadow root (the Code
-    // viewer's) collapsed at the host.
-    textSelected: !!selection && selection.toString().length > 0,
+    modified: event instanceof KeyboardEvent && (event.metaKey || event.ctrlKey || event.altKey),
+    textSelected: hasSelectedText(selection),
     tool: toolOn(),
     fromFrame,
   };

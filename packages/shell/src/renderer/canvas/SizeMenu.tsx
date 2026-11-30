@@ -170,7 +170,7 @@ export const SizeMenu = ({
         initialFocus="[data-autofocus]"
         // In <body>, not in the toolbar (inside the canvas): the keys pressed
         // in it are the menu's, not the canvas's (the shell's tools take keys
-        // pressed on the canvas), and it doesn't take the toolbar's styles.
+        // pressed on the canvas first), and it doesn't take the toolbar's styles.
         container={document.body}
         // nokey: as the toolbar's (Canvas's FrameToolbar): React Flow's node
         // gets the menu's keys through React's tree all the same.

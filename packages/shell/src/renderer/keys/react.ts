@@ -39,9 +39,13 @@ export const keyLabel = (id: CommandId): string | undefined => {
   return formatForDisplay("key" in b ? b.key : b.shows, { platform }).replace(/ /g, "");
 };
 
-// The canvas's root: a press in it takes the focus from outside it
+// The canvas's root: a press on its frames takes the focus from outside it
 // (letGoOfFocusOutside). On pointerdown: React Flow cancels a Shift+click's,
-// and Chromium then sends no mousedown and moves no focus.
+// and Chromium then sends no mousedown and moves no focus. Not the right
+// panel's: Chromium leaves the focus be for a press on its scrollbar, as the
+// chat's draft should be.
 export const pressTakesFocus = {
-  onPointerDownCapture: (e: React.PointerEvent<HTMLElement>) => letGoOfFocusOutside(e.currentTarget, e.target),
+  onPointerDownCapture: (e: React.PointerEvent<HTMLElement>) => {
+    if (e.target instanceof Element && e.target.closest(".react-flow")) letGoOfFocusOutside(e.currentTarget, e.target);
+  },
 };

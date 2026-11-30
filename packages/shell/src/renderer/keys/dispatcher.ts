@@ -13,15 +13,15 @@ import { readContext, type KeyContext } from "./context";
 //   late (bubble), after them, unless one handled it (a Radix menu's Escape):
 //      the rest of the keymap's bindings for the key, in the table's order
 //
-// What a key is pressed in takes it by handling it (preventDefault), with no
-// list of which control uses what: the Design panel's select its arrows, the
-// question card its Enter and arrows.
-//
-// and the first that takes the key handles it: the event's default is
-// prevented, and a binding's goes no further. A layer or command that returns
+// In each pass the first that takes the key handles it: the event's default
+// is prevented, and a binding's goes no further. A layer or command that returns
 // false passes it on. The clipboard events go through the clipboard bindings
 // the same way. Every key that something is bound to is logged, with what was
 // tried and why each passed (getKeyLog).
+//
+// What a key is pressed in takes it by handling it (preventDefault), with no
+// list of which control uses what: the Design panel's select its arrows, the
+// question card its Enter and arrows.
 
 // A command's handler. false: not this time, pass it on.
 export type Run<E extends Event = KeyboardEvent> = (event: E) => boolean | void;
@@ -167,7 +167,7 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsL
 const skipFor = (b: Binding, c: KeyContext): Skip | null => {
   if (c.fromFrame && !b.fromFrames) return "from a frame";
   if (c.typing && !b.whileTyping) return "typing";
-  if (c.inOverlay && !b.whileTyping) return "in a dialog or menu";
+  if (c.inOverlay && !b.whileTyping && !c.modified && !("clipboard" in b)) return "in a dialog or menu";
   if (c.controlOwnsKey) return "the focused control uses it";
   if (b.when && !b.when(c)) return "when";
   if (!commandRun(b.command)) return "not registered";

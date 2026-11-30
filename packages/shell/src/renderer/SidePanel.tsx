@@ -53,6 +53,8 @@ type ConversationListProps = {
   onClose: () => void;
 };
 
+const MENU_KEYS = new Set(["Enter", " ", "Escape", "ArrowUp", "ArrowDown", "Home", "End"]);
+
 export const ConversationList = ({ onClose }: ConversationListProps) => {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setActiveConversationId = useWorkspaceStore(
@@ -140,8 +142,10 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
           onValueChange={setSearch}
           className="placeholder:text-neutral-400"
         />
-        {/* Its keys are its own: the list around it takes Enter for the chat that's lit, and Esc to close. */}
-        <div className="flex shrink-0" onKeyDown={(e) => e.stopPropagation()}>
+        {/* The menu's keys are its own: the list around it takes Enter for the
+            chat that's lit, the arrows, and Esc to close. Others (a tool's I,
+            C, V) go on to the app's keys. */}
+        <div className="flex shrink-0" onKeyDown={(e) => MENU_KEYS.has(e.key) && e.stopPropagation()}>
           <SortMenu
             sort={sort}
             onSort={onSort}

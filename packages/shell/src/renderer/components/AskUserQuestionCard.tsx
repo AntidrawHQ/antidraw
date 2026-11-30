@@ -219,7 +219,15 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
     );
 
   return (
-    <div ref={box} data-testid="ask-user-question" tabIndex={interactive ? 0 : -1} onKeyDown={onKey} className={cn(BOX, className)}>
+    // Tab is the card's (keys/context): it moves through the options, not the canvas's frames.
+    <div
+      ref={box}
+      data-testid="ask-user-question"
+      data-owns-keys="Tab"
+      tabIndex={interactive ? 0 : -1}
+      onKeyDown={onKey}
+      className={cn(BOX, className)}
+    >
       <div className="flex flex-col gap-1.5 px-1.5 pb-1 pt-1.5">
         <div className="flex min-h-[18px] items-center gap-2">
           {many ? (

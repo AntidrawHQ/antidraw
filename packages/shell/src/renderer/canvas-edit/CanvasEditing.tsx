@@ -6,6 +6,7 @@ import { CoversCanvas } from "@/renderer/lib/thumbnail";
 import { cn } from "@/renderer/lib/utils";
 import { MENU, menuItem } from "@/renderer/dashboard/kit";
 import { keyLabel, useCommand } from "@/renderer/keys/react";
+import { hasSelectedText } from "@/renderer/keys/context";
 import { CLIP_TYPE, useFrameEdits, type FrameEdits } from "./use-frame-edits";
 
 // The canvas's editing: its shortcuts, the clipboard, and its right-click
@@ -68,7 +69,7 @@ export const CanvasEditing = ({
       // Text selected elsewhere in the window (a chat message) stays selected
       // through a press on a frame, and a copy would be of it, not the frame.
       const selection = document.getSelection();
-      if (domNode.contains(e.target as Node) && selection && !selection.isCollapsed && !domNode.contains(selection.anchorNode)) {
+      if (domNode.contains(e.target as Node) && selection && hasSelectedText(selection) && !domNode.contains(selection.anchorNode)) {
         selection.removeAllRanges();
       }
     };
