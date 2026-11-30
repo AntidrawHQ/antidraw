@@ -9,8 +9,9 @@ import { useCommentStore } from "@/renderer/comments/store";
 
 // The keys for any focus, tool, screen and key. A key's outcome is worked out
 // from what's true when it's pressed (keys/context), so whatever was pressed
-// before, it's the same; a text field and a menu keep their keys, and the
-// keys a control uses natively (Enter, Space, the arrows) are never taken;
+// before, it's the same; a text field and a menu keep their keys, and
+// Backspace and the keys a control uses natively (Enter, Space, the arrows)
+// are never taken;
 // nothing in the workspace acts with no workspace on screen; and one thing at
 // most handles a key, the one the log says did.
 
@@ -167,10 +168,10 @@ test("a text field, a menu or a dialog keeps every key without Cmd, Ctrl or Alt"
   );
 });
 
-test("Enter, Space and the arrows are never the app's, wherever the focus is: a button's click, a list's or a select's moves", () => {
+test("Backspace, Enter, Space and the arrows are never the app's, wherever the focus is: no frames deleted by Backspace, a button's click, a list's or a select's moves", () => {
   install();
   const native = fc.constantFrom<KeyboardEventInit>(
-    ...["Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].flatMap((key) => [{ key }, { key, shiftKey: true }]),
+    ...["Backspace", "Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].flatMap((key) => [{ key }, { key, shiftKey: true }]),
   );
   fc.assert(
     fc.property(state, native, (s, k) => {

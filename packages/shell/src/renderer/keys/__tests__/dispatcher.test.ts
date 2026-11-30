@@ -74,11 +74,11 @@ const skips = () => Object.fromEntries((getKeyLog().at(-1)?.tried ?? []).map((t)
 
 it("has the canvas's keys wherever nothing there uses them: a chat row, after a press on the chat's text", () => {
   pressOn($("row"));
-  const onRow = press("Backspace", {}, $("row"));
+  const onRow = press("Delete", {}, $("row"));
   pressOn($("transcript"));
   const afterText = press("a", { metaKey: true });
   pressOn($("hide"));
-  const onPanelButton = press("Backspace", {}, $("hide"));
+  const onPanelButton = press("Delete", {}, $("hide"));
   expect({ onRow, afterText, onPanelButton }).toEqual({
     onRow: "canvas.delete",
     afterText: "canvas.selectAll",
@@ -87,12 +87,12 @@ it("has the canvas's keys wherever nothing there uses them: a chat row, after a 
 });
 
 it("has the canvas's keys from the start, with the focus in the titlebar, and again back from the dashboard", () => {
-  const atStart = press("Backspace");
-  const onTab = press("Backspace", {}, $("tab"));
+  const atStart = press("Delete");
+  const onTab = press("Delete", {}, $("tab"));
   useWorkspaceStore.setState({ dashboardShown: true });
-  const underDashboard = press("Backspace");
+  const underDashboard = press("Delete");
   useWorkspaceStore.setState({ dashboardShown: false });
-  const back = press("Backspace");
+  const back = press("Delete");
   expect({ atStart, onTab, underDashboard, back }).toEqual({
     atStart: "canvas.delete",
     // The Publish button, say, that a closing panel gives the focus back to.
@@ -111,7 +111,7 @@ it("gives a key pressed in a frame only to the tools", () => {
     document.querySelector(".react-flow")!.dispatchEvent(event);
     return getKeyLog().slice(before).find((e) => e.handledBy)?.handledBy ?? "page";
   };
-  expect([fromFrame("Backspace"), fromFrame("Escape"), fromFrame("v")]).toEqual(["page", "inspect.escape", "tool.pointer"]);
+  expect([fromFrame("Delete"), fromFrame("Escape"), fromFrame("v")]).toEqual(["page", "inspect.escape", "tool.pointer"]);
 });
 
 it("tries the open layers first, the newest first, and passes on what one declines", () => {
@@ -133,10 +133,10 @@ it("tries the open layers first, the newest first, and passes on what one declin
 });
 
 it("leaves a key to a text field and a menu, but not Mod+B", () => {
-  const typing = press("Backspace", {}, $("width"));
+  const typing = press("Delete", {}, $("width"));
   const typingWhy = skips()["canvas.delete"];
   const typingModB = press("b", { metaKey: true }, $("width"));
-  const inMenu = press("Backspace", {}, $("item"));
+  const inMenu = press("Delete", {}, $("item"));
   const inMenuWhy = skips()["canvas.delete"];
   const inMenuModB = press("b", { metaKey: true }, $("item"));
   expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, inMenuModB }).toEqual({
@@ -151,7 +151,7 @@ it("leaves a key to a text field and a menu, but not Mod+B", () => {
 
 it("leaves a key to an element that names it its own (an interactive frame's Escape)", () => {
   $("frame").setAttribute("data-owns-keys", "Escape");
-  expect([press("Escape", {}, $("frame")), press("Backspace", {}, $("frame"))]).toEqual(["page", "canvas.delete"]);
+  expect([press("Escape", {}, $("frame")), press("Delete", {}, $("frame"))]).toEqual(["page", "canvas.delete"]);
 });
 
 it("passes a key on when its command has nothing to act on, and logs why each binding passed", () => {
@@ -236,7 +236,7 @@ it("hides the UI once for ⌘\\ held down, by the key wherever the layout puts \
 it("leaves the workspace's keys alone while a published site fills the tab", () => {
   useWorkspaceStore.setState({ publishedSite: { id: "s" } as never });
   try {
-    expect([press("Backspace"), press("b", { metaKey: true })]).toEqual(["page", "page"]);
+    expect([press("Delete"), press("b", { metaKey: true })]).toEqual(["page", "page"]);
   } finally {
     useWorkspaceStore.setState({ publishedSite: null });
   }
@@ -244,10 +244,10 @@ it("leaves the workspace's keys alone while a published site fills the tab", () 
 
 it("has the canvas's keys when the focused field is hidden: Mod+B or Mod+\\ with the chat's draft focused", () => {
   pressOn($("composer"));
-  const typing = press("Backspace");
+  const typing = press("Delete");
   // As Mod+B or Mod+\ hide it (display: none), with the composer still focused.
   $("side").hidden = true;
-  const hidden = press("Backspace");
+  const hidden = press("Delete");
   expect({ typing, hidden }).toEqual({ typing: "page", hidden: "canvas.delete" });
 });
 
@@ -301,9 +301,9 @@ it("leaves a key to what it's pressed in when that handles it (the question card
 
 it("has the canvas's keys in the Components list (a listbox isn't a menu)", () => {
   $("side").insertAdjacentHTML("beforeend", `<div id="components" role="listbox" tabindex="-1"><div role="option">Button</div></div>`);
-  const backspace = press("Backspace", {}, $("components"));
+  const del = press("Delete", {}, $("components"));
   const selectAll = press("a", { metaKey: true }, $("components"));
-  expect({ backspace, selectAll }).toEqual({ backspace: "canvas.delete", selectAll: "canvas.selectAll" });
+  expect({ del, selectAll }).toEqual({ del: "canvas.delete", selectAll: "canvas.selectAll" });
 });
 
 it("leaves a key to the field it was pressed in when that field's own handler removes it (Esc closing the chats' search)", () => {
@@ -322,7 +322,7 @@ it("knows a key typed in a field inside a shadow root (the Code viewer's) is typ
   const field = document.createElement("input");
   host.attachShadow({ mode: "open" }).append(field);
   field.focus();
-  const event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true, composed: true });
+  const event = new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true, composed: true });
   field.dispatchEvent(event);
   expect({ prevented: event.defaultPrevented, why: skips()["canvas.delete"] }).toEqual({ prevented: false, why: "typing" });
 });
@@ -352,7 +352,7 @@ it("leaves the chat's input every key it types and edits with: cut, copy, paste,
   for (const id of ["canvas.copy", "canvas.cut", "canvas.paste", "canvas.undo"] as const) command(id);
   pressOn($("composer"));
   const keys = [
-    press("Backspace"),
+    press("Delete"),
     press("a", { metaKey: true }),
     press("z", { metaKey: true }),
     press("v"),
@@ -376,7 +376,7 @@ it("leaves the chat's input every key it types and edits with: cut, copy, paste,
 it("in a menu, leaves it its bare keys but not Mod+C, Mod+D or Mod+Z (the canvas's own right-click menu)", () => {
   for (const id of ["canvas.copy", "canvas.duplicate", "canvas.undo"] as const) command(id);
   pressOn($("item"));
-  const bare = press("Backspace", {}, $("item"));
+  const bare = press("Delete", {}, $("item"));
   const duplicate = press("d", { metaKey: true }, $("item"));
   const undo = press("z", { metaKey: true }, $("item"));
   const event = new Event("copy", { bubbles: true, cancelable: true });

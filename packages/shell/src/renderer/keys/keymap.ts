@@ -104,7 +104,8 @@ export const KEYMAP: readonly Binding[] = [
   { clipboard: "cut", shows: "Mod+X", command: "canvas.cut", when: (c) => c.workspaceVisible && !c.textSelected },
   { clipboard: "paste", shows: "Mod+V", command: "canvas.paste", when: workspace },
   { key: "Mod+D", command: "canvas.duplicate", when: workspace },
-  { key: "Backspace", command: "canvas.delete", when: workspace },
+  // Delete (⌦; Fn+Delete on a Mac laptop), not Backspace: Backspace is a
+  // text field's, and pressed anywhere else it would take frames by mistake.
   { key: "Delete", command: "canvas.delete", when: workspace },
   { key: "Mod+Z", command: "canvas.undo", when: workspace },
   { key: "Mod+Shift+Z", command: "canvas.redo", when: workspace },
