@@ -132,26 +132,20 @@ it("tries the open layers first, the newest first, and passes on what one declin
   });
 });
 
-it("leaves a key to a text field, a menu, and a control that uses it, but not Mod+B", () => {
-  command("inspect.tag");
+it("leaves a key to a text field and a menu, but not Mod+B", () => {
   const typing = press("Backspace", {}, $("width"));
   const typingWhy = skips()["canvas.delete"];
   const typingModB = press("b", { metaKey: true }, $("width"));
   const inMenu = press("Backspace", {}, $("item"));
   const inMenuWhy = skips()["canvas.delete"];
   const inMenuModB = press("b", { metaKey: true }, $("item"));
-  useInspectorStore.setState({ active: true });
-  const onToolbar = press("Enter", {}, $("tool"));
-  const onToolbarWhy = skips()["inspect.tag"];
-  expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, inMenuModB, onToolbar, onToolbarWhy }).toEqual({
+  expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, inMenuModB }).toEqual({
     typing: "page",
     typingWhy: "typing",
     typingModB: "panels.toggleSide",
     inMenu: "page",
     inMenuWhy: "in a dialog or menu",
     inMenuModB: "panels.toggleSide",
-    onToolbar: "page",
-    onToolbarWhy: "the focused control uses it",
   });
 });
 
@@ -293,51 +287,23 @@ it("runs an open layer before the page's own handlers, which leave a handled key
   expect({ first, closed }).toEqual({ first: "layer:popover", closed: ["popover", "find"] });
 });
 
-it("runs the tools' keys on the frames before the canvas's own handlers, which would take arrows to move a frame", () => {
-  command("inspect.parent");
+it("leaves a key to what it's pressed in when that handles it (the question card's Escape)", () => {
   useInspectorStore.setState({ active: true });
-  // As React Flow's node: an arrow moves it, whether or not it was handled.
-  let moved = false;
-  $("frame").addEventListener("keydown", (e) => {
-    moved = true;
-    e.preventDefault();
-  });
-  expect({ by: press("ArrowUp", {}, $("frame")), moved }).toEqual({ by: "inspect.parent", moved: false });
-});
-
-it("leaves a key to what it's pressed in when that handles it: the Design panel's select, the question card", () => {
-  command("inspect.child");
-  command("inspect.tag");
-  useInspectorStore.setState({ active: true });
-  // As the Design panel's select: its own arrows step its value.
+  const notHandled = press("Escape", {}, $("row"));
+  // As the question card: its Escape skips the question.
   $("hide").addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") e.preventDefault();
+    if (e.key === "Escape") e.preventDefault();
   });
-  const handled = press("ArrowDown", {}, $("hide"));
-  const why = skips()["inspect.child"];
-  const notHandled = press("ArrowDown", {}, $("row"));
-  // As the question card's option (role=radio): its Enter moves the card on.
-  $("row").setAttribute("role", "radio");
-  $("row").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") e.preventDefault();
-  });
-  const card = press("Enter", {}, $("row"));
-  expect({ handled, why, notHandled, card }).toEqual({
-    handled: "page",
-    why: "already handled",
-    notHandled: "inspect.child",
-    card: "page",
-  });
+  const handled = press("Escape", {}, $("hide"));
+  const why = skips()["inspect.escape"];
+  expect({ notHandled, handled, why }).toEqual({ notHandled: "inspect.escape", handled: "page", why: "already handled" });
 });
 
-it("has the canvas's keys in the Components list, which keeps only its own (a listbox isn't a menu)", () => {
-  command("inspect.child");
+it("has the canvas's keys in the Components list (a listbox isn't a menu)", () => {
   $("side").insertAdjacentHTML("beforeend", `<div id="components" role="listbox" tabindex="-1"><div role="option">Button</div></div>`);
   const backspace = press("Backspace", {}, $("components"));
-  const undoAll = press("a", { metaKey: true }, $("components"));
-  useInspectorStore.setState({ active: true });
-  const arrow = press("ArrowDown", {}, $("components"));
-  expect({ backspace, undoAll, arrow }).toEqual({ backspace: "canvas.delete", undoAll: "canvas.selectAll", arrow: "page" });
+  const selectAll = press("a", { metaKey: true }, $("components"));
+  expect({ backspace, selectAll }).toEqual({ backspace: "canvas.delete", selectAll: "canvas.selectAll" });
 });
 
 it("leaves a key to the field it was pressed in when that field's own handler removes it (Esc closing the chats' search)", () => {
@@ -435,8 +401,7 @@ it("copies the frames after a field that selected its value let go of the focus 
   expect(event.defaultPrevented).toBe(true);
 });
 
-it("walks the inspector with Shift held too, and stops it with Shift+Esc, as on main", () => {
-  command("inspect.parent");
+it("stops the inspector with Shift+Esc too, as on main", () => {
   useInspectorStore.setState({ active: true });
-  expect([press("ArrowUp", { shiftKey: true }), press("Escape", { shiftKey: true })]).toEqual(["inspect.parent", "inspect.escape"]);
+  expect(press("Escape", { shiftKey: true })).toBe("inspect.escape");
 });

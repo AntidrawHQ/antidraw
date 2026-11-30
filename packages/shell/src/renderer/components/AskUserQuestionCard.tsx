@@ -195,7 +195,7 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
     const role = target.getAttribute("role");
     const ownButton = target.tagName === "BUTTON" && role !== "radio" && role !== "checkbox";
     // A key the card uses is handled, so the canvas's keys leave it alone
-    // (keys/dispatcher): Inspect's arrows and Enter, a tool's Escape.
+    // (keys/dispatcher): a tool's Escape.
     if (e.key === "Escape") onSkip();
     else if (e.key === "Enter" && !ownButton) go();
     else if (!typing && /^[1-9]$/.test(e.key) && +e.key <= q.options.length) choose(q.options[+e.key - 1]!.label);

@@ -681,15 +681,15 @@ describe("the connected card", () => {
 });
 
 // With the app's keys installed: the card's keys are its own, also while a
-// tool that takes Enter, the arrows and Escape on the canvas is on.
+// tool that takes Escape on the canvas is on, and the canvas takes Tab.
 describe("with the app's keys", () => {
-  test("keeps its Enter, arrows, Escape and Tab from Inspect and the canvas", async () => {
+  test("keeps its Escape and Tab from Inspect and the canvas", async () => {
     const { installKeys, registerCommand, resetKeys } = await import("@/renderer/keys/dispatcher");
     const { useInspectorStore } = await import("@/renderer/inspector/store");
     resetKeys("mac");
     const uninstall = installKeys();
     const ran: string[] = [];
-    const off = (["inspect.tag", "inspect.next", "inspect.previous", "inspect.escape", "canvas.next"] as const).map((id) =>
+    const off = (["inspect.escape", "canvas.next"] as const).map((id) =>
       registerCommand(id, () => void ran.push(id)),
     );
     useInspectorStore.setState({ active: true });

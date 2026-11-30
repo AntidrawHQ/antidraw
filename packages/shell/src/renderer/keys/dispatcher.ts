@@ -5,23 +5,19 @@ import { readContext, type KeyContext } from "./context";
 // The app's keys, in one place. A key goes through the window's keydown
 // listeners twice:
 //
-//   early (capture), before the page's own handlers:
-//      1. the open layers, the last opened first: a Design popover, the
-//         published viewer's card, each taking its keys while it's up
-//      2. for a key pressed on the canvas's frames or in one, the keymap's
-//         bindings marked early (the tools' keys, ahead of React Flow's arrows)
+//   early (capture), before the page's own handlers: the open layers, the
+//      last opened first: a Design popover, the published viewer's card, each
+//      taking its keys while it's up
 //   late (bubble), after them, unless one handled it (a Radix menu's Escape):
-//      the rest of the keymap's bindings for the key, in the table's order
+//      the keymap's bindings for the key, in the table's order
 //
-// In each pass the first that takes the key handles it: the event's default
-// is prevented, and a binding's goes no further. A layer or command that returns
-// false passes it on. The clipboard events go through the clipboard bindings
+// In each pass the first that takes the key handles it, and the event's
+// default is prevented. A layer or command that returns false passes it on. The clipboard events go through the clipboard bindings
 // the same way. Every key that something is bound to is logged, with what was
 // tried and why each passed (getKeyLog).
 //
 // What a key is pressed in takes it by handling it (preventDefault), with no
-// list of which control uses what: the Design panel's select its arrows, the
-// question card its Enter and arrows.
+// list of which control uses what: the question card its Escape.
 
 // A command's handler. false: not this time, pass it on.
 export type Run<E extends Event = KeyboardEvent> = (event: E) => boolean | void;
@@ -194,16 +190,10 @@ const runBindings = (bindings: readonly Binding[], event: Event, c: KeyContext, 
 
 export type Phase = "early" | "late";
 
-// The canvas's frames, where React Flow takes the arrows (moving a focused
-// frame) without looking at whether something handled them.
-const onFrames = (event: Event, fromFrame: boolean) =>
-  fromFrame || (event.target instanceof Element && !!event.target.closest(".react-flow"));
-
 export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string | null => {
   if (event.isComposing || MODIFIERS.has(event.key)) return null;
   const fromFrame = fromFrames.has(event);
-  const early = (b: Binding) => !!b.early && onFrames(event, fromFrame);
-  const bindings = KEYMAP.filter((b) => early(b) === (phase === "early") && forKey(b, event));
+  const bindings = phase === "early" ? [] : KEYMAP.filter((b) => forKey(b, event));
   // Open layers go first, before the page's own handlers (a popover's Escape
   // before the find card's, which leaves a handled Escape alone).
   const open =
@@ -246,10 +236,8 @@ export const dispatchKey = (event: KeyboardEvent, phase: Phase = "late"): string
   }
   const binding = layer ? null : runBindings(bindings, event, c, entry);
 
-  // A layer's key is handled, and the page sees that (defaultPrevented). A
-  // binding's goes no further: React Flow doesn't also move a frame.
+  // Handled, and the page sees that (defaultPrevented).
   if (layer || binding) event.preventDefault();
-  if (binding) event.stopPropagation();
   const handledBy = layer ?? binding;
   entry.handledBy = handledBy;
   record(entry);

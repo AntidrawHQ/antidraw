@@ -9,7 +9,8 @@ import { useCommentStore } from "@/renderer/comments/store";
 
 // The keys for any focus, tool, screen and key. A key's outcome is worked out
 // from what's true when it's pressed (keys/context), so whatever was pressed
-// before, it's the same; a text field, a menu and a control keep their keys;
+// before, it's the same; a text field and a menu keep their keys, and the
+// keys a control uses natively (Enter, Space, the arrows) are never taken;
 // nothing in the workspace acts with no workspace on screen; and one thing at
 // most handles a key, the one the log says did.
 
@@ -166,15 +167,16 @@ test("a text field, a menu or a dialog keeps every key without Cmd, Ctrl or Alt"
   );
 });
 
-test("a focused control keeps the keys it uses: Enter on a button, arrows on a slider or in a toolbar", () => {
+test("Enter, Space and the arrows are never the app's, wherever the focus is: a button's click, a list's or a select's moves", () => {
   install();
-  const uses = fc.oneof(
-    fc.record({ focus: fc.constantFrom("row", "tool" as const), key: fc.constantFrom<Key>({ key: "Enter" }) }),
-    fc.record({ focus: fc.constantFrom("slider", "tool" as const), key: fc.constantFrom<Key>({ key: "ArrowUp" }, { key: "ArrowLeft" }) }),
+  const native = fc.constantFrom<KeyboardEventInit>(
+    ...["Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].flatMap((key) => [{ key }, { key, shiftKey: true }]),
   );
   fc.assert(
-    fc.property(state, uses, (s, u) => {
-      expect(at({ ...s, focus: u.focus }, u.key).handledBy).toBeNull();
+    fc.property(state, native, (s, k) => {
+      apply(s);
+      const r = press(k as Key);
+      expect({ handledBy: r.handledBy, prevented: r.prevented }).toEqual({ handledBy: null, prevented: false });
     }),
   );
 });

@@ -20,11 +20,6 @@ export const COMMANDS = {
   "tool.inspect": { label: "Inspect", group: "Tools" },
   "tool.comment": { label: "Comment", group: "Tools" },
   "tool.pointer": { label: "Back to the pointer", group: "Tools" },
-  "inspect.tag": { label: "Tag the picked element for the chat", group: "Tools" },
-  "inspect.parent": { label: "Pick the parent", group: "Tools" },
-  "inspect.child": { label: "Pick the first child", group: "Tools" },
-  "inspect.previous": { label: "Pick the previous sibling", group: "Tools" },
-  "inspect.next": { label: "Pick the next sibling", group: "Tools" },
   "inspect.escape": { label: "Clear the pick, then stop inspecting", group: "Tools" },
   "comment.escape": { label: "Close the comment, then stop commenting", group: "Tools" },
 
@@ -54,12 +49,6 @@ type BindingBase = {
   whileTyping?: boolean;
   // Also for a key pressed in a frame while a tool is on (bridge forwards it).
   fromFrames?: boolean;
-  // Pressed on the canvas's frames (or in one), before the page's own
-  // handlers: React Flow moves a focused frame with the arrows, whatever
-  // handled them. Anywhere else, and left out: after the page's handlers,
-  // and only if none of them handled the key (a Radix menu's Escape, the
-  // Design panel's select stepping with the arrows).
-  early?: boolean;
 };
 
 export type KeyBinding = BindingBase & {
@@ -97,23 +86,13 @@ export const KEYMAP: readonly Binding[] = [
   { key: "Mod+F", command: "canvas.find", when: workspace, whileTyping: true },
 
   // Tools, one at a time. Their keys also come from inside the frames while
-  // one is on, and go ahead of React Flow's (early).
-  { key: "I", command: "tool.inspect", when: workspace, fromFrames: true, early: true },
-  { key: "C", command: "tool.comment", when: workspace, fromFrames: true, early: true },
-  { key: "V", command: "tool.pointer", when: (c) => c.workspaceVisible && c.tool !== "pointer", fromFrames: true, early: true },
-  { key: "Enter", command: "inspect.tag", when: using("inspect"), fromFrames: true, early: true },
-  { key: "ArrowUp", command: "inspect.parent", when: using("inspect"), fromFrames: true, early: true },
-  { key: "ArrowDown", command: "inspect.child", when: using("inspect"), fromFrames: true, early: true },
-  { key: "ArrowLeft", command: "inspect.previous", when: using("inspect"), fromFrames: true, early: true },
-  { key: "ArrowRight", command: "inspect.next", when: using("inspect"), fromFrames: true, early: true },
-  // With Shift held too, as on main.
-  { key: "Shift+Enter", command: "inspect.tag", when: using("inspect"), fromFrames: true, early: true },
-  { key: "Shift+ArrowUp", command: "inspect.parent", when: using("inspect"), fromFrames: true, early: true },
-  { key: "Shift+ArrowDown", command: "inspect.child", when: using("inspect"), fromFrames: true, early: true },
-  { key: "Shift+ArrowLeft", command: "inspect.previous", when: using("inspect"), fromFrames: true, early: true },
-  { key: "Shift+ArrowRight", command: "inspect.next", when: using("inspect"), fromFrames: true, early: true },
+  // one is on.
+  { key: "I", command: "tool.inspect", when: workspace, fromFrames: true },
+  { key: "C", command: "tool.comment", when: workspace, fromFrames: true },
+  { key: "V", command: "tool.pointer", when: (c) => c.workspaceVisible && c.tool !== "pointer", fromFrames: true },
 
-  // Escape, after any open layer: the tool on, or with none, the canvas's selection.
+  // Escape, after any open layer: the tool on, or with none, the canvas's
+  // selection. With Shift held too, as on main.
   { key: "Escape", command: "comment.escape", when: using("comment"), fromFrames: true },
   { key: "Shift+Escape", command: "comment.escape", when: using("comment"), fromFrames: true },
   { key: "Escape", command: "inspect.escape", when: using("inspect"), fromFrames: true },

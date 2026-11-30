@@ -69,15 +69,15 @@ export const letGoOfFocus = () => {
   if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLIFrameElement)) el.blur();
 };
 
-// A press on the canvas takes the focus from anything outside it, as any
-// press on the page does, also when what's pressed keeps the focus where it
-// is: React Flow cancels the pointerdown of a Shift+click on a frame, and
-// Chromium then neither moves the focus nor sends a mousedown, so this runs
-// on pointerdown (keys/react's pressTakesFocus). What's focused in the canvas
-// (the find card's field, a Design field) is left to the press, as is a press
-// that's only the canvas's in React's tree (in a portal: a menu, a popover).
-export const letGoOfFocusOutside = (canvas: Element, pressed: EventTarget) => {
-  if (pressed instanceof Node && canvas.contains(pressed) && !canvas.contains(document.activeElement)) letGoOfFocus();
+// A press on the canvas's frames takes the focus from anything outside them,
+// as any press on the page does, also when what's pressed keeps the focus
+// where it is: React Flow cancels the pointerdown of a Shift+click on a
+// frame, and Chromium then neither moves the focus nor sends a mousedown, so
+// this runs on pointerdown (keys/react's pressTakesFocus). What's focused
+// among the frames (the find card's field, a comment's) is left to the press,
+// as is a press that's only theirs in React's tree (in a portal: a menu).
+export const letGoOfFocusOutside = (frames: Element, pressed: EventTarget) => {
+  if (pressed instanceof Node && frames.contains(pressed) && !frames.contains(document.activeElement)) letGoOfFocus();
 };
 
 // Text is selected on the page: a range with text in it, or text selected in
