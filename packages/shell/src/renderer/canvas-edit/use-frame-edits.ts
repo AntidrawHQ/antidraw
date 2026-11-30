@@ -66,7 +66,7 @@ export const CLIP_TYPE = "application/x-antidraw-frames";
 // One for the app: the clipboard outlives a switch of workspace.
 let clip: Clip | null = null;
 
-export type Via = "shortcut" | "clipboard" | "menu";
+export type Via = "shortcut" | "clipboard";
 
 const failed = (prefix: string) => (error: unknown) => {
   throw new Error(`${prefix}${error instanceof Error ? error.message : String(error)}`);
@@ -335,8 +335,6 @@ export const useFrameEdits = (workspaceId: string) => {
         const id = data.getData(CLIP_TYPE);
         return id ? id === clip.id : data.getData("text/plain") === clip.text;
       },
-
-      hasClip: () => clip !== null,
 
       // The clipboard's frames as new ones, under the pointer (a point on
       // screen) if it's on the canvas. Else beside the ones copied, each
