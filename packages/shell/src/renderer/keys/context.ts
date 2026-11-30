@@ -1,6 +1,5 @@
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { useInspectorStore } from "@/renderer/inspector/store";
-import { useCommentStore, type CanvasTool } from "@/renderer/comments/store";
+import { getCanvasTool, type CanvasTool } from "@/renderer/store/canvas-tool";
 
 // What a binding's `when` sees, worked out when the key is pressed from what's
 // true then: what has the focus, what the window shows, the tool that's on.
@@ -169,9 +168,6 @@ export const controlOwnsKey = (el: Element | null, e: KeyboardEvent): boolean =>
   return false;
 };
 
-const toolOn = (): CanvasTool =>
-  useInspectorStore.getState().active ? "inspect" : useCommentStore.getState().active ? "comment" : "pointer";
-
 export const readContext = (event: Event, fromFrame = false): KeyContext => {
   const doc = (event.target instanceof Node && event.target.ownerDocument) || document;
   const el = fromFrame ? null : keyTarget(event, doc);
@@ -187,7 +183,7 @@ export const readContext = (event: Event, fromFrame = false): KeyContext => {
     controlOwnsKey: event instanceof KeyboardEvent && controlOwnsKey(el, event),
     modified: event instanceof KeyboardEvent && (event.metaKey || event.ctrlKey || event.altKey),
     textSelected: hasSelectedText(selection),
-    tool: toolOn(),
+    tool: getCanvasTool(),
     fromFrame,
   };
 };

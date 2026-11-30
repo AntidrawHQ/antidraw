@@ -22,14 +22,12 @@ export type FrameStatus = {
 };
 
 type InspectorStore = {
-  active: boolean;
   frames: Record<string, FrameStatus>;
   selection: Picked | null;
   tags: Picked[];
   // Per frame, the design previews it can't find an element for, by key
   // (bridge's previewStyles).
   missing: Record<string, string[]>;
-  setActive: (active: boolean) => void;
   setFrame: (frame: string, status: FrameStatus | null) => void;
   setSelection: (selection: Picked | null) => void;
   addTag: (tag: Picked) => void;
@@ -46,12 +44,10 @@ export const samePick = (a: Picked, b: Picked) =>
   (a.info.ref.loc !== null || a.info.ref.path.join() === b.info.ref.path.join());
 
 export const useInspectorStore = create<InspectorStore>((set) => ({
-  active: false,
   frames: {},
   selection: null,
   tags: [],
   missing: {},
-  setActive: (active) => set({ active }),
   setFrame: (frame, status) =>
     set((s) => {
       const frames = { ...s.frames };

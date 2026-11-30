@@ -8,7 +8,8 @@ import { beside, CommentBoxAt, FrameCommentTarget, useCloseOnClickAway } from ".
 import { CommentCard, PlacementContext, Pins, type Placement } from "./placed";
 import { useAnchoredFlow } from "./anchors";
 import { toFlow, type Actions } from "./model";
-import { setCanvasTool, useCommentStore } from "./store";
+import { useCommentStore } from "./store";
+import { getCanvasTool, setCanvasTool, useCanvasTool } from "@/renderer/store/canvas-tool";
 
 // The Comment tool in a frame's own window (PreviewWindow), at zoom 1 over
 // the frame: its clicks and the box, and this frame's pins, each on
@@ -37,7 +38,7 @@ export const PreviewComments = ({
   workspaceId: string;
   onAdded: (comment: Comment) => void;
 }) => {
-  const active = useCommentStore((s) => s.active);
+  const active = useCanvasTool() === "comment";
   const box = useCommentStore((s) => (s.box?.frame === frame ? s.box : null));
   const opened = useCommentStore((s) => s.opened);
   const lit = useCommentStore((s) => s.lit);
@@ -93,7 +94,7 @@ export const PreviewComments = ({
     point: (id) => useCommentStore.getState().setLit(id),
     open: (id, edit = false) => {
       const s = useCommentStore.getState();
-      if (!s.active) setCanvasTool("comment");
+      if (getCanvasTool() !== "comment") setCanvasTool("comment");
       s.setBox(null);
       s.setOpened({ id, edit });
     },

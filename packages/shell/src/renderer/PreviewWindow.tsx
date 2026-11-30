@@ -5,7 +5,7 @@ import { TOOLS, ToolButton } from "@/renderer/components/CanvasToolbar";
 import { FrameInspector } from "@/renderer/inspector/FrameInspector";
 import { PreviewComments } from "@/renderer/comments/PreviewComments";
 import { CommentControls } from "@/renderer/comments/CommentControls";
-import { pickCanvasTool, useCanvasTool } from "@/renderer/comments/store";
+import { pickCanvasTool, useCanvasTool } from "@/renderer/store/canvas-tool";
 
 // A frame's own window: its component at the window's size, under a titlebar
 // like the main window's that carries the canvas's Pointer and Comment tools

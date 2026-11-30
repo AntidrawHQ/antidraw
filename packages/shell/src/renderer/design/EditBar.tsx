@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, ChevronDown, SquareDashedMousePointer, X } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
-import { useCanvasTool } from "@/renderer/comments/store";
+import { useCanvasTool } from "@/renderer/store/canvas-tool";
 import { changesOf } from "@/shared/design";
 import { MONO } from "./dial";
 import { useDesign, useNotShowing, type ElementChange } from "./use-design";

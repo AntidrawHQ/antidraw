@@ -3,7 +3,8 @@ import { useStoreApi } from "@xyflow/react";
 import type { WheelMode } from "@/agent/protocol";
 import { onFrameWheel, registerFrame, setFrameTool } from "./bridge";
 import { useInspectorStore } from "./store";
-import { useCanvasTool, useCommentStore } from "../comments/store";
+import { useCommentStore } from "../comments/store";
+import { useCanvasTool } from "../store/canvas-tool";
 
 // The canvas's tools over one frame. The frame is told which one is on and
 // then has the pointer: it finds what's under it and draws it itself, in the

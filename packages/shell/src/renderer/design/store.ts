@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import type { ElementContext } from "@/agent/protocol";
 import type { Style } from "@/shared/design";
-import { useCommentStore } from "@/renderer/comments/store";
-import { useInspectorStore } from "@/renderer/inspector/store";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 
 // The right panel's own state: whether it's open, how wide, the section it
@@ -43,11 +42,10 @@ export const useDesignStore = create<DesignStore>((set) => ({
 
 // Picking Inspect or Comment opens its section. A tab picked in the panel
 // leaves the tool as it is.
-useInspectorStore.subscribe((s, prev) => {
-  if (s.active && !prev.active) useDesignStore.getState().setTab("design");
-});
-useCommentStore.subscribe((s, prev) => {
-  if (s.active && !prev.active) useDesignStore.getState().setTab("comments");
+useCanvasToolStore.subscribe((s, prev) => {
+  if (s.tool === prev.tool) return;
+  if (s.tool === "inspect") useDesignStore.getState().setTab("design");
+  if (s.tool === "comment") useDesignStore.getState().setTab("comments");
 });
 
 // Another workspace has other components: its Code section starts empty.

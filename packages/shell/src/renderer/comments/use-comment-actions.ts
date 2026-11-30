@@ -16,7 +16,8 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useConversationMessages } from "@/renderer/lib/claude-code-ops";
 import { toFlow, type Actions } from "./model";
 import { FLOAT, floatShadow } from "./pieces";
-import { setCanvasTool, useCommentStore } from "./store";
+import { useCommentStore } from "./store";
+import { getCanvasTool, setCanvasTool } from "@/renderer/store/canvas-tool";
 import { track } from "@/renderer/lib/analytics";
 
 // A comment whose frame isn't on the canvas (it's gone, or there's no canvas
@@ -151,7 +152,7 @@ export const useCommentActions = ({ model, effort }: { model?: string; effort?: 
       const s = useCommentStore.getState();
       const c = [...f.draft, ...f.sends.flatMap((x) => x.comments), ...f.outside].find((x) => x.id === id);
       if (c && !s.onCanvas(c.frame)) return void sayNotOnCanvas(c.frame);
-      if (!s.active) setCanvasTool("comment");
+      if (getCanvasTool() !== "comment") setCanvasTool("comment");
       s.setBox(null);
       s.setOpened({ id, edit });
     },

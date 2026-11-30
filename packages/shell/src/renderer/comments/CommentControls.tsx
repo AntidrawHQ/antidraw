@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useCommand } from "@/renderer/keys/react";
-import { pickCanvasTool, useCommentStore } from "./store";
+import { useCommentStore } from "./store";
+import { leaveCanvasTool, pickCanvasTool, setCanvasTool } from "@/renderer/store/canvas-tool";
 
 // The Comment tool's commands, mounted inside the canvas (and the preview
 // window), as InspectorControls'. The keys, and when they apply, are the
@@ -18,11 +19,11 @@ export const CommentControls = () => {
     if (s.box || s.opened) {
       s.setBox(null);
       s.setOpened(null);
-    } else s.setActive(false);
+    } else setCanvasTool("pointer");
   });
 
   // Leaving the canvas ends commenting.
-  useEffect(() => () => useCommentStore.getState().setActive(false), []);
+  useEffect(() => () => leaveCanvasTool("comment"), []);
 
   return null;
 };

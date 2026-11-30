@@ -3,7 +3,7 @@ import { MessageCircle, MousePointer2, SquareDashedMousePointer } from "lucide-r
 import { cn } from "@/renderer/lib/utils";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/renderer/components/ui/tooltip";
-import { pickCanvasTool, useCanvasTool, type CanvasTool } from "@/renderer/comments/store";
+import { pickCanvasTool, useCanvasTool, type CanvasTool } from "@/renderer/store/canvas-tool";
 import { letGoOfFocus } from "@/renderer/keys/context";
 
 // The canvas's tool rail, floating at its top left. The active tool stays

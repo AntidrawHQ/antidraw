@@ -7,6 +7,7 @@ import type { ElementInfo } from "@/agent/protocol";
 import { InspectorControls } from "../InspectorControls";
 import { useInspectorStore } from "../store";
 import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 useAppKeys();
 
@@ -43,7 +44,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   act(() => root.unmount());
-  useInspectorStore.setState({ active: false, selection: null, tags: [] });
+  useInspectorStore.setState({ selection: null, tags: [] });
+  useCanvasToolStore.setState({ tool: "pointer" });
 });
 
 // Presses a key at a target; says whether the inspector took it and what's left.
@@ -52,7 +54,8 @@ const press = async (
   target: Element,
   { handledBy, inspecting = true }: { handledBy?: "a menu"; inspecting?: boolean } = {},
 ) => {
-  useInspectorStore.setState({ active: inspecting, selection: { frame: "Card", info }, tags: [] });
+  useInspectorStore.setState({ selection: { frame: "Card", info }, tags: [] });
+  useCanvasToolStore.setState({ tool: inspecting ? "inspect" : "pointer" });
   // As Radix does: on the document, capturing, marking the key handled.
   const layer = (e: KeyboardEvent) => e.preventDefault();
   if (handledBy) document.addEventListener("keydown", layer, true);
@@ -64,7 +67,7 @@ const press = async (
   const from = inspecting ? "" : ", from not inspecting";
   return `${key} on ${where}${handledBy ? `, handled by ${handledBy}` : ""}${from}: ${
     s.selection ? "selected" : "cleared"
-  }, ${s.active ? "inspecting" : "not inspecting"}, ${s.tags.length} tagged`;
+  }, ${useCanvasToolStore.getState().tool === "inspect" ? "inspecting" : "not inspecting"}, ${s.tags.length} tagged`;
 };
 
 it("takes keys on the canvas and with nothing focused, and leaves a menu's alone", async () => {

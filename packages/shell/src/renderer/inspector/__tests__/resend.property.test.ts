@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AGENT_NS, type ElementRef, type FromFrame, type PreviewItem, type Tool, type WheelMode } from "@/agent/protocol";
 import { markElement, previewStyles, registerFrame, setFrameTool } from "../bridge";
 import { useInspectorStore } from "../store";
+import { useCanvasToolStore } from "@/renderer/store/canvas-tool";
 
 // A frame's page reloads whenever it likes (an edit, Vite's full reload), and
 // the new page's agent knows nothing. Whatever the shell set meanwhile, and in
@@ -17,7 +18,8 @@ let unregister: () => void;
 let deliver: (msg: Record<string, unknown>) => void;
 
 beforeEach(() => {
-  useInspectorStore.setState({ active: true, frames: {}, selection: null, tags: [], missing: {} });
+  useInspectorStore.setState({ frames: {}, selection: null, tags: [], missing: {} });
+  useCanvasToolStore.setState({ tool: "inspect" });
   iframe = document.createElement("iframe");
   iframe.src = `${ORIGIN}/preview?componentName=Card`;
   document.body.append(iframe);
