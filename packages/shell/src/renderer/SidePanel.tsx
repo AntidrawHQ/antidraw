@@ -103,7 +103,12 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
       value={lit}
       onValueChange={setLit}
       className="flex-1 flex flex-col overflow-hidden"
-      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+      // Handled, so the canvas's Escape doesn't also run (keys/dispatcher).
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
+      }}
     >
       {/* Header, matching the components panel */}
       <div className="p-2 border-b border-[#333] flex items-center justify-between">

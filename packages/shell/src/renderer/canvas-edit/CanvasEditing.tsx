@@ -12,7 +12,7 @@ import { CLIP_TYPE, useFrameEdits, type FrameEdits } from "./use-frame-edits";
 // menu. Rendered inside the Canvas.
 //
 // Its keys are commands in the app's keymap (keys/keymap): bound there, with
-// when each applies (the canvas in use, not typing, not in a dialog), and
+// when each applies (a workspace up, not typing, not in a dialog), and
 // handled here, on this canvas's frames, while it's mounted. A command that
 // has nothing to act on returns false, and the key is the page's (Mod+A with
 // no frames to select still selects the page's text).

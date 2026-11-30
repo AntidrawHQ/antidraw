@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getKeyLog, installKeys, markFromFrame, pushLayer, registerCommand, resetKeys } from "../dispatcher";
 import { toggleAll } from "../WorkspaceKeys";
 import type { CommandId } from "../keymap";
@@ -293,12 +293,81 @@ it("runs an open layer before the page's own handlers, which leave a handled key
   expect({ first, closed }).toEqual({ first: "layer:popover", closed: ["popover", "find"] });
 });
 
-it("runs the tools' keys before the canvas's own handlers, which would take arrows to move a frame", () => {
+it("runs the tools' keys on the frames before the canvas's own handlers, which would take arrows to move a frame", () => {
   command("inspect.parent");
   useInspectorStore.setState({ active: true });
-  // As React Flow's node: an arrow moves it, and the key is handled.
-  $("frame").addEventListener("keydown", (e) => e.preventDefault());
-  expect(press("ArrowUp", {}, $("frame"))).toBe("inspect.parent");
+  // As React Flow's node: an arrow moves it, whether or not it was handled.
+  let moved = false;
+  $("frame").addEventListener("keydown", (e) => {
+    moved = true;
+    e.preventDefault();
+  });
+  expect({ by: press("ArrowUp", {}, $("frame")), moved }).toEqual({ by: "inspect.parent", moved: false });
+});
+
+it("leaves a key to what it's pressed in when that handles it: the Design panel's select, the question card", () => {
+  command("inspect.child");
+  command("inspect.tag");
+  useInspectorStore.setState({ active: true });
+  // As the Design panel's select: its own arrows step its value.
+  $("hide").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") e.preventDefault();
+  });
+  const handled = press("ArrowDown", {}, $("hide"));
+  const why = skips()["inspect.child"];
+  const notHandled = press("ArrowDown", {}, $("row"));
+  // As the question card's option (role=radio): its Enter moves the card on.
+  $("row").setAttribute("role", "radio");
+  $("row").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") e.preventDefault();
+  });
+  const card = press("Enter", {}, $("row"));
+  expect({ handled, why, notHandled, card }).toEqual({
+    handled: "page",
+    why: "already handled",
+    notHandled: "inspect.child",
+    card: "page",
+  });
+});
+
+it("has the canvas's keys in the Components list, which keeps only its own (a listbox isn't a menu)", () => {
+  command("inspect.child");
+  $("side").insertAdjacentHTML("beforeend", `<div id="components" role="listbox" tabindex="-1"><div role="option">Button</div></div>`);
+  const backspace = press("Backspace", {}, $("components"));
+  const undoAll = press("a", { metaKey: true }, $("components"));
+  useInspectorStore.setState({ active: true });
+  const arrow = press("ArrowDown", {}, $("components"));
+  expect({ backspace, undoAll, arrow }).toEqual({ backspace: "canvas.delete", undoAll: "canvas.selectAll", arrow: "page" });
+});
+
+it("leaves a key to the field it was pressed in when that field's own handler removes it (Esc closing the chats' search)", () => {
+  const field = $("composer");
+  // As Chromium: an element out of the page isn't visible.
+  field.checkVisibility = () => field.isConnected;
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") field.remove();
+  });
+  expect({ by: press("Escape", {}, $("composer")), ran }).toEqual({ by: "page", ran: [] });
+});
+
+it("knows a key typed in a field inside a shadow root (the Code viewer's) is typing", () => {
+  const host = document.createElement("div");
+  $("canvas").append(host);
+  const field = document.createElement("input");
+  host.attachShadow({ mode: "open" }).append(field);
+  field.focus();
+  const event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true, composed: true });
+  field.dispatchEvent(event);
+  expect({ prevented: event.defaultPrevented, why: skips()["canvas.delete"] }).toEqual({ prevented: false, why: "typing" });
+});
+
+it("leaves a copy to the page with text selected in a shadow root, which Chromium reports as collapsed", () => {
+  command("canvas.copy");
+  const selection = vi.spyOn(document, "getSelection").mockReturnValue({ isCollapsed: true, toString: () => "const a = 1" } as Selection);
+  const event = new Event("copy", { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  selection.mockRestore();
+  expect(event.defaultPrevented).toBe(false);
 });
 
 it("leaves Mod+B and Mod+\\ to the page where no workspace view registered them (login, onboarding, a frame's own window)", () => {

@@ -129,7 +129,7 @@ async function renderEditing({ keysOff = false, withFind = false }: { keysOff?: 
       root!.render(
         <QueryClientProvider client={queryClient}>
           <ReactFlowProvider>
-            {/* The canvas's part of the window, as the app marks it (keys/context). */}
+            {/* The canvas's size in the window. */}
             <div style={{ width: 1200, height: 800 }}>
               <Host />
             </div>
@@ -165,8 +165,7 @@ const positions = () =>
 const selected = () =>
   [...document.querySelectorAll<HTMLElement>(".react-flow__node.selected")].map((n) => n.dataset.id);
 
-// A press on the frame (the canvas is then the part of the window in use),
-// and Enter, which selects it.
+// A press on the frame, and Enter, which selects it.
 const pick = (name: string) =>
   act(async () => {
     node(name).dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -355,8 +354,8 @@ it("leaves the keys to a text field being typed in", async () => {
 it("acts on the canvas with the focus on nothing, not only from a frame", async () => {
   await renderEditing();
   await pick("Card");
-  // Nothing focused (a field let go, a press outside the workspace's parts):
-  // the canvas is in use. The chat's part isn't: keys/__tests__/dispatcher.test.ts.
+  // Nothing focused (a field let go): the canvas's keys work, as they do from
+  // a chat row (keys/__tests__/dispatcher.test.ts).
   await act(async () => (document.activeElement as HTMLElement | null)?.blur());
   await press("d", { ctrlKey: true }, document.body);
   expect(api.createComponents.mock.calls.length).toBe(1);

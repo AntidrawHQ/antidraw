@@ -14,10 +14,10 @@ import { useCommentStore } from "@/renderer/comments/store";
 // most handles a key, the one the log says did.
 
 // Where the focus can be, laid out as the app's window.
-const SPOTS = ["none", "composer", "row", "frame", "tool", "slider", "menuItem", "dialogField", "find", "hiddenField"] as const;
+const SPOTS = ["none", "composer", "row", "frame", "tool", "slider", "menuItem", "dialogField", "dialogButton", "find", "hiddenField"] as const;
 type Spot = (typeof SPOTS)[number];
 const TEXT_FIELDS: readonly Spot[] = ["composer", "dialogField", "find"];
-const OVERLAID: readonly Spot[] = ["menuItem", "dialogField"];
+const OVERLAID: readonly Spot[] = ["menuItem", "dialogField", "dialogButton"];
 
 const KEYS = [
   { key: "Backspace" },
@@ -80,7 +80,8 @@ beforeAll(() => {
       <div role="toolbar"><button id="tool">Code</button></div>
       <div role="slider" id="slider" tabindex="0"></div>
       <div role="menu" tabindex="-1"><div id="menuItem" role="menuitem" tabindex="-1">Opus</div></div>
-      <div role="dialog"><input id="dialogField" /></div>
+      <div role="dialog"><input id="dialogField" /><button id="dialogButton">OK</button></div>
+      <button id="picker">Weight</button>
       <input id="find" />
       <div hidden><input id="hiddenField" /></div>
     </div>`;
@@ -165,15 +166,30 @@ test("a text field, a menu or a dialog keeps every key without Cmd, Ctrl or Alt"
   );
 });
 
-test("a focused control keeps the keys it uses: Enter and Space on a button, arrows on a slider or in a toolbar", () => {
+test("a focused control keeps the keys it uses: Enter on a button, arrows on a slider or in a toolbar", () => {
   install();
   const uses = fc.oneof(
-    fc.record({ focus: fc.constantFrom("row", "tool" as const), key: fc.constantFrom<Key>({ key: "Enter" }, { key: " " }) }),
+    fc.record({ focus: fc.constantFrom("row", "tool" as const), key: fc.constantFrom<Key>({ key: "Enter" }) }),
     fc.record({ focus: fc.constantFrom("slider", "tool" as const), key: fc.constantFrom<Key>({ key: "ArrowUp" }, { key: "ArrowLeft" }) }),
   );
   fc.assert(
     fc.property(state, uses, (s, u) => {
       expect(at({ ...s, focus: u.focus }, u.key).handledBy).toBeNull();
+    }),
+  );
+});
+
+test("what a key is pressed in keeps a key it handles: the canvas's keys run after it, and not then", () => {
+  install();
+  // As the Design panel's select: it handles its keys (preventDefault).
+  $("picker").addEventListener("keydown", (e) => {
+    if (!e.metaKey && !e.altKey) e.preventDefault();
+  });
+  fc.assert(
+    fc.property(state, key.filter(bare), (s, k) => {
+      apply(s);
+      $("picker").focus();
+      expect(press(k).handledBy).toBeNull();
     }),
   );
 });

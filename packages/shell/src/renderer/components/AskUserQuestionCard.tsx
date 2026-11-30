@@ -194,13 +194,15 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
     // option, the Other input or the card, Enter is next / send.
     const role = target.getAttribute("role");
     const ownButton = target.tagName === "BUTTON" && role !== "radio" && role !== "checkbox";
+    // A key the card uses is handled, so the canvas's keys leave it alone
+    // (keys/dispatcher): Inspect's arrows and Enter, a tool's Escape.
     if (e.key === "Escape") onSkip();
-    else if (e.key === "Enter" && !ownButton) {
-      e.preventDefault();
-      go();
-    } else if (!typing && /^[1-9]$/.test(e.key) && +e.key <= q.options.length) choose(q.options[+e.key - 1]!.label);
+    else if (e.key === "Enter" && !ownButton) go();
+    else if (!typing && /^[1-9]$/.test(e.key) && +e.key <= q.options.length) choose(q.options[+e.key - 1]!.label);
     else if (!typing && many && e.key === "ArrowRight") moveTo(Math.min(step + 1, qs.length - 1));
     else if (!typing && many && e.key === "ArrowLeft") moveTo(Math.max(step - 1, 0));
+    else return;
+    e.preventDefault();
   };
 
   const shownIdx = hover ?? q.options.findIndex((o) => c.selected.includes(o.label));

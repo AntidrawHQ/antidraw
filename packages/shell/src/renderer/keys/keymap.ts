@@ -54,9 +54,11 @@ type BindingBase = {
   whileTyping?: boolean;
   // Also for a key pressed in a frame while a tool is on (bridge forwards it).
   fromFrames?: boolean;
-  // Before the page's own handlers (React Flow moves a focused frame with the
-  // arrows). Left out: after them, and only if none of them handled the key
-  // (a Radix menu's Escape).
+  // Pressed on the canvas's frames (or in one), before the page's own
+  // handlers: React Flow moves a focused frame with the arrows, whatever
+  // handled them. Anywhere else, and left out: after the page's handlers,
+  // and only if none of them handled the key (a Radix menu's Escape, the
+  // Design panel's select stepping with the arrows).
   early?: boolean;
 };
 
@@ -82,7 +84,7 @@ const using = (tool: KeyContext["tool"]) => (c: KeyContext) => c.workspaceVisibl
 
 // In order: for a key more than one binding has (Escape), the first whose
 // `when` holds and whose command takes it handles it. Open layers
-// (./dispatcher's pushLayer: a popover, the publish failure) come before all of these.
+// (./dispatcher's pushLayer: a Design popover, the published viewer's card) come before all of these.
 export const KEYMAP: readonly Binding[] = [
   // Panels: anywhere in the workspace, typing or not (nothing types with Mod+B).
   { key: "Mod+B", command: "panels.toggleSide", when: workspace, whileTyping: true },

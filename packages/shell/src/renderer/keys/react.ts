@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { formatForDisplay } from "@tanstack/react-hotkeys";
 import { keyPlatform, pushLayer, registerCommand, type LayerKeys, type LayerOptions, type Run } from "./dispatcher";
 import { KEYMAP, type CommandId } from "./keymap";
+import { letGoOfFocusOutside } from "./context";
 
 // A command this component handles while it's mounted. The handler can change
 // every render: the latest one runs.
@@ -36,4 +37,11 @@ export const keyLabel = (id: CommandId): string | undefined => {
   const b = KEYMAP.find((b) => b.command === id && (!("platforms" in b) || !b.platforms || b.platforms.includes(platform)));
   if (!b) return undefined;
   return formatForDisplay("key" in b ? b.key : b.shows, { platform }).replace(/ /g, "");
+};
+
+// The canvas's root: a press in it takes the focus from outside it
+// (letGoOfFocusOutside). On pointerdown: React Flow cancels a Shift+click's,
+// and Chromium then sends no mousedown and moves no focus.
+export const pressTakesFocus = {
+  onPointerDownCapture: (e: React.PointerEvent<HTMLElement>) => letGoOfFocusOutside(e.currentTarget, e.target),
 };

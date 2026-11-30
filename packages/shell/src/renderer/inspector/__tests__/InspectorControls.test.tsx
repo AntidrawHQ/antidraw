@@ -11,7 +11,8 @@ import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
 useAppKeys();
 
 // Which keys the inspector takes while inspecting: those pressed on the
-// canvas or with nothing focused, and not those a menu, dialog or panel has.
+// canvas or with nothing focused, and not those a menu, a dialog or a field
+// has, or that a control handled.
 
 const info: ElementInfo = {
   ref: { loc: "src/components/user-components/Card.tsx:4:7", index: 0, path: [0], tag: "h3" },

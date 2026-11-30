@@ -8,8 +8,9 @@ import { useCommentStore, type CanvasTool } from "@/renderer/comments/store";
 //
 // The keys don't tell the workspace's parts apart: a key is the canvas's
 // unless what it's pressed in uses it (a text field, a control, a dialog or
-// menu). Nothing focused, a button in the chat, the right panel's text: the
-// canvas's keys work there, as they always have.
+// menu), or handled it already (./dispatcher). Nothing focused, a button in
+// the chat, the right panel's text: the canvas's keys work there, as they
+// always have.
 
 // What the window shows: a workspace, a published site (view-only, in the
 // workspace's tab), or the dashboard over either.
@@ -21,7 +22,7 @@ export type KeyContext = {
   workspaceVisible: boolean;
   // The focus is in a text field.
   typing: boolean;
-  // The focus is in a dialog, menu or listbox: its keys are its.
+  // The focus is in a dialog or menu: its keys are its.
   inOverlay: boolean;
   // The focused control uses this key itself (Enter on a button, arrows in a toolbar).
   controlOwnsKey: boolean;
@@ -42,14 +43,17 @@ const shown = (el: Element) => {
   return true;
 };
 
-// The element a key goes to: its target, or what has the focus. A copy, cut
-// or paste goes by the focus too: Chromium fires those at the text caret,
-// which a click on the chat's text leaves there after the focus has gone.
-// Nothing when that's the page itself, or isn't on screen (a field left
-// focused in a panel that was hidden).
+// The element a key goes to: where it was pressed, inside a shadow root too
+// (event.target is only the root's host: the Code viewer's). A copy, cut or
+// paste goes by the focus: Chromium fires those at the text caret, which a
+// click on the chat's text leaves there after the focus has gone. Nothing
+// when that's the page itself, or isn't on screen (a field left focused in a
+// panel that was hidden). A field its own handler just removed (Esc closing
+// the chats' search) is still what the key was pressed in.
 const keyTarget = (event: Event, doc: Document): Element | null => {
-  const t = event instanceof KeyboardEvent && event.target instanceof Element ? event.target : doc.activeElement;
-  if (!t || t === doc.body || t === doc.documentElement || !shown(t)) return null;
+  const t = event instanceof KeyboardEvent ? (event.composedPath()[0] ?? event.target) : doc.activeElement;
+  if (!(t instanceof Element) || t === doc.body || t === doc.documentElement) return null;
+  if (t.isConnected && !shown(t)) return null;
   return t;
 };
 
@@ -64,9 +68,11 @@ export const letGoOfFocus = () => {
 
 // A press on the canvas takes the focus from anything outside it, as any
 // press on the page does, also when what's pressed keeps the focus where it
-// is (Shift+click on a frame, a drag). What's focused in the canvas (the find
-// card's field, a Design field) is left to the press, as is a press that's
-// only the canvas's in React's tree (in a portal: a menu, a popover).
+// is: React Flow cancels the pointerdown of a Shift+click on a frame, and
+// Chromium then neither moves the focus nor sends a mousedown, so this runs
+// on pointerdown (keys/react's pressTakesFocus). What's focused in the canvas
+// (the find card's field, a Design field) is left to the press, as is a press
+// that's only the canvas's in React's tree (in a portal: a menu, a popover).
 export const letGoOfFocusOutside = (canvas: Element, pressed: EventTarget) => {
   if (pressed instanceof Node && canvas.contains(pressed) && !canvas.contains(document.activeElement)) letGoOfFocus();
 };
@@ -82,7 +88,9 @@ export const isTextField = (el: Element | null): boolean => {
   return role === "textbox" || role === "searchbox" || (el as HTMLElement).isContentEditable;
 };
 
-const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+// Not a listbox: the Components list is one, always there, and uses only
+// its own keys (controlOwnsKey); a popup's is in a dialog.
+const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 // The keys a control uses itself, by its role (WAI-ARIA's keyboard patterns):
 // activation for a button or a link, and moving about in a widget. Never a
@@ -162,7 +170,9 @@ export const readContext = (event: Event, fromFrame = false): KeyContext => {
     typing: isTextField(el),
     inOverlay: !!el?.closest(OVERLAY),
     controlOwnsKey: event instanceof KeyboardEvent && controlOwnsKey(el, event),
-    textSelected: !!selection && !selection.isCollapsed && selection.toString().length > 0,
+    // By the text alone: Chromium has a selection in a shadow root (the Code
+    // viewer's) collapsed at the host.
+    textSelected: !!selection && selection.toString().length > 0,
     tool: toolOn(),
     fromFrame,
   };
