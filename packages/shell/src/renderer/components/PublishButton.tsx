@@ -345,14 +345,20 @@ const WorkspacePublishButton = ({
 
   const running = isRunning(run);
 
-  // Stalled: running, and nothing heard for STALLED_MS.
+  // Stalled: running, and nothing heard for STALLED_MS. Set only when it
+  // changes: this runs after every word from the run, and a set from an
+  // effect, even to the value it has, can leave React with an update still to
+  // do. Fifty renders in a row that end that way (a burst of events from
+  // main) and React takes them for a loop: "Maximum update depth exceeded",
+  // thrown into the store's change.
+  const heardAt = run && running ? run.heardAt : undefined;
   useEffect(() => {
-    const left = run && isRunning(run) ? run.heardAt + STALLED_MS - Date.now() : Infinity;
-    setStalled(left <= 0);
+    const left = heardAt === undefined ? Infinity : heardAt + STALLED_MS - Date.now();
+    if (stalledRef.current !== (left <= 0)) setStalled(left <= 0);
     if (left <= 0 || left === Infinity) return;
     const timer = setTimeout(() => setStalled(true), left);
     return () => clearTimeout(timer);
-  }, [run]);
+  }, [heardAt]);
 
   // Signed out, by this button's run or one an earlier mount of it started:
   // back to the confirm view, and on to sign-in if the panel's open. Before

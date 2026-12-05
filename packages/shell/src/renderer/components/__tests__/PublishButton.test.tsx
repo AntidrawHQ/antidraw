@@ -6,7 +6,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { err, ok } from "neverthrow";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { PublishStreamEvent } from "@/main/api";
-import { usePublishStore } from "@/renderer/store/publish";
+import { LOG_BATCH_MS, usePublishStore } from "@/renderer/store/publish";
 
 // The Publish button, its publish panel and its sign-in panel in jsdom, with
 // main's API faked: what the panel shows as a publish goes, where focus goes,
@@ -134,6 +134,8 @@ const render = async (workspace: Workspace = { id: "w1", name: "Paper Shaders" }
 };
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+/** Long enough for the build's lines so far to show: the store holds them to show together. */
+const shown = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, LOG_BATCH_MS + 20))));
 const named = (name: RegExp) => (b: Element) => name.test(b.textContent ?? "") || name.test(b.getAttribute("aria-label") ?? "");
 const button = (name: RegExp) => [...document.querySelectorAll("button")].find(named(name))!;
 /** The titlebar's button. */
@@ -237,6 +239,7 @@ it("shows each step as it runs, can't be closed meanwhile, and ends on the link"
     { type: "log", line: "vite v7.0.6 building for production..." },
     { type: "log", line: "transforming..." },
   );
+  await shown();
   const building = { steps: steps(), log: [...document.querySelectorAll('[role="dialog"] span.block.font-mono')].map((line) => line.textContent), button: titlebar().textContent };
   await key("Escape");
   await outside();
@@ -309,6 +312,79 @@ it("shows each step as it runs, can't be closed meanwhile, and ends on the link"
         },
       }
     `);
+});
+
+/** main's publish response as fetch gets it: each `send` is one chunk of its body. */
+const response = () => {
+  let body!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start: (controller) => void (body = controller) });
+  vi.spyOn(window, "fetch").mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } }));
+  return {
+    send: (...events: PublishStreamEvent[]) =>
+      act(async () => {
+        body.enqueue(new TextEncoder().encode(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("")));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }),
+    end: () => body.close(),
+  };
+};
+
+it("takes a build that prints hundreds of lines at once, shows the last of them, and ends on the link", async () => {
+  api.getAccount.mockResolvedValue(ok(ADA));
+  // The real stream, from fetch on: how fast its events reach the store is the point.
+  const { publishWorkspace } = await vi.importActual<typeof import("@/renderer/lib/api")>("@/renderer/lib/api");
+  api.publishWorkspace.mockImplementation(publishWorkspace);
+  const main = response();
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await render();
+    await publish();
+    // vite prints a line for each file it writes.
+    await main.send(
+      { type: "step", step: "runtime" },
+      { type: "step", step: "build" },
+      ...Array.from({ length: 600 }, (_, i): PublishStreamEvent => ({ type: "log", line: `dist/assets/chunk-${i}.js` })),
+    );
+    await shown();
+    const lines = [...document.querySelectorAll('[role="dialog"] span.block.font-mono')].map((line) => line.textContent);
+    const building = { dialog: screen().dialog, lines: lines.length, first: lines[0], last: lines.at(-1) };
+    await main.send(
+      { type: "log", line: "✓ built in 3.12s" },
+      { type: "meta", step: "build", text: "3.1s · 451 kB" },
+      { type: "step", step: "upload" },
+      // Not held as the lines are: a change, and a render, for each.
+      ...Array.from({ length: 200 }, (_, i): PublishStreamEvent => ({ type: "upload", done: i + 1, total: 200, unchanged: 0, file: `assets/chunk-${i}.js` })),
+      { type: "step", step: "live" },
+      { type: "done", url: "https://antidraw.com/s/paper-shaders" },
+    );
+    main.end();
+    await settle();
+    expect({ building, live: { ...screen(), steps: steps() }, errors: errors.mock.calls }).toMatchInlineSnapshot(`
+      {
+        "building": {
+          "dialog": [
+            "Publishing Paper Shaders",
+            "First publish.",
+          ],
+          "first": "dist/assets/chunk-100.js",
+          "last": "dist/assets/chunk-599.js",
+          "lines": 500,
+        },
+        "errors": [],
+        "live": {
+          "alert": null,
+          "dialog": [
+            "Paper Shaders is live",
+            "Your link is ready to share.",
+          ],
+          "focus": "Paper Shaders is live",
+          "steps": [],
+        },
+      }
+    `);
+  } finally {
+    vi.restoreAllMocks();
+  }
 });
 
 it("keeps a build's error open, and sends it to a new chat on Ask agent", async () => {
@@ -927,8 +1003,9 @@ it("lets a run that's gone quiet for a while be closed, and it keeps going", asy
     await c.push({ type: "step", step: "runtime" }, { type: "step", step: "build" });
     await act(async () => void vi.advanceTimersByTime(STALLED_MS - 1000));
     const quiet = { close: !!inPanel(/^Close$/), hint: hint() };
-    // A line of output starts the wait again.
+    // A line of output starts the wait again, once it shows.
     await c.push({ type: "log", line: "transforming..." });
+    await act(async () => void vi.advanceTimersByTime(LOG_BATCH_MS));
     await act(async () => void vi.advanceTimersByTime(STALLED_MS - 1000));
     const heard = !!inPanel(/^Close$/);
     await act(async () => void vi.advanceTimersByTime(1000));

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { PublishStreamEvent } from "@/main/api";
 import { publishWorkspace } from "@/renderer/lib/api";
 import type { Failure, PublishState, StepKey } from "@/renderer/components/publish/shared";
 
@@ -20,6 +21,12 @@ export const usePublishStore = create<PublishStore>(() => ({ runs: {} }));
 
 // The build's output can run long; the panel only needs its end.
 const MAX_LOG_LINES = 500;
+
+// How long the build's lines wait to be shown together. vite prints a line
+// for each file it writes, hundreds at once: one change to the store, and so
+// one render, for each of them is more than the panel can show or React will
+// take.
+export const LOG_BATCH_MS = 50;
 
 let lastId = 0;
 
@@ -58,12 +65,26 @@ export const clearPublish = (workspaceId: string) =>
 export const setPublishMeta = (workspaceId: string, id: number, step: StepKey, text: string) =>
   patch(workspaceId, id, (run) => ({ meta: { ...run.meta, [step]: text } }));
 
+/** The step the run is on, failed. */
+const failed = (failure: Omit<Failure, "step">) => (run: PublishRun) => ({
+  failure: { ...failure, step: run.step === "done" ? ("live" as const) : run.step },
+});
+
 /** Fails the step the run is on. */
 export const failPublish = (workspaceId: string, id: number, failure: Omit<Failure, "step">) =>
-  patch(workspaceId, id, (run) => ({ failure: { ...failure, step: run.step === "done" ? "live" : run.step } }));
+  patch(workspaceId, id, failed(failure));
 
 export const setSentToAgent = (workspaceId: string, id: number, sent: boolean) =>
   patch(workspaceId, id, () => ({ sentToClaude: sent }));
+
+/** main's events for a publish. A stream that fails ends there, as one that stops early does. */
+async function* untilLost(events: AsyncIterable<PublishStreamEvent>) {
+  try {
+    yield* events;
+  } catch (error) {
+    console.error("Publish stream failed:", error);
+  }
+}
 
 /**
  * Runs main's publish for a begun run, as it goes. Resolves to how it ended:
@@ -71,26 +92,53 @@ export const setSentToAgent = (workspaceId: string, id: number, sent: boolean) =
  * replaced by a newer run.
  */
 export const runPublish = async (workspaceId: string, id: number) => {
+  // The store has a change before those watching it hear of it, so one of
+  // them throwing (React, refusing a render) loses a render and not the run:
+  // main is still publishing, and the stream still says how that goes.
+  const change = (how: (run: PublishRun) => Partial<PublishRun>) => {
+    try {
+      patch(workspaceId, id, how);
+    } catch (error) {
+      console.error("Couldn't show the publish as it goes:", error);
+    }
+  };
+
+  // The build's lines since the last ones shown (LOG_BATCH_MS).
+  let lines: string[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const showLines = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (!lines.length) return;
+    const batch = lines;
+    lines = [];
+    change((run) => ({ log: [...run.log, ...batch].slice(-MAX_LOG_LINES) }));
+  };
+
   try {
-    for await (const event of publishWorkspace(workspaceId)) {
+    for await (const event of untilLost(publishWorkspace(workspaceId))) {
       if (!isCurrentRun(workspaceId, id)) return "replaced" as const;
+      if (event.type === "log") {
+        lines.push(event.line);
+        timer ??= setTimeout(showLines, LOG_BATCH_MS);
+        continue;
+      }
+      // Whatever else it says comes after the lines before it.
+      showLines();
       switch (event.type) {
         case "step":
-          patch(workspaceId, id, () => ({ step: event.step, log: [], failure: undefined }));
-          break;
-        case "log":
-          patch(workspaceId, id, (run) => ({ log: [...run.log, event.line].slice(-MAX_LOG_LINES) }));
+          change(() => ({ step: event.step, log: [], failure: undefined }));
           break;
         case "meta":
-          setPublishMeta(workspaceId, id, event.step, event.text);
+          change((run) => ({ meta: { ...run.meta, [event.step]: event.text } }));
           break;
         case "upload": {
           const { done, total, unchanged, file } = event;
-          patch(workspaceId, id, () => ({ upload: { done, total, unchanged, file } }));
+          change(() => ({ upload: { done, total, unchanged, file } }));
           break;
         }
         case "done":
-          patch(workspaceId, id, (run) => ({
+          change((run) => ({
             // A site the server no longer had was replaced: a new link.
             site: { ...run.site, url: event.url, republish: !!run.site.url && run.site.url === event.url },
             step: "done",
@@ -102,23 +150,22 @@ export const runPublish = async (workspaceId: string, id: number) => {
           // take to sign-in (PublishButton): not necessarily the one that
           // started it, since a workspace switch remounts the button.
           if (event.code === "SIGNED_OUT") {
-            failPublish(workspaceId, id, { kind: "SIGNED_OUT", message: event.message });
+            change(failed({ kind: "SIGNED_OUT", message: event.message }));
             return "signed-out" as const;
           }
           // The first line says what failed; the rest is the build's error.
           const [message = "", ...detail] = event.message.split("\n");
-          failPublish(workspaceId, id, { kind: event.code, message, detail: detail.join("\n") || undefined });
+          change(failed({ kind: event.code, message, detail: detail.join("\n") || undefined }));
           return "failed" as const;
         }
       }
     }
-  } catch (error) {
-    console.error("Publish stream failed:", error);
+    // The stream ended, or failed, without saying how the publish did.
+    if (!isCurrentRun(workspaceId, id)) return "replaced" as const;
+    showLines();
+    change(failed({ kind: "SERVER_ERROR", message: "Lost touch with the publish before it finished. Try again." }));
+    return "failed" as const;
+  } finally {
+    clearTimeout(timer);
   }
-  if (!isCurrentRun(workspaceId, id)) return "replaced" as const;
-  failPublish(workspaceId, id, {
-    kind: "SERVER_ERROR",
-    message: "Lost touch with the publish before it finished. Try again.",
-  });
-  return "failed" as const;
 };
