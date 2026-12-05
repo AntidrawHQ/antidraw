@@ -91,6 +91,36 @@ it("shows the lines before a step, the link or a failure ahead of it, without wa
   });
 });
 
+it("shows a build's lines as it prints them, when it prints faster than lines are held, not only once it stops", async () => {
+  vi.useFakeTimers();
+  try {
+    // A line every 30ms: the lines show 50ms after the first held, not 50ms after the last.
+    api.publishWorkspace.mockImplementation(async function* () {
+      yield { type: "step", step: "build" } satisfies PublishStreamEvent;
+      for (const line of lines(0, 8)) {
+        yield line;
+        await vi.advanceTimersByTimeAsync(30);
+      }
+      yield { type: "done", url: "https://antidraw.com/s/a" } satisfies PublishStreamEvent;
+    });
+    const id = beginPublish("w1", SITE);
+
+    expect(await changes(() => runPublish("w1", id))).toEqual({
+      ended: "done",
+      seen: [
+        "build: no lines",
+        "build: dist/assets/chunk-0.js..dist/assets/chunk-1.js (2)",
+        "build: dist/assets/chunk-0.js..dist/assets/chunk-3.js (4)",
+        "build: dist/assets/chunk-0.js..dist/assets/chunk-5.js (6)",
+        "build: dist/assets/chunk-0.js..dist/assets/chunk-7.js (8)",
+        "done: dist/assets/chunk-0.js..dist/assets/chunk-7.js (8)",
+      ],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("says it lost touch when the stream fails or stops early, with the lines it had", async () => {
   const lost = async (...end: Error[]) => {
     says({ type: "step", step: "build" }, ...lines(0, 2), ...end);
@@ -172,15 +202,18 @@ it("shows, at every change, what main had said up to some point, never going bac
         });
         usePublishStore.setState({ runs: {} });
         const id = beginPublish("w1", SITE);
+        // Taken as they come and checked after: an expect thrown from a
+        // watcher of the store is one the run catches and carries on from.
+        const shown: string[] = [];
+        const stop = usePublishStore.subscribe(() => shown.push(JSON.stringify({ step: run().step, log: run().log })));
+        await runPublish("w1", id).finally(stop);
+
         let at = 0;
-        const shows = () => {
-          const now = JSON.stringify({ step: run().step, log: run().log });
-          at = after.indexOf(now, at);
-          expect(at, `${now} after ${after[at]}`).toBeGreaterThanOrEqual(0);
-        };
-        const stop = usePublishStore.subscribe(shows);
-        await runPublish("w1", id);
-        stop();
+        for (const now of shown) {
+          const next = after.indexOf(now, at);
+          expect(next, `${now}, after ${after[at]}`).toBeGreaterThanOrEqual(0);
+          at = next;
+        }
         expect({ step: run().step, log: run().log }).toEqual(JSON.parse(after.at(-1)!));
       }),
       { numRuns: 200 },
