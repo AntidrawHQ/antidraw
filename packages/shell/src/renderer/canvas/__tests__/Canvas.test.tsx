@@ -607,7 +607,7 @@ it("fits a frame's name to its frame at each zoom, hidden where it can't, and gi
   // Its width as measured: jsdom measures none.
   await resize("Card-1", 300, 200, false);
   const atOne = toolbarOf("Card-1");
-  // 300 × 0.05: 15px, too narrow for even an ellipsis.
+  // 300 × 0.05: 15px, under MIN_TOOLBAR_WIDTH, so hidden.
   await zoomTo(0.05);
   const tooNarrow = toolbarOf("Card-1");
   // Selected, while hidden: its whole name and its buttons, at any zoom.

@@ -161,7 +161,8 @@ const toolbarTransform = (x: number, y: number, zoom: number) =>
 
 // A frame's name takes no more than its frame's width on screen (the rest cut
 // with an ellipsis, canvas.css), so zoomed out, names don't run over each
-// other. Under this, not even an ellipsis fits: the name is hidden.
+// other. Under this, a letter and an ellipsis at most would show, which say
+// nothing: the name is hidden.
 const MIN_TOOLBAR_WIDTH = 24;
 const toolbarWidth = (width: number, zoom: number) => width * zoom;
 const toolbarHidden = (px: number) => (px < MIN_TOOLBAR_WIDTH ? "hidden" : "");
