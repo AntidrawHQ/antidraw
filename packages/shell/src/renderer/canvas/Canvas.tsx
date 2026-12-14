@@ -22,6 +22,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ComponentType,
@@ -165,6 +166,21 @@ const MIN_TOOLBAR_WIDTH = 24;
 const toolbarWidth = (width: number, zoom: number) => width * zoom;
 const toolbarHidden = (px: number) => (px < MIN_TOOLBAR_WIDTH ? "hidden" : "");
 
+// Sizes a frame's toolbar to its frame on screen or, with no width, lets it
+// take what it needs. The one writer of its width and visibility, for its
+// render and for the layer's zoom alike: a style prop would leave them as the
+// zoom last wrote them, React comparing with its own last render, not them.
+const sizeToolbar = (toolbar: HTMLElement, width: number | undefined, zoom: number) => {
+  if (width === undefined) {
+    toolbar.style.width = "";
+    toolbar.style.visibility = "";
+    return;
+  }
+  const px = toolbarWidth(width, zoom);
+  toolbar.style.width = `${px}px`;
+  toolbar.style.visibility = toolbarHidden(px);
+};
+
 const FrameToolbar = ({
   id,
   x,
@@ -184,14 +200,19 @@ const FrameToolbar = ({
 }) => {
   const layer = useContext(ToolbarLayerContext);
   const store = useStoreApi();
+  const ref = useRef<HTMLDivElement>(null);
+  // Before the paint, and only when its width changes (a resize, a select):
+  // a zoom resizes it in the layer, without a render.
+  useLayoutEffect(() => {
+    if (ref.current) sizeToolbar(ref.current, width, store.getState().transform[2]);
+  }, [layer, width, store]);
   if (!layer) return null;
-  const zoom = store.getState().transform[2];
-  const px = width === undefined ? undefined : toolbarWidth(width, zoom);
   // nokey: keys pressed in it (arrows through its menus, Enter, Escape) are
   // its own, not React Flow's for its frame's node, which they reach through
   // the portal.
   return createPortal(
     <div
+      ref={ref}
       className="react-flow__node-toolbar canvas-frame-toolbar nodrag nopan nokey"
       data-id={id}
       // For the layer, which places and sizes it again when the zoom changes.
@@ -199,9 +220,7 @@ const FrameToolbar = ({
       data-y={y}
       data-w={width}
       style={{
-        transform: toolbarTransform(x, y, zoom),
-        width: px === undefined ? undefined : `${px}px`,
-        visibility: px === undefined ? undefined : toolbarHidden(px) || undefined,
+        transform: toolbarTransform(x, y, store.getState().transform[2]),
         zIndex: zIndex + 1,
       }}
     >
@@ -1148,14 +1167,9 @@ export const Canvas = ({
       if (zoom !== zoomed) {
         zoomed = zoom;
         for (const toolbar of toolbarLayer.children) {
-          const { style, dataset } = toolbar as HTMLElement;
-          const { x, y, w } = dataset;
-          style.transform = toolbarTransform(Number(x), Number(y), zoom);
-          if (w !== undefined) {
-            const px = toolbarWidth(Number(w), zoom);
-            style.width = `${px}px`;
-            style.visibility = toolbarHidden(px);
-          }
+          const { x, y, w } = (toolbar as HTMLElement).dataset;
+          (toolbar as HTMLElement).style.transform = toolbarTransform(Number(x), Number(y), zoom);
+          if (w !== undefined) sizeToolbar(toolbar as HTMLElement, Number(w), zoom);
         }
       }
     };

@@ -82,7 +82,8 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                 paddingTop: 5,
                 paddingBottom: 5,
                 paddingLeft: selected ? 12 : 0,
-                paddingRight: 12,
+                // None by a name not selected: it takes its frame's width, all of it.
+                paddingRight: selected ? 12 : 0,
                 background: selected ? "#262626" : "rgba(0,0,0,0)",
                 borderRadius: selected ? 20 : 9,
               }}
@@ -94,6 +95,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
               />
               <motion.span
                 className="min-w-0 truncate text-xs font-medium font-[inherit]"
+                title={componentName}
                 animate={{ color: selected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.55)" }}
                 transition={springGentle}
               >
@@ -110,7 +112,10 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                       ...spring,
                       opacity: { type: "spring", stiffness: 800, damping: 30, mass: 0.3 },
                     }}
-                    className="shrink-0 overflow-hidden origin-left"
+                    // As they go, the toolbar is already its frame's width:
+                    // they give way first, cut at its edge, and the name
+                    // keeps its room.
+                    className="shrink-[999] overflow-hidden origin-left"
                   >
                     <Toolbar
                       aria-label={`${componentName} frame`}

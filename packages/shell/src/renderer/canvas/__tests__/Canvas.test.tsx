@@ -592,6 +592,45 @@ it("leaves the arrows pressed on a frame's toolbar to the toolbar, not moving th
   expect({ moved: positions()["Card-1"] !== at }).toEqual({ moved: false });
 });
 
+// A frame's toolbar, as its width and visibility are on the page.
+const toolbarOf = (id: string) => {
+  const { style, dataset } = document.querySelector<HTMLElement>(`.canvas-frame-toolbar[data-id="${id}"]`)!;
+  return { width: style.width, visibility: style.visibility, w: dataset.w };
+};
+const zoomTo = (zoom: number) =>
+  act(async () => {
+    flow.store!.setState({ transform: [0, 0, zoom] });
+  });
+
+it("fits a frame's name to its frame at each zoom, hidden where it can't, and gives the one selected all of it", async () => {
+  await renderCanvas(undefined, undefined, { children: <CatchStore /> });
+  // Its width as measured: jsdom measures none.
+  await resize("Card-1", 300, 200, false);
+  const atOne = toolbarOf("Card-1");
+  // 300 × 0.05: 15px, too narrow for even an ellipsis.
+  await zoomTo(0.05);
+  const tooNarrow = toolbarOf("Card-1");
+  // Selected, while hidden: its whole name and its buttons, at any zoom.
+  await select("Card");
+  const selected = toolbarOf("Card-1");
+  await zoomTo(1);
+  const selectedAtOne = toolbarOf("Card-1");
+  await act(async () => flow.store!.getState().unselectNodesAndEdges());
+  const deselected = toolbarOf("Card-1");
+  // Hidden again, then widened to 600 with no zoom: 30px, room for its name.
+  await zoomTo(0.05);
+  await resize("Card-1", 600, 200, false);
+  const widened = toolbarOf("Card-1");
+  expect({ atOne, tooNarrow, selected, selectedAtOne, deselected, widened }).toEqual({
+    atOne: { width: "300px", visibility: "", w: "300" },
+    tooNarrow: { width: "15px", visibility: "hidden", w: "300" },
+    selected: { width: "", visibility: "", w: undefined },
+    selectedAtOne: { width: "", visibility: "", w: undefined },
+    deselected: { width: "300px", visibility: "", w: "300" },
+    widened: { width: "30px", visibility: "", w: "600" },
+  });
+});
+
 // The size menu's W field, as the user types in it.
 const widthField = () => document.querySelector<HTMLInputElement>('input[aria-label="Width"]')!;
 // Typed into a field, as a browser does: React reads the value through the
