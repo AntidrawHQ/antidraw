@@ -73,7 +73,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
     <LayoutGroup id={nodeId}>
       <div>
         <div className="relative h-9 z-[1]">
-          <div className="absolute top-0 left-0">
+          <div className="canvas-frame-pill absolute top-0 left-0">
             <motion.div
               transition={spring}
               className="flex items-center cursor-pointer overflow-visible origin-left h-9 relative"
@@ -93,7 +93,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                 transition={{ duration: 0.15, ease: "easeOut" }}
               />
               <motion.span
-                className="text-xs font-medium font-[inherit] whitespace-nowrap"
+                className="min-w-0 truncate text-xs font-medium font-[inherit]"
                 animate={{ color: selected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.55)" }}
                 transition={springGentle}
               >
@@ -110,7 +110,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                       ...spring,
                       opacity: { type: "spring", stiffness: 800, damping: 30, mass: 0.3 },
                     }}
-                    className="overflow-hidden origin-left"
+                    className="shrink-0 overflow-hidden origin-left"
                   >
                     <Toolbar
                       aria-label={`${componentName} frame`}
