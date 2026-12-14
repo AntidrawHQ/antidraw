@@ -65,5 +65,16 @@
   left: 0;
   top: 0;
   width: max-content;
+  /* Sized to its frame (data-w), it spans the frame's top: only the pill
+     takes the pointer, not the empty strip beside it. */
+  pointer-events: none;
+}
+
+.canvas-frame-pill {
   pointer-events: auto;
+}
+
+/* Sized to its frame: the name, no wider, cut with an ellipsis. */
+.canvas-frame-toolbar[data-w] .canvas-frame-pill {
+  max-width: 100%;
 }

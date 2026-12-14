@@ -22,6 +22,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ComponentType,
@@ -158,32 +159,67 @@ const ToolbarLayerContext = createContext<HTMLDivElement | null>(null);
 const toolbarTransform = (x: number, y: number, zoom: number) =>
   `translate(${x * zoom}px, ${y * zoom}px) translateY(calc(-100% - 8px))`;
 
+// A frame's name takes no more than its frame's width on screen (the rest cut
+// with an ellipsis, canvas.css), so zoomed out, names don't run over each
+// other. Under this, a letter and an ellipsis at most would show, which say
+// nothing: the name is hidden.
+const MIN_TOOLBAR_WIDTH = 24;
+const toolbarWidth = (width: number, zoom: number) => width * zoom;
+const toolbarHidden = (px: number) => (px < MIN_TOOLBAR_WIDTH ? "hidden" : "");
+
+// Sizes a frame's toolbar to its frame on screen or, with no width, lets it
+// take what it needs. The one writer of its width and visibility, for its
+// render and for the layer's zoom alike: a style prop would leave them as the
+// zoom last wrote them, React comparing with its own last render, not them.
+const sizeToolbar = (toolbar: HTMLElement, width: number | undefined, zoom: number) => {
+  if (width === undefined) {
+    toolbar.style.width = "";
+    toolbar.style.visibility = "";
+    return;
+  }
+  const px = toolbarWidth(width, zoom);
+  toolbar.style.width = `${px}px`;
+  toolbar.style.visibility = toolbarHidden(px);
+};
+
 const FrameToolbar = ({
   id,
   x,
   y,
+  width,
   zIndex,
   children,
 }: {
   id: string;
   x: number;
   y: number;
+  // The frame's width on the canvas; none for a toolbar that takes what it
+  // needs (a selected frame's, its buttons out).
+  width: number | undefined;
   zIndex: number;
   children: ReactNode;
 }) => {
   const layer = useContext(ToolbarLayerContext);
   const store = useStoreApi();
+  const ref = useRef<HTMLDivElement>(null);
+  // Before the paint, and only when its width changes (a resize, a select):
+  // a zoom resizes it in the layer, without a render.
+  useLayoutEffect(() => {
+    if (ref.current) sizeToolbar(ref.current, width, store.getState().transform[2]);
+  }, [layer, width, store]);
   if (!layer) return null;
   // nokey: keys pressed in it (arrows through its menus, Enter, Escape) are
   // its own, not React Flow's for its frame's node, which they reach through
   // the portal.
   return createPortal(
     <div
+      ref={ref}
       className="react-flow__node-toolbar canvas-frame-toolbar nodrag nopan nokey"
       data-id={id}
-      // For the layer, which places it again when the zoom changes.
+      // For the layer, which places and sizes it again when the zoom changes.
       data-x={x}
       data-y={y}
+      data-w={width}
       style={{
         transform: toolbarTransform(x, y, store.getState().transform[2]),
         zIndex: zIndex + 1,
@@ -434,6 +470,7 @@ const IframeNodeRenderer = ({
   selected,
   positionAbsoluteX,
   positionAbsoluteY,
+  width,
   zIndex,
 }: NodeProps<IframeReactFlowNode>) => {
   const [url, setUrl] = useState<string | undefined>(undefined);
@@ -442,6 +479,8 @@ const IframeNodeRenderer = ({
   // Only a selected node asks: each of them counting every node on each
   // store change (every step of a zoom) is frames × frames.
   const multiSelected = useStore((s) => selected && s.nodes.filter((n) => n.selected).length > 1);
+  // The one frame selected: its toolbar opens, its whole name and its buttons.
+  const solo = selected && !multiSelected;
   const { onFullscreen, onSeeCode, onRefresh, onFrameActivity, onFrameSize, MenuCovers } = useContext(FrameActionsContext);
 
   const store = useStoreApi();
@@ -522,11 +561,17 @@ const IframeNodeRenderer = ({
 
   return (
     <>
-      <FrameToolbar id={id} x={positionAbsoluteX} y={positionAbsoluteY} zIndex={zIndex}>
+      <FrameToolbar
+        id={id}
+        x={positionAbsoluteX}
+        y={positionAbsoluteY}
+        width={solo ? undefined : width}
+        zIndex={zIndex}
+      >
         <PillToggleToolbar
           componentName={data.componentName}
           nodeId={id}
-          selected={selected && !multiSelected}
+          selected={solo}
           onRefresh={handleRefresh}
           onFullscreen={handleFullscreen}
           onSeeCode={handleSeeCode}
@@ -1123,8 +1168,9 @@ export const Canvas = ({
       if (zoom !== zoomed) {
         zoomed = zoom;
         for (const toolbar of toolbarLayer.children) {
-          const { x, y } = (toolbar as HTMLElement).dataset;
+          const { x, y, w } = (toolbar as HTMLElement).dataset;
           (toolbar as HTMLElement).style.transform = toolbarTransform(Number(x), Number(y), zoom);
+          if (w !== undefined) sizeToolbar(toolbar as HTMLElement, Number(w), zoom);
         }
       }
     };
