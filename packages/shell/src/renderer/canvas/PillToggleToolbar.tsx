@@ -1,4 +1,4 @@
-import { motion, AnimatePresence, LayoutGroup } from "motion/react";
+import { motion, LayoutGroup } from "motion/react";
 import { Code, RefreshCw, Maximize2 } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { cn } from "@/renderer/lib/utils";
@@ -8,6 +8,9 @@ import type { ComponentType } from "react";
 
 const spring = { type: "spring" as const, stiffness: 800, damping: 40, mass: 0.4 };
 const springGentle = { type: "spring" as const, stiffness: 700, damping: 35, mass: 0.35 };
+// Back to a name at once, on a deselect: its frame's width (Canvas) takes it
+// in the same frame, with nothing still on its way out to squeeze into it.
+const instant = { type: false as const };
 
 // A button in the toolbar's (@ui-sdk) Toolbar, which arrow keys move between.
 const IconBtn = ({
@@ -75,7 +78,7 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
         <div className="relative h-9 z-[1]">
           <div className="canvas-frame-pill absolute top-0 left-0">
             <motion.div
-              transition={spring}
+              transition={selected ? spring : instant}
               className="flex items-center cursor-pointer overflow-visible origin-left h-9 relative"
               initial={false}
               animate={{
@@ -91,57 +94,51 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
               <motion.div
                 className="absolute inset-0 rounded-[inherit] shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.06)] pointer-events-none"
                 animate={{ opacity: selected ? 1 : 0 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
+                transition={selected ? { duration: 0.15, ease: "easeOut" } : instant}
               />
               <motion.span
                 className="min-w-0 truncate text-xs font-medium font-[inherit]"
                 title={componentName}
                 animate={{ color: selected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.55)" }}
-                transition={springGentle}
+                transition={selected ? springGentle : instant}
               >
                 {componentName}
               </motion.span>
 
-              <AnimatePresence>
-                {selected && (
-                  <motion.div
-                    initial={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    animate={{ width: "auto", opacity: 1, marginLeft: 10 }}
-                    exit={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    transition={{
-                      ...spring,
-                      opacity: { type: "spring", stiffness: 800, damping: 30, mass: 0.3 },
-                    }}
-                    // As they go, the toolbar is already its frame's width:
-                    // they give way first, cut at its edge, and the name
-                    // keeps its room.
-                    className="shrink-[999] overflow-hidden origin-left"
+              {selected && (
+                <motion.div
+                  initial={{ width: 0, opacity: 0, marginLeft: 0 }}
+                  animate={{ width: "auto", opacity: 1, marginLeft: 10 }}
+                  transition={{
+                    ...spring,
+                    opacity: { type: "spring", stiffness: 800, damping: 30, mass: 0.3 },
+                  }}
+                  className="overflow-hidden origin-left"
+                >
+                  <Toolbar
+                    aria-label={`${componentName} frame`}
+                    className="flex items-center whitespace-nowrap w-max"
                   >
-                    <Toolbar
-                      aria-label={`${componentName} frame`}
-                      className="flex items-center whitespace-nowrap w-max"
-                    >
-                      <Divider className="mx-2" />
-                      {size && (
-                        <>
-                          <SizeMenu
-                            size={size.value}
-                            onSizeChange={size.onChange}
-                            huggedHeight={size.huggedHeight}
-                            Covers={size.Covers}
-                          />
-                          <Divider className="mx-1.5" />
-                        </>
-                      )}
-                      {onSeeCode && (
-                        <IconBtn icon={<Code size={14} aria-hidden="true" />} label="Code" size={26} onClick={onSeeCode} />
-                      )}
-                      <IconBtn icon={<RefreshCw size={14} aria-hidden="true" />} ariaLabel="Refresh" size={26} onClick={onRefresh} />
-                      <IconBtn icon={<Maximize2 size={14} aria-hidden="true" />} ariaLabel="Full screen" size={26} onClick={onFullscreen} />
-                    </Toolbar>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <Divider className="mx-2" />
+                    {size && (
+                      <>
+                        <SizeMenu
+                          size={size.value}
+                          onSizeChange={size.onChange}
+                          huggedHeight={size.huggedHeight}
+                          Covers={size.Covers}
+                        />
+                        <Divider className="mx-1.5" />
+                      </>
+                    )}
+                    {onSeeCode && (
+                      <IconBtn icon={<Code size={14} aria-hidden="true" />} label="Code" size={26} onClick={onSeeCode} />
+                    )}
+                    <IconBtn icon={<RefreshCw size={14} aria-hidden="true" />} ariaLabel="Refresh" size={26} onClick={onRefresh} />
+                    <IconBtn icon={<Maximize2 size={14} aria-hidden="true" />} ariaLabel="Full screen" size={26} onClick={onFullscreen} />
+                  </Toolbar>
+                </motion.div>
+              )}
             </motion.div>
           </div>
         </div>
