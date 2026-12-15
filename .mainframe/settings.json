@@ -1,0 +1,14 @@
+{
+  "setup": "npm install",
+  "run": {
+    "website": {
+      "command": "npx astro dev --port $MAINFRAME_PORT --host 127.0.0.1",
+      "cwd": "packages/website",
+      "default": true
+    },
+    "share-page": {
+      "command": "npx vite --port $MAINFRAME_PORT --strictPort",
+      "cwd": "packages/share-page"
+    }
+  }
+}
