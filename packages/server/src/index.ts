@@ -6,6 +6,7 @@ import { healthController } from "./controllers/health.controller";
 import { authController, meController } from "./controllers/auth.controller";
 import { featureController } from "./controllers/feature.controller";
 import { siteController } from "./controllers/site.controller";
+import { sharedController } from "./controllers/shared.controller";
 import { getDb } from "./db";
 import { retryDelaySeconds, takePreview, type PreviewMessage } from "./services/preview.service";
 
@@ -21,6 +22,7 @@ export const createApp = () => {
   api.route("/me", meController);
   api.route("/features", featureController);
   api.route("/sites", siteController);
+  api.route("/shared", sharedController);
 
   const app = new Hono<AppEnv>();
   app.route("/api", api);

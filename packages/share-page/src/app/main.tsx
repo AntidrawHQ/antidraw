@@ -85,7 +85,7 @@ const SharedCanvas = ({ slug }: { slug: string }) => {
   return (
     <CanvasBoundary>
       <Suspense fallback={<Message text="Loading…" />}>
-        <CanvasView file={data} frameUrl={site.frameUrl} shot={SHOT} />
+        <CanvasView slug={slug} file={data} frameUrl={site.frameUrl} shot={SHOT} />
       </Suspense>
     </CanvasBoundary>
   );

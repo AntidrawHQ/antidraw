@@ -34,6 +34,7 @@ import { injectFrameAgent } from "./frame-agent";
 import { trustsCertificateErrorOn, verifyCertificate } from "@/main/lib/certificate-verify";
 import { saveThumbnail, withCanvasWidth } from "./services/thumbnail.service";
 import { startMcp, stopMcp } from "./mcp";
+import { slugFromOpenLink } from "@/shared/open-link";
 
 // A full garbage collection once a renderer's heap has doubled, not
 // quadrupled (V8's choice when memory is allocated fast on a machine with
@@ -146,6 +147,38 @@ const createWindow = () => {
   stayOnApp(win);
 };
 
+// A share page's Open in Antidraw (shared/open-link.ts): the published site
+// its link names, for the main window to show, view-only
+// (renderer/published/open-shared.ts). Kept until that window takes it
+// ("shared:take"): the link may be what launched the app, or come with the
+// window closed, or with it still on onboarding. Only the latest, as the
+// window has one tab to show it in.
+let sharedSlug: string | null = null;
+// Whether the app has opened its first window: until then, that window is
+// the one that takes the link.
+let started = false;
+
+const openShared = (link: string) => {
+  const slug = slugFromOpenLink(link);
+  if (!slug) return;
+  sharedSlug = slug;
+  track("shared_link_opened");
+  if (!started) return;
+  // macOS keeps the app open with its window closed.
+  if (!mainWindow) return createWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send("shared:open");
+};
+
+// How macOS hands the app a link, the one that launched it included: that
+// one comes before the app is ready.
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  openShared(url);
+});
+
 // Serve renderer assets out of dist/renderer with an SPA fallback to index.html
 // for any path that doesn't resolve to a file. Lets the TanStack Router own
 // client-side routing the same way it does in dev.
@@ -209,6 +242,12 @@ app.whenReady().then(async () => {
     return serveRendererAsset(url.pathname);
   });
 
+  // antidraw:// links open this app (electron-builder.yml's `protocols` says
+  // so to macOS; this makes it the one that does, over an older copy). Not a
+  // dev build, which would claim them for Electron itself.
+  if (app.isPackaged) app.setAsDefaultProtocolClient("antidraw");
+
+  started = true;
   createWindow();
   // For coding agents outside the app (main/mcp).
   void startMcp(() => mainWindow);
@@ -328,6 +367,15 @@ app.whenReady().then(async () => {
     const pending = pendingShow;
     pendingShow = null;
     return pending && Date.now() - pending.at < PENDING_SHOW_MS ? pending.shown : null;
+  });
+
+  // The site an Open in Antidraw link named, once: the main window asks as
+  // it opens, and each time it's told one came ("shared:open").
+  ipcMain.handle("shared:take", (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return null;
+    const slug = sharedSlug;
+    sharedSlug = null;
+    return slug;
   });
 
   // The main window's canvas, as the workspace's thumbnail. `rect` is the

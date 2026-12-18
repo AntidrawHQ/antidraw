@@ -189,14 +189,36 @@ goes live can be forked from its source. Older apps start publishes without
 a commit.
 
 A fork is a new workspace made from a site's live version. The app asks
-`POST /api/sites/:id/fork`, which answers the repo's remote with a token that
-can only read it (an hour), the live version's `commit`, and its `depth`: how
-many commits down `main` it is, 1 unless publishes after it pushed their
-source and never went live. The app fetches `main` that deep and checks the
-commit out. Only the site's owner can. A version whose source wasn't kept
+`POST /api/shared/:slug/fork`, which answers the site's `id` and its repo's
+remote with a token that can only read it (an hour), the live version's
+`commit`, and its `depth`: how many commits down `main` it is, 1 unless
+publishes after it pushed their source and never went live. The app fetches
+`main` that deep and checks the commit out. Anyone signed in can, whoever's
+the site is: a link to a site is a link to its source, which the app's
+Publish panel tells the person publishing. A version whose source wasn't kept
 answers `409 NOT_FORKABLE`, and `GET /api/sites` says which are (`forkable`).
 A fork's token is left to run out: publishing ends only the tokens that can
 push, so a publish and a fork of the same site don't cut each other short.
+`POST /api/sites/:id/fork` is the same fork for the site's owner alone,
+behind `publish`: apps from before Open in Antidraw ask it.
+
+### Open in Antidraw
+
+The share page has an Open in Antidraw button: a link to `antidraw://s/<slug>`
+(`@antidraw/shell`'s `src/shared/open-link.ts`), which opens the Mac app. The
+app reads only the slug from it, and asks this server what's there:
+`GET /api/shared/:slug` answers `{ site }` in the shape of `GET /api/sites`'s
+entries, or `404 SITE_NOT_FOUND` for a slug with nothing live. The app shows
+the site view-only, as it shows the account's own, and its Fork is the fork
+above. Neither route is behind `publish`, and the first takes no sign-in: it
+says only what the share page shows, and the site's id. `src/controllers/shared.controller.ts`
+has both.
+
+The app must know the link before the share page offers it, and this server
+must have the routes before the app asks: this API (3) ships first, then the
+app's release, then the share page (6). On a Mac without the app, or with one
+from before, the button's link opens nothing, and the page says where to get
+the app.
 
 Nothing is deleted while publishing, so a site keeps every file and manifest
 it was ever sent. To reclaim space, run `SiteStore.cleanup(siteId, { keep })`

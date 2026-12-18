@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 
 // The fork as main runs it, stalled on its first step until it's cancelled.
 vi.mock("@/main/services/fork.service", () => ({
-  async *forkPublishedSite(_siteId: string, signal: AbortSignal) {
+  async *forkPublishedSite(_slug: string, signal: AbortSignal) {
     h.signals.push(signal);
     yield { type: "status", status: "FETCHING_SOURCE" };
     await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
@@ -31,7 +31,7 @@ const open = async (init: RequestInit = {}) => {
       ...init,
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ siteId: "site-1" }),
+      body: JSON.stringify({ siteId: "site-1", slug: "my-site" }),
     }),
   );
   const reader = res.body!.getReader();

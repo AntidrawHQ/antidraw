@@ -81,14 +81,17 @@ export const useCreateWorkspace = () => {
   });
 };
 
-// A new workspace forked from one of the account's published sites. The
-// signal cancels it.
+// A new workspace forked from a published site, the account's own or one a
+// link named. The signal cancels it.
 export const useForkSite = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: { siteId: string; signal?: AbortSignal; onProgress?: (event: ForkSiteResponse) => void }) =>
-      workspaceFrom(forkSite(params.siteId, params.signal), params.onProgress),
+    mutationFn: (params: {
+      site: { id: string; slug: string };
+      signal?: AbortSignal;
+      onProgress?: (event: ForkSiteResponse) => void;
+    }) => workspaceFrom(forkSite(params.site, params.signal), params.onProgress),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all });
     },
@@ -99,17 +102,16 @@ export const useForkSite = () => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all });
         return;
       }
-      // As a publish does: the stored token died, and main already dropped
-      // it; or publishing is off for this account.
+      // As a publish does: the stored token died, and main already dropped it.
       const code = error instanceof WorkspaceEventError ? error.code : null;
-      if (code === "SIGNED_OUT") queryClient.setQueryData(queryKeys.account, null);
-      if (code === "SIGNED_OUT" || code === "PUBLISH_DISABLED") {
+      if (code === "SIGNED_OUT") {
+        queryClient.setQueryData(queryKeys.account, null);
         void queryClient.invalidateQueries({ queryKey: queryKeys.features });
       }
       // The Published list is out of date, and asked again, to show what's
       // so in place of a Fork that can't work: the user signed out, the
       // site gone, or its live version one with no source.
-      if (code === "SIGNED_OUT" || code === "PUBLISH_DISABLED" || code === "SITE_NOT_FOUND" || code === "NOT_FORKABLE") {
+      if (code === "SIGNED_OUT" || code === "SITE_NOT_FOUND" || code === "NOT_FORKABLE") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.published.sites });
       }
     },

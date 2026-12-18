@@ -7,9 +7,11 @@ import type { NpmOutput } from "@/main/lib/package-manager";
 import { gitAuthorization, gitHttp, type GitCache } from "./source";
 
 // Forking a published site: a new workspace made from the source its live
-// version was built from. The server says which commit that is and hands out
-// a token that can only read the site's repo (@antidraw/server's POST
-// /api/sites/:id/fork); the commit's files are written into the new
+// version was built from. The site is the account's own or anyone's, named
+// by its slug: the server lets anyone signed in fork a site that's live. It
+// says which commit that is and hands out a token that can only read the
+// site's repo (@antidraw/server's POST /api/shared/:slug/fork); the commit's
+// files are written into the new
 // workspace's folder, npm installs what they ask for, and the frames go where
 // the site's canvas.json has them. The fork is its own workspace: it isn't
 // tied to the site, and publishing it makes a new one. Its chats don't come
@@ -20,7 +22,6 @@ export type ForkStatus = "FETCHING_SOURCE" | "INSTALLING_DEPENDENCIES" | "SAVING
 
 export type ForkErrorCode =
   | "SIGNED_OUT"
-  | "PUBLISH_DISABLED"
   | "SITE_NOT_FOUND"
   | "NOT_FORKABLE"
   | "SERVER_ERROR"
@@ -48,7 +49,8 @@ export type ForkedWorkspace = {
 };
 
 export type ForkOptions<Workspace> = {
-  siteId: string;
+  /** The site's slug: its public name, which is what the server forks it by. */
+  slug: string;
   /** The new workspace's folder, which isn't there yet, and its project's folder inside it. */
   workspaceDir: string;
   sourceDir: string;
@@ -81,6 +83,8 @@ class Failure extends Error {
 }
 
 const access = z.object({
+  // The site the slug named.
+  id: z.string().min(1),
   remote: z.string().url(),
   token: z.string().min(1),
   commit: z.string().regex(/^[0-9a-f]{40}$/),
@@ -99,10 +103,10 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const timeout = (signal?: AbortSignal) =>
   AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...(signal ? [signal] : [])]);
 
-const forkAccess = async ({ request, siteId, signal }: ForkOptions<unknown>): Promise<ForkAccess> => {
+const forkAccess = async ({ request, slug, signal }: ForkOptions<unknown>): Promise<ForkAccess> => {
   let response: Response;
   try {
-    response = await request(`/api/sites/${encodeURIComponent(siteId)}/fork`, {
+    response = await request(`/api/shared/${encodeURIComponent(slug)}/fork`, {
       method: "POST",
       signal: timeout(signal),
     });
@@ -118,9 +122,6 @@ const forkAccess = async ({ request, siteId, signal }: ForkOptions<unknown>): Pr
     throw new Failure("SERVER_ERROR", "The server's answer couldn't be read");
   }
   const { code, message } = (body as { error?: { code?: string; message?: string } } | null)?.error ?? {};
-  if (response.status === 403 && code === "PUBLISH_DISABLED") {
-    throw new Failure("PUBLISH_DISABLED", message ?? "Publishing isn't available yet.");
-  }
   if (response.status === 404 && code === "SITE_NOT_FOUND") {
     throw new Failure("SITE_NOT_FOUND", "This site isn't published any more.");
   }
@@ -295,7 +296,7 @@ export const forkName = (title: string) => `${title.trim() || "Untitled"} (fork)
  * disk: CANCELLED when the signal stopped it.
  */
 export async function* forkSite<Workspace>(options: ForkOptions<Workspace>): AsyncGenerator<ForkEvent<Workspace>> {
-  const { workspaceDir, sourceDir, siteId, signal } = options;
+  const { workspaceDir, sourceDir, signal } = options;
   const gitDir = path.join(workspaceDir, "fork.git");
   let made = false;
   try {
@@ -340,7 +341,7 @@ export async function* forkSite<Workspace>(options: ForkOptions<Workspace>): Asy
     yield { type: "status", status: "SAVING_WORKSPACE" };
     const workspace = await options.save({
       name: forkName(source.title),
-      siteId,
+      siteId: source.id,
       version: source.version,
       layouts,
     });

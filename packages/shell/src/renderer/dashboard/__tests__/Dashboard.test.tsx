@@ -12,7 +12,8 @@ useAppKeys();
 // The window's two tabs and the dashboard in jsdom, with main's API faked:
 // what the window opens on, what the lists show, and what opening, closing
 // and deleting a workspace, or opening or forking a published site, do to the
-// tab, its dev server and what's saved.
+// tab, its dev server and what's saved. And a share page's Open in Antidraw:
+// someone else's site in the tab, and its fork.
 
 const api = vi.hoisted(() => ({
   listWorkspaces: vi.fn(),
@@ -29,6 +30,7 @@ const api = vi.hoisted(() => ({
   getAccount: vi.fn(),
   getFeatures: vi.fn(),
   getPublishedSites: vi.fn(),
+  getSharedSite: vi.fn(),
   signIn: vi.fn(),
   cancelSignIn: vi.fn(),
   signOut: vi.fn(),
@@ -41,6 +43,12 @@ const thumbnail = vi.hoisted(() => ({ held: null as Promise<void> | null }));
 vi.mock("@/renderer/lib/thumbnail", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/renderer/lib/thumbnail")>();
   return { ...actual, flushThumbnail: () => thumbnail.held ?? actual.flushThumbnail() };
+});
+// What the window says in passing (sonner's toast), for a test to read.
+const toasts = vi.hoisted(() => [] as string[]);
+vi.mock("sonner", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("sonner")>();
+  return { ...actual, toast: Object.assign((message: string) => void toasts.push(message), actual.toast) };
 });
 // The titlebar's own, each with a test of its own.
 vi.mock("@/renderer/components/McpSetup", () => ({ McpSetup: () => <span>MCP</span> }));
@@ -103,6 +111,17 @@ const SITES = [
     forkable: false,
   },
 ];
+// Someone else's, as a share page's Open in Antidraw names it.
+const THEIRS = {
+  id: "s-theirs",
+  slug: "their-canvas",
+  title: "Their Canvas",
+  url: "https://antidraw.com/s/their-canvas",
+  filesUrl: "https://their-canvas.antidraw.app",
+  version: 2,
+  publishedAt: Date.now() - HOUR,
+  forkable: true,
+};
 const ACCOUNT = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", image: null };
 const SIGNED_OUT = { status: 401, code: "SIGNED_OUT", message: "Not signed in" };
 
@@ -113,6 +132,12 @@ const canvasFiles: Record<string, unknown> = {
     name: "Paper Shaders",
     components: [{ name: "Hero" }, { name: "Price Card" }],
     layouts: [{ componentName: "Hero", x: 0, y: 0, width: 640, height: 400 }],
+  },
+  "https://their-canvas.antidraw.app/canvas.json": {
+    version: 1,
+    name: "Their Canvas",
+    components: [{ name: "Landing" }],
+    layouts: [{ componentName: "Landing", x: 0, y: 0, width: 640, height: 400 }],
   },
 };
 const fetched: string[] = [];
@@ -162,6 +187,7 @@ beforeEach(() => {
   api.getPublishedSites.mockResolvedValue(err(SIGNED_OUT));
   api.cancelSignIn.mockResolvedValue(ok(true));
   fetched.length = 0;
+  toasts.length = 0;
 });
 afterEach(async () => {
   thumbnail.held = null;
@@ -189,10 +215,12 @@ const launch = async (saved: string | null) => {
   const { useWorkspaceStore } = await import("@/renderer/store/workspace");
   const { PublishedViewer } = await import("@/renderer/published/PublishedViewer");
   const { useOutsideAgent } = await import("@/renderer/lib/outside-agent");
+  const { useOpenShared } = await import("@/renderer/published/open-shared");
   // App.tsx's part in it, without the workspace view.
   const Window = () => {
     useAutoSelectWorkspace();
     useOutsideAgent();
+    useOpenShared();
     const dashboardShown = useWorkspaceStore((s) => s.dashboardShown);
     const publishedSite = useWorkspaceStore((s) => s.publishedSite);
     return (
@@ -1393,7 +1421,7 @@ it("forks a published site from its row or from the viewer, showing how it goes,
   // From its row. The click is the button's: the site isn't opened.
   fails = true;
   await click(forkOf("Paper Shaders"));
-  steps["Fork, from the row"] = { asked: api.forkSite.mock.calls.map(([siteId]) => siteId), ...progress(), tabs: tabs() };
+  steps["Fork, from the row"] = { asked: api.forkSite.mock.calls.map(([site]) => site.id), ...progress(), tabs: tabs() };
   await next("fetched");
   steps["it fails"] = progress();
   fails = false;
@@ -1495,7 +1523,7 @@ it("forks a published site from its row or from the viewer, showing how it goes,
     ...screen(),
     viewer: !!document.querySelector("#viewer"),
     workspace: store.getState().activeWorkspaceId,
-    forks: api.forkSite.mock.calls.map(([siteId]) => siteId),
+    forks: api.forkSite.mock.calls.map(([site]) => site.id),
   };
 
   expect(steps).toMatchInlineSnapshot(`
@@ -1655,7 +1683,7 @@ it("forks a published site from its row or from the viewer, showing how it goes,
       },
       "which can be forked": [
         "Paper Shaders: Fork",
-        "Pricing page: Publish this site again to fork it",
+        "Pricing page: This site has to be published again before it can be forked",
       ],
     }
   `);
@@ -1667,7 +1695,7 @@ it("stops a fork from the viewer with Cancel, and leaves the site in the tab", a
   api.getPublishedSites.mockResolvedValue(ok(SITES));
   // Main's side: it stalls until cancelled, and ends as the event stream does
   // when it's let go.
-  api.forkSite.mockImplementation(async function* (_siteId: string, signal: AbortSignal) {
+  api.forkSite.mockImplementation(async function* (_site: unknown, signal: AbortSignal) {
     yield { type: "status", status: "FETCHING_SOURCE" };
     await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
   });
@@ -1716,7 +1744,7 @@ it("stops a fork under way with Cancel, until it's saving the workspace", async 
   let saving: () => void = () => {};
   // Main's side: the first fork stalls until cancelled, and ends as the
   // event stream does when it's let go; the next one stops while saving.
-  api.forkSite.mockImplementation(async function* (_siteId: string, signal: AbortSignal) {
+  api.forkSite.mockImplementation(async function* (_site: unknown, signal: AbortSignal) {
     yield { type: "status", status: "FETCHING_SOURCE" };
     if (api.forkSite.mock.calls.length === 1) {
       await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
@@ -1853,6 +1881,214 @@ it("drops the account with a fork from the viewer that finds the user signed out
       "accountAsked": 0,
       "after": false,
       "before": true,
+    }
+  `);
+});
+
+/** Main's side of an Open in Antidraw link: hands the window the slug it named. */
+const links = () => {
+  let open: ((slug: string) => unknown) | undefined;
+  Object.defineProperty(window, "electronAPI", {
+    value: { onOpenShared: (on: (slug: string) => unknown) => ((open = on), () => {}) },
+    configurable: true,
+  });
+  return async (slug: string) => {
+    await act(async () => void (await open!(slug)));
+    await settle();
+  };
+};
+
+it("opens the site an Open in Antidraw link named, view-only, in place of what the tab held, with no one signed in", async () => {
+  const open = links();
+  api.getSharedSite.mockImplementation(async (slug: string) =>
+    slug === THEIRS.slug
+      ? ok(THEIRS)
+      : err({ status: 404, code: "SITE_NOT_FOUND", message: "There's no canvas at this link. It may have been taken down." }),
+  );
+  const store = await launch("w-videos");
+  const steps: Record<string, unknown> = {};
+  const site = () => store.getState().publishedSite?.id ?? null;
+
+  await open("their-canvas");
+  steps["their canvas"] = {
+    ...screen(),
+    bar: seen(siteBar()),
+    asked: api.getSharedSite.mock.calls.flat(),
+    canvas: fetched,
+    // The workspace it took the tab from is closed, as from the dashboard.
+    stopped: api.stopDevServer.mock.calls.flat(),
+    saved: saved(),
+    // Its own lists are never asked for.
+    lists: api.getPublishedSites.mock.calls.length,
+  };
+
+  // A link to nothing: said, and the tab stays as it was.
+  await open("taken-down");
+  steps["nothing there"] = { toasts: [...toasts], site: site() };
+
+  // From under the dashboard, it's shown.
+  await click(document.querySelectorAll('[role="tab"]')[0]!);
+  await open("their-canvas");
+  steps["again, from the dashboard"] = { tabs: tabs(), dashboard: !!document.querySelector("main") };
+
+  expect(steps).toMatchInlineSnapshot(`
+    {
+      "again, from the dashboard": {
+        "dashboard": false,
+        "tabs": [
+          "○ Dashboard",
+          "● Their Canvas",
+        ],
+      },
+      "nothing there": {
+        "site": "s-theirs",
+        "toasts": [
+          "There's no canvas at this link. It may have been taken down.",
+        ],
+      },
+      "their canvas": {
+        "asked": [
+          "their-canvas",
+        ],
+        "bar": "View only · Published 1 hour agoCopy linkFork",
+        "canvas": [
+          "https://their-canvas.antidraw.app/canvas.json",
+        ],
+        "dashboard": false,
+        "lists": 0,
+        "saved": [
+          "activeWorkspaceId=""",
+        ],
+        "stopped": [
+          "w-videos",
+        ],
+        "tabs": [
+          "○ Dashboard",
+          "● Their Canvas",
+        ],
+        "workspaceControls": false,
+      },
+    }
+  `);
+});
+
+it("opens the link that came last, when another came while the first was looked up", async () => {
+  const open = links();
+  const answers: Record<string, (site: typeof THEIRS) => void> = {};
+  api.getSharedSite.mockImplementation(
+    (slug: string) => new Promise((resolve) => (answers[slug] = (site) => resolve(ok(site)))),
+  );
+  const store = await launch("");
+  const first = open("paper-shaders");
+  const second = open("their-canvas");
+  await act(async () => answers["their-canvas"]!(THEIRS));
+  await act(async () => answers["paper-shaders"]!(SITES[0]!));
+  await Promise.all([first, second]);
+  expect(store.getState().publishedSite?.id).toBe("s-theirs");
+});
+
+it("asks someone signed out to sign in when they fork a site a link named, then forks it", async () => {
+  const open = links();
+  api.getSharedSite.mockResolvedValue(ok(THEIRS));
+  const forked = workspace("w-fork", "Their Canvas (fork)", 0, 0);
+  // Main's side: no one signed in, it says so at once; signed in, the fork.
+  let signedIn = false;
+  api.forkSite.mockImplementation(async function* () {
+    yield { type: "status", status: "FETCHING_SOURCE" };
+    if (!signedIn) {
+      yield { type: "error", error: { code: "SIGNED_OUT", message: "Sign in to fork this site." } };
+      return;
+    }
+    yield { type: "status", status: "SAVING_WORKSPACE" };
+    listed = [forked, ...WORKSPACES];
+    yield { type: "done", workspace: forked };
+  });
+  const card = () => {
+    const el = document.querySelector('#viewer [role="dialog"]');
+    if (!el) return null;
+    const alert = el.querySelector('[role="alert"]');
+    return [
+      text(el.querySelector("h2")),
+      ...[...el.querySelectorAll("button")].map((b) => `[${text(b)}${b.getAttribute("aria-disabled") === "true" ? " (waiting)" : ""}]`),
+      ...(alert ? [text(alert)] : []),
+    ].join(" | ");
+  };
+  const store = await launch("");
+  const steps: Record<string, unknown> = {};
+  await open("their-canvas");
+
+  await click(button(/^Fork Their Canvas$/));
+  steps["Fork, signed out"] = { card: card(), forks: api.forkSite.mock.calls.length };
+
+  // The browser has the sign-in; Cancel ends the wait for it, and the fork.
+  let finish: (result: unknown) => void = () => {};
+  api.signIn.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  api.cancelSignIn.mockImplementation(async () => (finish(err({ status: 409, code: "CANCELLED", message: "Sign-in was cancelled" })), ok(true)));
+  await click(button(/^Sign in with Google$/));
+  steps["signing in"] = card();
+  await click(button(/^Cancel$/));
+  steps["cancelled"] = { card: card(), cancelled: api.cancelSignIn.mock.calls.length, site: store.getState().publishedSite?.id };
+
+  // One that fails says why, and can be tried again.
+  await click(button(/^Fork Their Canvas$/));
+  api.signIn.mockResolvedValueOnce(err({ status: 502, code: "TIMED_OUT", message: "Sign-in timed out" }));
+  await click(button(/^Sign in with Google$/));
+  steps["sign-in failed"] = card();
+
+  // Signed in: the fork it was for, with no second click on Fork.
+  api.signIn.mockImplementation(async () => ((signedIn = true), ok(ACCOUNT)));
+  const forks = api.forkSite.mock.calls.length;
+  await click(button(/^Try again$/));
+  steps["signed in"] = {
+    forkedAgain: api.forkSite.mock.calls.length - forks,
+    forked: api.forkSite.mock.calls.at(-1)![0],
+    account: client.getQueryData(["account"]),
+  };
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
+  await settle();
+  steps["the tab is the fork"] = { ...screen(), workspace: store.getState().activeWorkspaceId };
+
+  expect(steps).toMatchInlineSnapshot(`
+    {
+      "Fork, signed out": {
+        "card": "Sign in to fork Their Canvas | [Sign in with Google] | [Cancel]",
+        "forks": 1,
+      },
+      "cancelled": {
+        "cancelled": 1,
+        "card": null,
+        "site": "s-theirs",
+      },
+      "sign-in failed": "Sign in to fork Their Canvas | [Try again] | [Cancel] | Sign-in timed out",
+      "signed in": {
+        "account": {
+          "email": "ada@example.com",
+          "id": "u1",
+          "image": null,
+          "name": "Ada Lovelace",
+        },
+        "forked": {
+          "filesUrl": "https://their-canvas.antidraw.app",
+          "forkable": true,
+          "id": "s-theirs",
+          "publishedAt": 1795411800000,
+          "slug": "their-canvas",
+          "title": "Their Canvas",
+          "url": "https://antidraw.com/s/their-canvas",
+          "version": 2,
+        },
+        "forkedAgain": 1,
+      },
+      "signing in": "Sign in to fork Their Canvas | [Waiting for Google… (waiting)] | [Cancel]",
+      "the tab is the fork": {
+        "dashboard": false,
+        "tabs": [
+          "○ Dashboard",
+          "● Their Canvas (fork)",
+        ],
+        "workspace": "w-fork",
+        "workspaceControls": true,
+      },
     }
   `);
 });

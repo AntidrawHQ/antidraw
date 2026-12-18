@@ -9,7 +9,9 @@ import { apiError, type ApiError } from "../lib/errors";
 // site's id so a renamed slug never moves it. The app pushes to it with a
 // short-lived token for that repo alone, and each publish records the commit
 // it was built from, which is what a fork clones (forkAccess), with a token
-// that can only read.
+// that can only read. Anyone signed in can fork a site that's live
+// (controllers/shared.controller.ts), so what's pushed here is as public as
+// the site's link.
 
 export type SourceAccess = { remote: string; token: string; expiresAt: string };
 
