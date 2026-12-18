@@ -1149,6 +1149,182 @@ describe("forking a site", () => {
       await server.artifacts.setFailing(false);
     }
   });
+
+  // By its slug, as the share page's Open in Antidraw has it
+  // (shared.controller.ts): someone else's site.
+  describe("by its slug", () => {
+    const shared = (slug: string) => server.fetch(`/api/shared/${slug}`).then(answer);
+    const forkShared = (user: User | null, slug: string) => post(user, `/api/shared/${slug}/fork`);
+
+    it("says what's live to anyone, signed in or not", async () => {
+      const owner = await server.signIn();
+      const site = await createSite(owner, "Shared Canvas");
+      await publishFrom(owner, site.id, A);
+      const found = await shared(site.slug);
+      const { publishedAt } = found.body.site;
+      expect(Math.abs(Date.now() - publishedAt)).toBeLessThan(60_000);
+      expect(readable(found, { [site.id]: "<site>", [String(publishedAt)]: '"<when>"' })).toMatchInlineSnapshot(`
+        {
+          "body": {
+            "site": {
+              "filesUrl": "https://shared-canvas.sites.test",
+              "forkable": true,
+              "id": "<site>",
+              "publishedAt": "<when>",
+              "slug": "shared-canvas",
+              "title": "Shared Canvas",
+              "url": "https://share.test/s/shared-canvas",
+              "version": 1,
+            },
+          },
+          "status": 200,
+        }
+      `);
+    });
+
+    it("lets anyone signed in fork it, with a token that only reads", async () => {
+      const owner = await server.signIn();
+      const visitor = await server.signIn();
+      const site = await createSite(owner, "Open Me");
+      await publishFrom(owner, site.id, A);
+      await server.artifacts.takeCalls();
+      const forked = await answer(await forkShared(visitor, site.slug));
+      expect(
+        readable({ forked, calls: await server.artifacts.takeCalls() }, { [site.id]: "<site>", [A]: "<A>" }),
+      ).toMatchInlineSnapshot(`
+        {
+          "calls": [
+            "get site-<site>",
+            "log site-<site> main 50 0",
+            "info site-<site>",
+            "createToken site-<site> read 3600",
+          ],
+          "forked": {
+            "body": {
+              "commit": "<A>",
+              "depth": 1,
+              "expiresAt": "2030-01-01T00:00:00.000Z",
+              "filesUrl": "https://open-me.sites.test",
+              "id": "<site>",
+              "remote": "https://artifacts.test/git/sites/site-<site>.git",
+              "title": "Open Me",
+              "token": "art_test_read?expires=1893456000",
+              "version": 1,
+            },
+            "status": 200,
+          },
+        }
+      `);
+    });
+
+    it("asks for sign-in to fork, and knows no site that isn't live", async () => {
+      const owner = await server.signIn();
+      const visitor = await server.signIn();
+      const site = await createSite(owner, "Live One");
+      await publishFrom(owner, site.id, A);
+      const draft = await createSite(owner, "Never Published");
+      await server.artifacts.takeCalls();
+      expect({
+        signedOut: await answer(await forkShared(null, site.slug)),
+        draft: await shared(draft.slug),
+        draftFork: await answer(await forkShared(visitor, draft.slug)),
+        missing: await shared("no-such-site"),
+        missingFork: await answer(await forkShared(visitor, "no-such-site")),
+        calls: await server.artifacts.takeCalls(),
+      }).toMatchInlineSnapshot(`
+        {
+          "calls": [],
+          "draft": {
+            "body": {
+              "error": {
+                "code": "SITE_NOT_FOUND",
+                "message": "No such site",
+              },
+            },
+            "status": 404,
+          },
+          "draftFork": {
+            "body": {
+              "error": {
+                "code": "SITE_NOT_FOUND",
+                "message": "No such site",
+              },
+            },
+            "status": 404,
+          },
+          "missing": {
+            "body": {
+              "error": {
+                "code": "SITE_NOT_FOUND",
+                "message": "No such site",
+              },
+            },
+            "status": 404,
+          },
+          "missingFork": {
+            "body": {
+              "error": {
+                "code": "SITE_NOT_FOUND",
+                "message": "No such site",
+              },
+            },
+            "status": 404,
+          },
+          "signedOut": {
+            "body": {
+              "error": {
+                "code": "UNAUTHORIZED",
+                "message": "Sign in required",
+              },
+            },
+            "status": 401,
+          },
+        }
+      `);
+    });
+
+    it("refuses a version whose source wasn't kept, and says so beforehand", async () => {
+      const owner = await server.signIn();
+      const visitor = await server.signIn();
+      const site = await createSite(owner, "Old One");
+      await publishFrom(owner, site.id, A);
+      await server.env.DB.prepare("UPDATE publish SET source_commit = NULL WHERE site_id = ?").bind(site.id).run();
+      expect({
+        forkable: (await shared(site.slug)).body.site.forkable,
+        forked: await answer(await forkShared(visitor, site.slug)),
+      }).toMatchInlineSnapshot(`
+        {
+          "forkable": false,
+          "forked": {
+            "body": {
+              "error": {
+                "code": "NOT_FORKABLE",
+                "message": "This version's source wasn't kept. Publish the site again, then fork it.",
+              },
+            },
+            "status": 409,
+          },
+        }
+      `);
+    });
+
+    it("works for people who can't publish", async () => {
+      const owner = await server.signIn();
+      const visitor = await server.signIn();
+      const site = await createSite(owner, "For Everyone");
+      await publishFrom(owner, site.id, A);
+      await server.flags.set("publish", { users: [owner.userId] });
+      try {
+        expect({
+          theirOwn: (await post(visitor, "/api/sites", { title: "x" })).status,
+          shown: (await shared(site.slug)).status,
+          forked: (await forkShared(visitor, site.slug)).status,
+        }).toEqual({ theirOwn: 403, shown: 200, forked: 200 });
+      } finally {
+        await server.flags.set("publish", true);
+      }
+    });
+  });
 });
 
 describe("with publishing off", () => {

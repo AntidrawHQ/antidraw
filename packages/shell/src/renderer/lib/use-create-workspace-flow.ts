@@ -23,10 +23,10 @@ type WorkspaceFlowOptions = {
 
 const MAX_NPM_LINES = 200;
 
-const useWorkspaceFlow = <Step extends string>(
+const useWorkspaceFlow = <Step extends string, Input = string>(
   // Starts it, as a mutation's mutate does. The signal is `cancel()`'s.
   run: (
-    input: string,
+    input: Input,
     onProgress: (event: FlowEvent<Step>) => void,
     callbacks: { onSuccess: (workspace: Workspace) => void; onError: (error: Error) => void },
     signal: AbortSignal,
@@ -57,7 +57,7 @@ const useWorkspaceFlow = <Step extends string>(
   const isCreating =
     status !== "idle" && status !== "done" && status !== "error";
 
-  const start = (input: string) => {
+  const start = (input: Input) => {
     abortRef.current?.abort();
     const abort = new AbortController();
     abortRef.current = abort;
@@ -171,11 +171,11 @@ export const useCreateWorkspaceFlow = (options?: WorkspaceFlowOptions) => {
 let forksUnderWay = 0;
 export const forkUnderWay = () => forksUnderWay > 0;
 
-/** A new workspace forked from a published site: `start(siteId)`, and `cancel()` to stop it. */
+/** A new workspace forked from a published site: `start(site)`, and `cancel()` to stop it. */
 export const useForkSiteFlow = (options?: WorkspaceFlowOptions) => {
   const { mutate, isPending } = useForkSite();
-  const flow = useWorkspaceFlow<ForkStatus>(
-    (siteId, onProgress, callbacks, signal) => mutate({ siteId, signal, onProgress }, callbacks),
+  const flow = useWorkspaceFlow<ForkStatus, { id: string; slug: string }>(
+    (site, onProgress, callbacks, signal) => mutate({ site, signal, onProgress }, callbacks),
     isPending,
     "FETCHING_SOURCE",
     options,

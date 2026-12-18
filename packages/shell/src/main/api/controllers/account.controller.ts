@@ -4,6 +4,7 @@ import {
   getAccount,
   getFeatures,
   getPublishedSites,
+  getSharedSite,
   signIn,
   signOut,
 } from "@/main/services/account.service";
@@ -39,6 +40,19 @@ accountController.get("/sites", async (ctx) => {
   }
 
   return ctx.json({ sites: result.value });
+});
+
+// A published site by its slug, anyone's: the one an Open in Antidraw link
+// named. SITE_NOT_FOUND when nothing is published there.
+accountController.get("/shared/:slug", async (ctx) => {
+  const result = await getSharedSite(ctx.req.param("slug"));
+
+  if (result.isErr()) {
+    const { status, code, message } = result.error;
+    return ctx.json({ error: { code, message } }, status);
+  }
+
+  return ctx.json({ site: result.value });
 });
 
 // Opens the system browser and stays open until the user finishes (or the flow

@@ -271,6 +271,37 @@ export const getPublishedSites = async (): Promise<Result<PublishedSite[], Publi
   }
 };
 
+// A published site by its slug, whoever's it is (@antidraw/server's GET
+// /api/shared/:slug): what a share page's Open in Antidraw names, for the
+// app to show as it shows the account's own. Asked as no one, signed in or
+// not: the server tells anyone.
+export type SharedSiteError =
+  | { status: 404; code: "SITE_NOT_FOUND"; message: string }
+  | { status: 502; code: "SERVER_UNREACHABLE" | "SERVER_ERROR"; message: string };
+
+const SHARED_FAILED = { status: 502, code: "SERVER_ERROR", message: "Couldn't open this canvas" } as const;
+
+export const getSharedSite = async (slug: string): Promise<Result<PublishedSite, SharedSiteError>> => {
+  try {
+    const response = await workerFetch(`${serverUrl()}/api/shared/${encodeURIComponent(slug)}`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok) {
+      const parsed = z.object({ site: publishedSite }).safeParse(body);
+      return parsed.success ? ok(parsed.data.site) : err(SHARED_FAILED);
+    }
+    // By its code: a server from before the route answers a 404 of its own.
+    const code = (body as { error?: { code?: unknown } } | null)?.error?.code;
+    if (response.status === 404 && code === "SITE_NOT_FOUND") {
+      return err({ status: 404, code, message: "There's no canvas at this link. It may have been taken down." });
+    }
+    return err(SHARED_FAILED);
+  } catch {
+    return err({ status: 502, code: "SERVER_UNREACHABLE", message: UNREACHABLE.message });
+  }
+};
+
 // Best effort: ends a token's session on the server. Offline, the session
 // just expires there. better-auth refuses the request (415) without a JSON body.
 const revoke = async (value: string) => {

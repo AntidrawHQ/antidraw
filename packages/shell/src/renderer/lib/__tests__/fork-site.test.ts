@@ -28,7 +28,7 @@ const { forkSite } = await import("../api");
 
 test("cancelling a fork lets go of its stream, and ends its events", async () => {
   const cancel = new AbortController();
-  const events = forkSite("site-1", cancel.signal);
+  const events = forkSite({ id: "site-1", slug: "my-site" }, cancel.signal);
   const first = events.next();
   const call = h.calls.at(-1)!;
   call.onmessage({ data: JSON.stringify({ type: "status", status: "FETCHING_SOURCE" }) });
@@ -48,7 +48,7 @@ test("cancelling a fork lets go of its stream, and ends its events", async () =>
     ),
     letGo: call.signal.aborted,
   }).toEqual({
-    asked: { url: "antidraw://app/api/workspaces/fork", body: { siteId: "site-1" } },
+    asked: { url: "antidraw://app/api/workspaces/fork", body: { siteId: "site-1", slug: "my-site" } },
     seen: [{ type: "status", status: "FETCHING_SOURCE" }],
     ended: "AbortError",
     letGo: true,
@@ -59,6 +59,6 @@ test("a fork cancelled before it started never asks", async () => {
   const cancel = new AbortController();
   cancel.abort();
   const before = h.calls.length;
-  await expect(forkSite("site-1", cancel.signal).next()).rejects.toMatchObject({ name: "AbortError" });
+  await expect(forkSite({ id: "site-1", slug: "my-site" }, cancel.signal).next()).rejects.toMatchObject({ name: "AbortError" });
   expect(h.calls.length).toBe(before);
 });

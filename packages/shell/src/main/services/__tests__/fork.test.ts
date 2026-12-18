@@ -337,7 +337,7 @@ describe("forkSite", () => {
     const events: unknown[] = [];
     const { answer, canvas, ...options } = overrides;
     const run = forkSite<ForkedWorkspace>({
-      siteId: "site-1",
+      slug: "my-site",
       workspaceDir,
       sourceDir: path.join(workspaceDir, "source"),
       request: async (pathname, init) => {
@@ -367,6 +367,7 @@ describe("forkSite", () => {
 
   const forkable = (repo: { url: string }, commit: string, more: object = {}) =>
     Response.json({
+      id: "site-1",
       remote: repo.url,
       token,
       expiresAt: "2030-01-01T00:00:00.000Z",
@@ -444,7 +445,7 @@ describe("forkSite", () => {
           "workspace/source/src/Hero.tsx": "hero",
         },
         "requests": [
-          "POST /api/sites/site-1/fork",
+          "POST /api/shared/my-site/fork",
         ],
       }
     `);
@@ -469,7 +470,6 @@ describe("forkSite", () => {
     };
     expect({
       signedOut: await last(() => new Response(null, { status: 401 })),
-      off: await last(refused(403, "PUBLISH_DISABLED", "Publishing isn't available yet.")),
       gone: await last(refused(404, "SITE_NOT_FOUND", "No such site")),
       notKept: await last(
         refused(409, "NOT_FORKABLE", "This version's source wasn't kept. Publish the site again, then fork it."),
@@ -501,14 +501,6 @@ describe("forkSite", () => {
           "error": {
             "code": "NOT_FORKABLE",
             "message": "This version's source wasn't kept. Publish the site again, then fork it.",
-          },
-          "left": {},
-          "type": "error",
-        },
-        "off": {
-          "error": {
-            "code": "PUBLISH_DISABLED",
-            "message": "Publishing isn't available yet.",
           },
           "left": {},
           "type": "error",
@@ -578,7 +570,7 @@ describe("forkSite", () => {
           "installs": [],
           "left": {},
           "requests": [
-            "POST /api/sites/site-1/fork",
+            "POST /api/shared/my-site/fork",
           ],
         },
         "npm": {
@@ -617,7 +609,7 @@ describe("forkSite", () => {
           "installs": [],
           "left": {},
           "requests": [
-            "POST /api/sites/site-1/fork",
+            "POST /api/shared/my-site/fork",
           ],
         },
         "save": {
@@ -662,7 +654,7 @@ describe("forkSite", () => {
           ],
           "left": {},
           "requests": [
-            "POST /api/sites/site-1/fork",
+            "POST /api/shared/my-site/fork",
           ],
         },
       }

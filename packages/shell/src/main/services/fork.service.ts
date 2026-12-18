@@ -7,18 +7,19 @@ import { npmInstall } from "@/main/lib/package-manager";
 import { cloudFetch } from "@/main/services/account.service";
 import { forkSite, type ForkEvent } from "@/main/services/fork";
 
-// A fork of one of the account's published sites, as a new workspace on this
-// Mac (fork.ts), with the app's server, disk and database.
+// A fork of a published site, the account's own or one a link named, as a
+// new workspace on this Mac (fork.ts), with the app's server, disk and
+// database.
 
 export type ForkWorkspaceEvent = ForkEvent<Workspace>;
 
 /** The signal cancels it (fork.ts's `signal`). */
-export async function* forkPublishedSite(siteId: string, signal?: AbortSignal): AsyncGenerator<ForkWorkspaceEvent> {
+export async function* forkPublishedSite(slug: string, signal?: AbortSignal): AsyncGenerator<ForkWorkspaceEvent> {
   const id = crypto.randomUUID();
   // forkSite makes the workspace's folder, and the folder of workspaces with
   // it, where a failure is one it says.
   yield* forkSite<Workspace>({
-    siteId,
+    slug,
     signal,
     workspaceDir: getWorkspacePath(id),
     sourceDir: getWorkspaceSourcePath(id),

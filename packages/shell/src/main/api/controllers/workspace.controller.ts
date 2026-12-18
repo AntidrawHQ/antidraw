@@ -93,13 +93,14 @@ workspaceController.post(
   }
 );
 
-// A new workspace forked from one of the account's published sites
-// (main/services/fork.ts), saying how it's going as creating one does.
+// A new workspace forked from a published site, the account's own or one a
+// link named (main/services/fork.ts), saying how it's going as creating one
+// does. The slug is what it's forked by; the id is for the events.
 workspaceController.post(
   "/fork",
-  zValidator("json", z.object({ siteId: z.string().min(1) })),
+  zValidator("json", z.object({ siteId: z.string().min(1), slug: z.string().min(1) })),
   async (ctx) => {
-    const { siteId } = ctx.req.valid("json");
+    const { siteId, slug } = ctx.req.valid("json");
     const startedAt = Date.now();
     let step: string | null = null;
     track("workspace_fork_started", { site_id: siteId });
@@ -115,7 +116,7 @@ workspaceController.post(
       stream.onAbort(stop);
       ctx.req.raw.signal.addEventListener("abort", stop, { once: true });
       if (stream.aborted || ctx.req.raw.signal.aborted) stop();
-      for await (const event of forkPublishedSite(siteId, cancel.signal)) {
+      for await (const event of forkPublishedSite(slug, cancel.signal)) {
         if (event.type === "status") step = event.status;
         if (event.type === "done")
           track("workspace_fork_completed", {

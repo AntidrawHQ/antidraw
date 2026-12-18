@@ -7,12 +7,15 @@ import { useOutsideAgent } from "@/renderer/lib/outside-agent";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { Dashboard } from "@/renderer/dashboard/Dashboard";
 import { PublishedViewer } from "@/renderer/published/PublishedViewer";
+import { useOpenShared } from "@/renderer/published/open-shared";
 import { WorkspaceKeys } from "@/renderer/keys/WorkspaceKeys";
 
 const App = () => {
   useAutoSelectWorkspace();
   // What agents outside the app see of the canvas, and their asks of it.
   useOutsideAgent();
+  // A share page's Open in Antidraw: the site its link named, in the tab.
+  useOpenShared();
   // Held here rather than in the chat panel: the panel unmounts on gestures
   // that leave the conversation open.
   useConversationSubscription();

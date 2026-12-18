@@ -18,6 +18,8 @@ declare global {
       onOpenWorkspace: (callback: (workspaceId: string) => void) => () => void;
       /** In the main window: an outside agent's focus_component. */
       onFocusComponent: (callback: (name: string) => void) => () => void;
+      /** In the main window: the slug of a published site an Open in Antidraw link named. */
+      onOpenShared: (callback: (slug: string) => void) => () => void;
       getUpdateStatus: () => Promise<{ pendingVersion: string | null }>;
       installUpdate: () => Promise<void>;
       onUpdateDownloaded: (callback: (version: string) => void) => () => void;
