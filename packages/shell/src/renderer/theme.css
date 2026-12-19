@@ -122,6 +122,10 @@
   --ad-comment: #f5a623; /* comment pins */
   --ad-scroll: #525252;
   --ad-scroll-hover: #737373;
+  /* The tool rail's tool that's on (components/CanvasToolbar) */
+  --ad-tool-on-bg: rgba(255, 255, 255, 0.1);
+  --ad-tool-on-ring: rgba(255, 255, 255, 0.06);
+  --ad-tool-on-fg: rgba(255, 255, 255, 0.95);
 
   --ad-float-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --ad-popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.07);
@@ -239,6 +243,10 @@
   --ad-comment: #a86500; /* a pin's white number 4.6:1 */
   --ad-scroll: #c7c7c7;
   --ad-scroll-hover: #a3a3a3;
+  /* The tool on is the one blue, as Figma's */
+  --ad-tool-on-bg: #236cb6;
+  --ad-tool-on-ring: transparent;
+  --ad-tool-on-fg: #ffffff;
 
   --ad-float-shadow: 0 0 0.5px rgba(0, 0, 0, 0.18), 0 3px 8px rgba(0, 0, 0, 0.1),
     0 1px 3px rgba(0, 0, 0, 0.1);
