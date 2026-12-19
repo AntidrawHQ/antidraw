@@ -10,10 +10,11 @@ import { GoogleSignInButton } from "@/renderer/components/GoogleSignInButton";
 // browser (Cancel) → a brief Connected → the list. A failed sign-in keeps the
 // panel, with Try again.
 
-// The publish flow's colours: text, secondary text, and the error's.
-const TEXT = "#e0e0e0";
-const MUTED = "#9a9a9a";
-const ERROR_TEXT = "#b98785";
+// The publish flow's colours: text, secondary text, and the error's
+// (light-dark(light, dark), as publish/shared.tsx's C).
+const TEXT = "var(--ad-text-strong)";
+const MUTED = "var(--ad-text-dim)";
+const ERROR_TEXT = "light-dark(#cc3110, #b98785)";
 
 export type SignInState = "signedOut" | "waiting" | "error";
 
@@ -73,7 +74,7 @@ export const SignInPanel = ({
                 type="button"
                 onClick={onCancel}
                 disabled={linked}
-                className="cursor-pointer text-neutral-400 transition-colors hover:text-neutral-200 disabled:opacity-0"
+                className="cursor-pointer text-(--ad-text-4) transition-colors hover:text-(--ad-text-2) disabled:opacity-0"
               >
                 Cancel
               </button>

@@ -15,20 +15,22 @@ import { trackSetup, useSetupPlace, type Copied } from "./setup-analytics";
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 // Type: a title, a body and a meta size; nothing in between.
-export const TITLE = "text-[15px] font-semibold leading-5 tracking-[-0.01em] text-neutral-50";
-export const BODY = "text-[13px] leading-5 text-neutral-300";
-export const META = "text-[12px] leading-[18px] text-neutral-400";
+export const TITLE = "text-[15px] font-semibold leading-5 tracking-[-0.01em] text-(--ad-text-1)";
+export const BODY = "text-[13px] leading-5 text-(--ad-text-3)";
+export const META = "text-[12px] leading-[18px] text-(--ad-text-4)";
 
 // Surfaces: cards sit a step above the page, wells a step below the card.
 export const CARD =
-  "overflow-hidden rounded-[14px] border border-white/[0.08] bg-white/[0.035] shadow-[0_1px_2px_rgba(0,0,0,0.2)]";
-export const LINE = "border-white/[0.07]";
-export const WELL = "bg-black/[0.16]";
-export const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50";
+  "overflow-hidden rounded-[14px] border border-(--ad-hair-08) bg-white/[0.035] shadow-[0_1px_2px_rgba(0,0,0,0.2)] light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
+export const LINE = "border-(--ad-hair-07)";
+export const WELL = "bg-black/[0.16] light:bg-black/[0.04]";
+export const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50 light:focus-visible:outline-(--ad-focus)";
 
-const GREEN = "text-[#a9c3a4]";
-// A caution, not an alarm: the config was left as it was.
-const SAND = "#d6b98a";
+const GREEN = "text-[#a9c3a4] light:text-[#0C8344]";
+// A caution, not an alarm: the config was left as it was. Darker in Antidraw
+// Light, to read on white.
+const SAND = "text-[#d6b98a] light:text-[#9A6700]";
+const SAND_DOT = "bg-[#d6b98a] light:bg-[#9A6700]";
 
 /** An agent's mark; its corner radius follows its size. */
 export const Mark = ({ a, size = 20 }: { a: Agent; size?: number }) => (
@@ -39,7 +41,7 @@ export const Mark = ({ a, size = 20 }: { a: Agent; size?: number }) => (
       width: size,
       height: size,
       borderRadius: Math.round(size * 0.27),
-      boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.1)",
+      boxShadow: "inset 0 0 0 1px var(--ad-hair-10)",
     }}
   >
     {a.mark}
@@ -75,7 +77,8 @@ export const AddButton = ({
     aria-label={`Add to ${a.name}`}
     className={cx(
       "flex shrink-0 items-center gap-1.5 font-medium transition-[background-color,border-color,transform] active:scale-[0.98] disabled:active:scale-100",
-      "border border-white/[0.1] bg-white/[0.07] text-[12px] text-neutral-100 hover:border-white/[0.18] hover:bg-white/[0.11]",
+      "border border-(--ad-hair-10) bg-(--ad-w-07) text-[12px] text-(--ad-text-0) hover:border-white/[0.18] hover:bg-(--ad-w-11)",
+      "light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)] light:hover:border-black/[0.16]",
       size === "sm" && "h-7 rounded-[7px] px-2.5",
       size === "xs" && "h-6 rounded-[6px] px-2",
       FOCUS,
@@ -88,7 +91,7 @@ export const AddButton = ({
 
 /** In the button's place, for an agent whose config already has the server. */
 export const Added = () => (
-  <span className="flex h-7 shrink-0 items-center gap-1.5 text-[12px] font-medium text-neutral-300">
+  <span className="flex h-7 shrink-0 items-center gap-1.5 text-[12px] font-medium text-(--ad-text-3)">
     <Check className={cx("size-3.5", GREEN)} strokeWidth={2.5} />
     Added
   </span>
@@ -96,9 +99,9 @@ export const Added = () => (
 
 /** In the button's place, for an agent whose "Add" left its config as it was. */
 export const Failed = () => (
-  <span className="flex h-7 shrink-0 items-center gap-1.5 text-[12px] font-medium text-neutral-200">
+  <span className="flex h-7 shrink-0 items-center gap-1.5 text-[12px] font-medium text-(--ad-text-2)">
     <span className="grid size-3.5 place-items-center">
-      <span className="size-1.5 rounded-full" style={{ background: SAND }} />
+      <span className={cx("size-1.5 rounded-full", SAND_DOT)} />
     </span>
     Failed
   </span>
@@ -110,7 +113,7 @@ export const Failed = () => (
  */
 export const AddError = ({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) => (
   // META's size.
-  <p role="alert" className="mb-2 text-pretty text-[12px] leading-[18px]" style={{ color: SAND }}>
+  <p role="alert" className={cx("mb-2 text-pretty text-[12px] leading-[18px]", SAND)}>
     {children}
     {onRetry && (
       <>
@@ -120,6 +123,7 @@ export const AddError = ({ children, onRetry }: { children: ReactNode; onRetry?:
           onClick={onRetry}
           className={cx(
             "rounded-[4px] font-medium underline decoration-[#d6b98a]/40 underline-offset-[3px] transition-colors hover:decoration-[#d6b98a]",
+            "light:decoration-[#9A6700]/40 light:hover:decoration-[#9A6700]",
             FOCUS,
           )}
         >
@@ -165,7 +169,7 @@ const CopyIcon = ({ text, what }: { text: string; what: Copied }) => {
       title={copied ? "Copied" : "Copy"}
       className={cx(
         "grid size-7 shrink-0 place-items-center rounded-[6px] transition-colors",
-        copied ? GREEN : "text-neutral-400 hover:bg-white/[0.08] hover:text-neutral-100",
+        copied ? GREEN : "text-(--ad-text-4) hover:bg-(--ad-w-08) hover:text-(--ad-text-0)",
         FOCUS,
       )}
     >
@@ -174,7 +178,7 @@ const CopyIcon = ({ text, what }: { text: string; what: Copied }) => {
   );
 };
 
-const CODE = "rounded-[8px] bg-black/25 ring-1 ring-inset ring-white/[0.06]";
+const CODE = "rounded-[8px] bg-black/25 ring-1 ring-inset ring-(--ad-hair-06) light:bg-[#F5F5F5]";
 
 // A command's words, with "--" kept on the word after it: a wrapped line
 // starts with "-- <path>" instead of ending on a stray "--".
@@ -188,8 +192,8 @@ const words = (text: string) =>
 /** One command; a long one wraps between words, never inside one. */
 export const CodeLine = ({ text, what }: { text: string; what: Copied }) => (
   <div className={cx(CODE, "flex items-start gap-2 py-1 pl-3 pr-1")}>
-    <span className="select-none py-1 font-mono text-[12px] leading-5 text-neutral-500">$</span>
-    <code className="min-w-0 flex-1 py-1 font-mono text-[12px] leading-5 text-neutral-200">
+    <span className="select-none py-1 font-mono text-[12px] leading-5 text-(--ad-text-5)">$</span>
+    <code className="min-w-0 flex-1 py-1 font-mono text-[12px] leading-5 text-(--ad-text-2)">
       {words(text).map((w, k) => (
         <Fragment key={k}>
           {k > 0 && " "}
@@ -204,16 +208,16 @@ export const CodeLine = ({ text, what }: { text: string; what: Copied }) => (
 /** A few lines (a config, a prompt) under the name of where they go. */
 export const CodeBlock = ({ text, label, wrap, what }: { text: string; label: string; wrap?: boolean; what: Copied }) => (
   <div className={cx(CODE, "overflow-hidden")}>
-    <div className="flex items-center justify-between border-b border-white/[0.06] py-0.5 pl-3 pr-1">
-      <span className="truncate font-mono text-[11px] text-neutral-400">{label}</span>
+    <div className="flex items-center justify-between border-b border-(--ad-hair-06) py-0.5 pl-3 pr-1">
+      <span className="truncate font-mono text-[11px] text-(--ad-text-4)">{label}</span>
       <CopyIcon text={text} what={what} />
     </div>
     <pre
       className={cx(
-        "max-h-[176px] overflow-auto px-3 py-2.5 font-mono text-[12px] leading-[18px] text-neutral-200",
+        "max-h-[176px] overflow-auto px-3 py-2.5 font-mono text-[12px] leading-[18px] text-(--ad-text-2)",
         wrap ? "whitespace-pre-wrap" : "whitespace-pre",
       )}
-      style={{ scrollbarWidth: "thin", scrollbarColor: "#525252 transparent" }}
+      style={{ scrollbarWidth: "thin", scrollbarColor: "var(--ad-scroll) transparent" }}
     >
       {text}
     </pre>
@@ -248,12 +252,12 @@ export const ManualSteps = ({ id }: { id: AgentId }) => {
           // The agent's own install prompt, which main opens.
           onClick={() => void openInstallPrompt(id, source).then(setLinkError)}
           className={cx(
-            "mt-2.5 flex items-center gap-1 rounded-[4px] text-[12px] leading-[18px] text-neutral-300 underline decoration-white/20 underline-offset-[3px] transition-colors hover:text-neutral-50 hover:decoration-white/50",
+            "mt-2.5 flex items-center gap-1 rounded-[4px] text-[12px] leading-[18px] text-(--ad-text-3) underline decoration-(--ad-hair-20) underline-offset-[3px] transition-colors hover:text-(--ad-text-1) hover:decoration-(--ad-ink-50)",
             FOCUS,
           )}
         >
           Or install it from {i.app}
-          <ArrowUpRight className="size-3.5 text-neutral-500" />
+          <ArrowUpRight className="size-3.5 text-(--ad-text-5)" />
         </button>
         {linkError && (
           <div className="mt-2">
@@ -289,7 +293,7 @@ export const OtherSteps = () => {
             onClick={() => setTab(t.id)}
             className={cx(
               "h-6 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors",
-              tab === t.id ? "bg-white/[0.1] text-neutral-50" : "text-neutral-400 hover:text-neutral-200",
+              tab === t.id ? "bg-(--ad-w-10) text-(--ad-text-1)" : "text-(--ad-text-4) hover:text-(--ad-text-2)",
               FOCUS,
             )}
           >

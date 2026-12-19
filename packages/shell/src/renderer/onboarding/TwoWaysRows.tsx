@@ -32,7 +32,7 @@ import {
 } from "./McpParts";
 
 const Badge = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-[5px] bg-white/[0.08] px-1.5 text-[11px] font-medium leading-[18px] text-neutral-300">
+  <span className="rounded-[5px] bg-(--ad-w-08) px-1.5 text-[11px] font-medium leading-[18px] text-(--ad-text-3)">
     {children}
   </span>
 );
@@ -51,15 +51,15 @@ const ChatCard = () => (
           <Badge>Built in</Badge>
         </div>
         <p className={cx(BODY, "mt-1")}>Use your own Claude Code subscription with a built-in chat in your sidebar.</p>
-        <p className={cx(BODY, "text-neutral-400")}>
+        <p className={cx(BODY, "text-(--ad-text-4)")}>
           Nothing to set up. You'll find it in the sidebar when you open the workspace.
         </p>
         <div className={cx(META, "mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1")}>
           <span className="flex items-center gap-1.5">
-            <Info className="size-3.5 text-neutral-500" />
+            <Info className="size-3.5 text-(--ad-text-5)" />
             Needs Claude Code installed
           </span>
-          <span className="size-[3px] rounded-full bg-neutral-600" />
+          <span className="size-[3px] rounded-full bg-(--ad-text-6)" />
           <span>More agents coming soon</span>
         </div>
       </div>
@@ -83,13 +83,13 @@ const PopoverHeader = () => (
     {/* Overlapping by 3px: any more and each mark's ring cuts into the glyph before it. */}
     <div className="flex -space-x-[3px]">
       {(["claude", "codex", "cursor"] as const).map((id) => (
-        <AgentMark key={id} a={agent(id)} size={20} ring="#2c2c2c" />
+        <AgentMark key={id} a={agent(id)} size={20} ring="var(--ad-popover)" />
       ))}
     </div>
-    <h2 className="mt-2.5 text-[14px] font-medium leading-5 tracking-[-0.01em] text-neutral-50">
+    <h2 className="mt-2.5 text-[14px] font-medium leading-5 tracking-[-0.01em] text-(--ad-text-1)">
       Use the agents you already have
     </h2>
-    <p className="mt-0.5 text-balance text-[12.5px] leading-[18px] text-neutral-400">
+    <p className="mt-0.5 text-balance text-[12.5px] leading-[18px] text-(--ad-text-4)">
       Connect Claude Code, Codex or Cursor to this canvas over MCP.
     </p>
   </div>
@@ -98,8 +98,8 @@ const PopoverHeader = () => (
 /** The MCP card's tile, title and body. The body is balanced, so no word is left hanging. */
 const McpHeader = () => (
   <div className="flex items-start gap-3 p-4">
-    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-white/[0.06] ring-1 ring-inset ring-white/[0.08]">
-      <span className="font-mono text-[10px] font-semibold tracking-[0.04em] text-neutral-200">MCP</span>
+    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-(--ad-w-06) ring-1 ring-inset ring-(--ad-hair-08)">
+      <span className="font-mono text-[10px] font-semibold tracking-[0.04em] text-(--ad-text-2)">MCP</span>
     </span>
     <div className="min-w-0 flex-1">
       <h2 className={TITLE}>Set up the MCP server</h2>
@@ -139,7 +139,7 @@ const Row = ({
   compact?: boolean;
   source: SetupSource;
 }) => (
-  <li className={cx(LINE, "border-t transition-colors", open && "bg-black/[0.1]")}>
+  <li className={cx(LINE, "border-t transition-colors", open && "bg-black/[0.1] light:bg-black/[0.02]")}>
     <div className={cx("group relative flex items-center", compact ? "h-11 gap-2.5 px-3.5" : "h-[52px] gap-3 px-4")}>
       {/* The whole row opens it; "Add" sits above that. */}
       <button
@@ -147,16 +147,16 @@ const Row = ({
         onClick={onToggle}
         aria-expanded={open}
         aria-label={`${a.name}: set it up manually`}
-        className={cx("absolute inset-0 transition-colors hover:bg-white/[0.025]", FOCUS, "focus-visible:-outline-offset-2")}
+        className={cx("absolute inset-0 transition-colors hover:bg-(--ad-w-025)", FOCUS, "focus-visible:-outline-offset-2")}
       />
       {/* A slot as wide as the header's tile, so the names line up with the title above. */}
       <span className={cx("pointer-events-none grid shrink-0 place-items-center", compact ? "w-8" : "w-9")}>
         <Mark a={a} size={compact ? 20 : 24} />
       </span>
       <div className="pointer-events-none min-w-0 flex-1">
-        <div className={cx("text-[13px] font-medium text-neutral-50", compact ? "leading-4" : "leading-[18px]")}>{a.name}</div>
+        <div className={cx("text-[13px] font-medium text-(--ad-text-1)", compact ? "leading-4" : "leading-[18px]")}>{a.name}</div>
         {/* META a size down, written out: added to META, its size and leading lose to META's. */}
-        <div className={cx("truncate", compact ? "text-[11.5px] leading-4 text-neutral-400" : META)}>
+        <div className={cx("truncate", compact ? "text-[11.5px] leading-4 text-(--ad-text-4)" : META)}>
           <Config a={a} />
         </div>
       </div>
@@ -165,9 +165,9 @@ const Row = ({
       </div>
       <ChevronDown
         className={cx(
-          "pointer-events-none shrink-0 text-neutral-500 transition-[transform,color] duration-200 group-hover:text-neutral-300",
+          "pointer-events-none shrink-0 text-(--ad-text-5) transition-[transform,color] duration-200 group-hover:text-(--ad-text-3)",
           compact ? "size-3.5" : "size-4",
-          open && "rotate-180 text-neutral-300",
+          open && "rotate-180 text-(--ad-text-3)",
         )}
       />
     </div>
@@ -181,7 +181,7 @@ const Row = ({
             <OtherSteps />
           ) : (
             <>
-              <p className="mb-1.5 text-[12px] font-medium leading-4 text-neutral-300">Set it up manually</p>
+              <p className="mb-1.5 text-[12px] font-medium leading-4 text-(--ad-text-3)">Set it up manually</p>
               <ManualSteps id={a.id} />
             </>
           )}

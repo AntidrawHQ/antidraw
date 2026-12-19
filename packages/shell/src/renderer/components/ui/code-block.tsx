@@ -1,4 +1,5 @@
 import { cn } from "@/renderer/lib/utils"
+import { useTheme } from "@/renderer/lib/theme"
 import React, { useEffect, useState } from "react"
 import { codeToHtml } from "shiki"
 
@@ -25,6 +26,7 @@ function CodeBlock({ children, className, ...props }: CodeBlockProps) {
 export type CodeBlockCodeProps = {
   code: string
   language?: string
+  /** A Shiki theme; by default the app's: Houston on dark, GitHub Light on light. */
   theme?: string
   className?: string
 } & React.HTMLProps<HTMLDivElement>
@@ -32,10 +34,12 @@ export type CodeBlockCodeProps = {
 function CodeBlockCode({
   code,
   language = "tsx",
-  theme = "github-light",
+  theme: themeProp,
   className,
   ...props
 }: CodeBlockCodeProps) {
+  const appTheme = useTheme()
+  const theme = themeProp ?? (appTheme === "light" ? "github-light" : "houston")
   const [highlightedHtml, setHighlightedHtml] = useState<string | null>(null)
 
   useEffect(() => {

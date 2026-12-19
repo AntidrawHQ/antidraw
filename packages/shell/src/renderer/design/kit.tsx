@@ -1,8 +1,9 @@
 /**
  * The Design panel's fields, as the confirmed sidebar draws them (the
  * Antidraw workspace's Sidebar02Classic and its controls catalog): soft
- * dark fields on the panel, 28px tall, 6px corners, Geist Mono values, a
- * neutral accent and a sand dot for edits. Number fields scrub by their
+ * fields on the panel (dark grey; #F5F5F5 on Antidraw Light), 28px tall, 6px
+ * corners, Geist Mono values, a neutral accent and a sand dot for edits
+ * (Figma's purple on light). Number fields scrub by their
  * label, take typed maths (+8, *2) and step by 1 with ↑↓ (⇧ 10); `step`
  * is a finer one (letter spacing's 0.1). The dk- classes (fonts, scrubbing) are in
  * index.css.
@@ -25,23 +26,25 @@ import { rgba, type Align, type Sizing } from "@/shared/design";
 import { useKeyLayer } from "@/renderer/keys/react";
 
 // Neutral grays, as the app's own chrome (#2A2A2A panels, #333 lines,
-// white at 6% for a chip): no blue in them.
+// white at 6% for a chip): no blue in them. Inline styles, so a theme token
+// (theme.css) where one has the same dark value, and light-dark(light, dark)
+// for the rest: it follows the color-scheme theme.css sets with data-theme.
 export const T = {
-  divider: "#3A3A3A",
-  field: "#373737",
-  fieldHover: "#404040",
-  text: "#F2F2F2",
-  text2: "#A1A1A1",
-  text3: "#A3A3A3",
-  accent: "#E8E8E8",
-  accentSoft: "rgba(232,232,232,0.14)",
-  edited: "#D6C7A1",
-  popover: "#323232",
-  panel: "#2A2A2A",
+  divider: "light-dark(#E6E6E6, #3A3A3A)",
+  field: "var(--ad-field)",
+  fieldHover: "var(--ad-field-hover)",
+  text: "light-dark(#1E1E1E, #F2F2F2)",
+  text2: "light-dark(#5C5C5C, #A1A1A1)",
+  text3: "var(--ad-text-4)",
+  accent: "light-dark(#1E1E1E, #E8E8E8)",
+  accentSoft: "light-dark(rgba(0,0,0,0.08), rgba(232,232,232,0.14))",
+  edited: "var(--ad-edited)",
+  popover: "light-dark(#FFFFFF, #323232)",
+  panel: "var(--ad-chrome)",
 };
 
 const MONO = "dk-mono tabular-nums";
-const RING = "pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-inset ring-transparent group-focus-within/num:ring-[#E8E8E8]";
+const RING = "pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-inset ring-transparent group-focus-within/num:ring-(--ad-focus)";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const decimals = (step: number) => (step >= 1 ? 0 : (String(step).split(".")[1]?.length ?? 0));
@@ -144,7 +147,7 @@ export const Row = ({ label, children, className }: { label?: ReactNode; childre
 );
 
 export const Pop = ({ children, className, style, ref }: { children: ReactNode; className?: string; style?: CSSProperties; ref?: RefObject<HTMLDivElement | null> }) => (
-  <div ref={ref} className={cn("rounded-[10px] p-2", className)} style={{ background: T.popover, boxShadow: "0 12px 32px rgba(0,0,0,.45), 0 0 0 1px #454545", ...style }}>
+  <div ref={ref} className={cn("rounded-[10px] p-2 light:!shadow-(--ad-popover-shadow)", className)} style={{ background: T.popover, boxShadow: "0 12px 32px rgba(0,0,0,.45), 0 0 0 1px #454545", ...style }}>
     {children}
   </div>
 );
@@ -153,7 +156,7 @@ export const MenuItem = ({ children, on, onClick, right }: { children: ReactNode
   <button
     type="button"
     onClick={onClick}
-    className="flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[12px] hover:bg-white/[0.07]"
+    className="flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[12px] hover:bg-(--ad-w-07)"
     style={{ color: T.text }}
   >
     <span className="grid w-3 place-items-center">{on && <CheckIcon className="size-3" />}</span>
@@ -213,7 +216,7 @@ export const IconBtn = ({ children, tip, on, onClick, className }: { children: R
     aria-label={tip}
     aria-pressed={on}
     onClick={onClick}
-    className={cn("grid size-7 shrink-0 place-items-center rounded-[6px] transition-colors hover:bg-[#404040] [&_svg]:size-4", className)}
+    className={cn("grid size-7 shrink-0 place-items-center rounded-[6px] transition-colors hover:bg-(--ad-field-hover) [&_svg]:size-4", className)}
     style={on ? { background: T.accentSoft, color: T.accent } : { color: T.text2 }}
   >
     {children}
@@ -296,7 +299,7 @@ export const Num = ({
             put(cur + (e.key === "ArrowUp" ? 1 : -1) * step * (e.shiftKey ? 10 : 1));
           }
         }}
-        className={cn(MONO, "h-full w-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#a3a3a3]")}
+        className={cn(MONO, "h-full w-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-(--ad-text-4)")}
         style={{ color: T.text }}
       />
       {unit && (
@@ -359,8 +362,8 @@ export const Seg = <V extends string>({ options, value, onChange, className }: {
         aria-label={o.tip}
         aria-pressed={value === o.v}
         onClick={() => onChange(o.v)}
-        className={cn("grid min-w-0 flex-1 place-items-center rounded-[4px] px-1.5 text-[11.5px] transition-colors", value !== o.v && "hover:text-white")}
-        style={value === o.v ? { background: "#4A4A4A", color: T.text, boxShadow: "0 1px 2px rgba(0,0,0,.3)" } : { color: T.text2 }}
+        className={cn("grid min-w-0 flex-1 place-items-center rounded-[4px] px-1.5 text-[11.5px] transition-colors", value !== o.v && "hover:text-(--ad-ink)")}
+        style={value === o.v ? { background: "light-dark(#FFFFFF, #4A4A4A)", color: T.text, boxShadow: "0 0 0 0.5px light-dark(rgba(0,0,0,.12), transparent), 0 1px 2px light-dark(rgba(0,0,0,.1), rgba(0,0,0,.3))" } : { color: T.text2 }}
       >
         <span className="truncate">{o.label ?? o.v}</span>
       </button>
@@ -395,7 +398,7 @@ export const Select = <V extends string>({
           const i = options.indexOf(value) + (e.key === "ArrowDown" ? 1 : -1);
           onChange(options[clamp(i, 0, options.length - 1)]!);
         }}
-        className="flex h-7 w-full items-center gap-1.5 rounded-[6px] pl-2 pr-1.5 text-left text-[12px] hover:bg-[#404040] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#E8E8E8]"
+        className="flex h-7 w-full items-center gap-1.5 rounded-[6px] pl-2 pr-1.5 text-left text-[12px] hover:bg-(--ad-field-hover) focus-visible:outline focus-visible:outline-1 focus-visible:outline-(--ad-focus)"
         style={{ background: T.field, color: T.text }}
       >
         <span className="min-w-0 flex-1 truncate">{render ? render(value) : value}</span>
@@ -477,7 +480,7 @@ export const SizeField = ({
             type="button"
             title={`How the ${name} is set`}
             onClick={toggle}
-            className="flex h-full items-center gap-0.5 rounded-r-[6px] pl-1 pr-1.5 text-[11px] hover:bg-white/[0.05]"
+            className="flex h-full items-center gap-0.5 rounded-r-[6px] pl-1 pr-1.5 text-[11px] hover:bg-(--ad-w-05)"
             style={{ color: mode === "fixed" ? T.text3 : T.text2 }}
           >
             {mode !== "fixed" && (mode === "hug" ? "Hug" : "Fill")}
@@ -774,7 +777,7 @@ export const ColorRow = ({ hex, alpha, onChange, right }: { hex: string; alpha: 
             aria-label="Pick a colour"
             onClick={toggle}
             className="relative size-[18px] shrink-0 overflow-hidden rounded-[4px]"
-            style={{ background: checker, boxShadow: "inset 0 0 0 1px rgba(255,255,255,.1)" }}
+            style={{ background: checker, boxShadow: "inset 0 0 0 1px var(--ad-hair-10)" }}
           >
             <span className="absolute inset-0" style={{ background: rgba(hex, alpha) }} />
           </button>

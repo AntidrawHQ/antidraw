@@ -21,7 +21,7 @@ export const IconStrip = () => {
 
 
   return (
-    <div className={cn("w-12 shrink-0 bg-[#2A2A2A] flex flex-col items-stretch border-r border-[#333]", uiHidden && "hidden")}>
+    <div className={cn("w-12 shrink-0 bg-(--ad-chrome) flex flex-col items-stretch border-r border-(--ad-divider)", uiHidden && "hidden")}>
       {tabs.map((tab) => {
         const isActive = open && activeSidePanel === tab.id;
         return (
@@ -35,8 +35,8 @@ export const IconStrip = () => {
                 className={cn(
                   "h-12 flex items-center justify-center border-none cursor-pointer transition-colors",
                   isActive
-                    ? "bg-white/[0.1] text-neutral-50"
-                    : "bg-transparent text-neutral-400 hover:text-neutral-100 hover:bg-white/[0.06]"
+                    ? "bg-(--ad-w-10) text-(--ad-text-1)"
+                    : "bg-transparent text-(--ad-text-4) hover:text-(--ad-text-0) hover:bg-(--ad-w-06)"
                 )}
               >
                 <tab.icon className="w-[18px] h-[18px]" />

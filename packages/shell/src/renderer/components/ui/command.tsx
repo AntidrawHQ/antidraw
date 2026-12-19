@@ -24,7 +24,7 @@ function CommandInput({
     <CommandPrimitive.Input
       data-slot="command-input"
       className={cn(
-        "flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-neutral-200 placeholder:text-neutral-400",
+        "flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-(--ad-text-2) placeholder:text-(--ad-text-4)",
         className
       )}
       {...props}
@@ -52,7 +52,7 @@ function CommandEmpty({
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className={cn("py-6 text-center text-[12px] text-neutral-400", className)}
+      className={cn("py-6 text-center text-[12px] text-(--ad-text-4)", className)}
       {...props}
     />
   )
@@ -66,7 +66,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "cursor-pointer rounded-xl bg-transparent hover:bg-white/[0.06] data-[selected=true]:bg-white/[0.06]",
+        "cursor-pointer rounded-xl bg-transparent hover:bg-(--ad-w-06) data-[selected=true]:bg-(--ad-w-06)",
         className
       )}
       {...props}
@@ -81,7 +81,7 @@ function CommandSeparator({
   return (
     <CommandPrimitive.Separator
       data-slot="command-separator"
-      className={cn("border-t border-[#2d2d2d]", className)}
+      className={cn("border-t border-[#2d2d2d] light:border-(--ad-line)", className)}
       {...props}
     />
   )

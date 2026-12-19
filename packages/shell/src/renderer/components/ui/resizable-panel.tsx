@@ -57,7 +57,7 @@ export const ResizablePanel = ({
       <div
         ref={handleRef}
         onMouseDown={handleResizeStart}
-        className="absolute top-0 right-0 w-1 h-full z-10 cursor-col-resize transition-colors hover:bg-[#2d2d2d]"
+        className="absolute top-0 right-0 w-1 h-full z-10 cursor-col-resize transition-colors hover:bg-[#2d2d2d] light:hover:bg-[#E6E6E6]"
       />
 
       {children}

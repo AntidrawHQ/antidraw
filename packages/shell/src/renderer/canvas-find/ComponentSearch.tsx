@@ -42,6 +42,8 @@
  *            idle icon #a3a3a3 · hover bg white/3% ·
  *            current bg white/6%, icon #e0e0e0
  *   font     Geist
+ *   (Dark's. In light, theme.css's tokens for the same: a white card with
+ *   --ad-popover-shadow, #1e1e1e and #5c5c5c type, a #E6E6E6 divider.)
  */
 import { Blocks, Search, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -97,7 +99,7 @@ function Name({ text, idx }: { text: string; idx: number[] }) {
   return (
     <>
       {runs.map((r, i) => (
-        <span key={i} className={r.on ? "text-[#f5f5f5]" : "text-[#a3a3a3]"}>
+        <span key={i} className={r.on ? "text-(--ad-text-0)" : "text-(--ad-text-4)"}>
           {r.s}
         </span>
       ))}
@@ -171,8 +173,9 @@ export function ComponentSearch({
 
   return (
     <div
-      className="w-[280px] overflow-hidden rounded-[10px] bg-[#2c2c2c]"
-      style={{ boxShadow: SHADOW }}
+      // In light, the popover's shadow: --find-shadow is set in light only.
+      className="w-[280px] overflow-hidden rounded-[10px] bg-(--ad-popover) light:[--find-shadow:var(--ad-popover-shadow)]"
+      style={{ boxShadow: `var(--find-shadow, ${SHADOW})` }}
       // A press on a row, ×, or the card around them leaves the focus in the
       // field (and Tab does, and they're out of the tab order): a focused row
       // would hand Esc, Backspace and letters to the canvas.
@@ -181,7 +184,7 @@ export function ComponentSearch({
       }}
     >
       <div className="flex h-[32px] items-center gap-2 pr-1 pl-2.5">
-        <Search className="size-3.5 shrink-0 text-[#a3a3a3]" />
+        <Search className="size-3.5 shrink-0 text-(--ad-text-4)" />
         <input
           ref={input}
           value={q}
@@ -191,13 +194,13 @@ export function ComponentSearch({
           }}
           onKeyDown={onKey}
           placeholder="Find a component"
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-[#e0e0e0] outline-none placeholder:text-[#a3a3a3]"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-(--ad-text-strong) outline-none placeholder:text-(--ad-text-4)"
         />
         <button
           aria-label="Close"
           tabIndex={-1}
           onClick={onClose}
-          className="grid size-[24px] shrink-0 place-items-center rounded-[6px] text-[#a3a3a3] hover:bg-[#373737] hover:text-[#e0e0e0]"
+          className="grid size-[24px] shrink-0 place-items-center rounded-[6px] text-(--ad-text-4) hover:bg-(--ad-field) hover:text-(--ad-text-strong)"
         >
           <X className="size-3" strokeWidth={1.8} />
         </button>
@@ -205,7 +208,7 @@ export function ComponentSearch({
 
       {hits.length > 0 && (
         <>
-          <div className="h-[0.5px] bg-[#373737]" />
+          <div className="h-[0.5px] bg-[#373737] light:bg-[#E6E6E6]" />
           <div ref={list} className="max-h-[232px] overflow-y-auto p-1">
             {hits.map((h, i) => {
               const on = i === cur
@@ -215,9 +218,9 @@ export function ComponentSearch({
                   data-i={i}
                   tabIndex={-1}
                   onClick={() => go(i)}
-                  className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[13px] ${on ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"}`}
+                  className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[13px] ${on ? "bg-(--ad-w-06)" : "hover:bg-(--ad-w-03)"}`}
                 >
-                  <Blocks className={`size-3.5 shrink-0 ${on ? "text-[#e0e0e0]" : "text-[#a3a3a3]"}`} />
+                  <Blocks className={`size-3.5 shrink-0 ${on ? "text-(--ad-text-strong)" : "text-(--ad-text-4)"}`} />
                   <span className="min-w-0 flex-1 truncate">
                     <Name text={h.name} idx={h.idx} />
                   </span>

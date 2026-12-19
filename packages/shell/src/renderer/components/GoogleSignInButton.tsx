@@ -9,6 +9,9 @@ import { cn } from "@/renderer/lib/utils";
 //
 // Inactive is aria-disabled, not disabled: a click does nothing, and keyboard
 // focus stays on it, as the popover traps focus and gives it back here.
+//
+// In Antidraw Light it's Google's light button: white, a #747775 hairline,
+// #1F1F1F text, and an 8% grey over it on hover.
 
 // The publish flow's done green.
 const DONE = "#86D8A6";
@@ -47,6 +50,7 @@ export const GoogleSignInButton = forwardRef<
       aria-disabled={off || undefined}
       className={cn(
         "flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#e0e0e0] text-[12.5px] font-medium text-neutral-900 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 aria-disabled:cursor-default aria-disabled:hover:bg-[#e0e0e0]",
+        "light:border light:border-[#747775] light:bg-white light:text-[#1F1F1F] light:hover:bg-[#EEEEEE] light:focus-visible:outline-(--ad-focus) light:aria-disabled:hover:bg-white",
         className,
       )}
     >

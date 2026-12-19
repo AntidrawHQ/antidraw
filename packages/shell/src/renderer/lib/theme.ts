@@ -35,9 +35,10 @@ const apply = () => {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.classList.toggle("dark", theme === "dark");
-  // The window's own: its background before a page paints, and the native
-  // parts (main.ts).
-  window.electronAPI?.setThemeSource?.(source);
+  // For main: the windows' background before a page paints (main/lib/theme.ts).
+  // Not on the share page (packages/share-page), which renders the canvas
+  // without the app's preload or its typings.
+  (window as { electronAPI?: { setThemeSource?: (s: ThemeSource) => void } }).electronAPI?.setThemeSource?.(source);
   listeners.forEach((l) => l());
 };
 

@@ -58,7 +58,7 @@ const SiteThumb = ({ site, className }: { site: PublishedSite; className: string
   const [failed, setFailed] = useState<string>();
   const showing = failed === src ? loaded : src;
   return (
-    <div className={cn(className, "relative overflow-hidden bg-[#282828]")}>
+    <div className={cn(className, "relative overflow-hidden bg-(--ad-canvas)")}>
       {showing && (
         <img
           src={showing}
@@ -99,7 +99,7 @@ export const PublishedRows = ({ items, onOpen, onFork }: Props) => {
             // Its own Enter, not its Fork's.
             onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen(site)}
             className={cn(
-              "group -mx-2 grid scroll-mt-9 scroll-mb-2 cursor-default items-center gap-4 rounded-[10px] px-2 py-1.5 outline-none hover:bg-[#313131] focus-visible:bg-[#313131]",
+              "group -mx-2 grid scroll-mt-9 scroll-mb-2 cursor-default items-center gap-4 rounded-[10px] px-2 py-1.5 outline-none hover:bg-(--ad-tab-hover) focus-visible:bg-(--ad-tab-hover)",
               COLS,
             )}
           >
@@ -135,7 +135,7 @@ export const PublishedCards = ({ items, onOpen, onFork }: Props) => {
           onFocus={() => setLast(site.id)}
           onClick={() => onOpen(site)}
           onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen(site)}
-          className={cn(CARD, "hover:bg-[#313131]")}
+          className={cn(CARD, "hover:bg-(--ad-tab-hover)")}
         >
           <div role="gridcell">
             <SiteThumb site={site} className={CARD_THUMB} />

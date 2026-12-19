@@ -3,7 +3,7 @@
  * change list, Reset and Apply, the thing you can't miss while there are
  * edits to apply. A contextual save bar, as Shopify's "Unsaved changes ·
  * Discard · Save" and the flat pills on Runway's and Weavy's canvases: the
- * tool rail's surface and shadow (#262626, hairline), no glow or coloured
+ * tool rail's surface and shadow (--ad-float, hairline), no glow or coloured
  * rim; Reset quiet grey, Apply solid in the brand's ocean blue (app icon).
  *   edits    N changes on M elements; the list under the count, each with
  *            its own undo; Reset; Apply (to the open chat)
@@ -26,9 +26,9 @@ import { changesOf } from "@/shared/design";
 import { MONO } from "./dial";
 import { useDesign, useNotShowing, type ElementChange } from "./use-design";
 
-const OCEAN = "#236CB6"; // app icon, deep blue
+const OCEAN = "var(--ad-ocean)"; // app icon, deep blue (#236CB6)
 // The tool rail's (components/CanvasToolbar).
-const RAIL = { background: "#262626", boxShadow: "0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.06)" };
+const RAIL = { background: "var(--ad-float)", boxShadow: "var(--ad-float-shadow)" };
 
 const ChangeList = ({ changes, gone, revert }: { changes: ElementChange[]; gone: Set<number>; revert: (c: ElementChange) => void }) => {
   const byEl = [...new Set(changes.map((c) => c.edit))].map((edit) => [edit, changes.filter((c) => c.edit === edit)] as const);
@@ -37,23 +37,23 @@ const ChangeList = ({ changes, gone, revert }: { changes: ElementChange[]; gone:
       {byEl.map(([edit, cs]) => (
         <div key={edit.id} className="flex flex-col">
           <span className="flex items-center gap-1.5 px-2 py-0.5">
-            <span className={cn(MONO, "min-w-0 truncate text-[11px] text-white/55")} title={`${edit.componentName} · ${edit.name}`}>
+            <span className={cn(MONO, "min-w-0 truncate text-[11px] text-(--ad-ink-55)")} title={`${edit.componentName} · ${edit.name}`}>
               {edit.name}
             </span>
-            {gone.has(edit.id) && <span className="shrink-0 text-[11px] text-[#fbbf24]/80">Not on the page</span>}
+            {gone.has(edit.id) && <span className="shrink-0 text-[11px] text-(--ad-warning)/80 light:text-(--ad-warning)">Not on the page</span>}
           </span>
           {cs.map((c) => (
-            <div key={c.group.key} className="group flex h-7 items-center gap-2 rounded-md px-2 hover:bg-white/[0.05]">
-              <span className="shrink-0 text-[12.5px] font-medium text-white/75">{c.group.label}</span>
-              <span className={cn(MONO, "min-w-0 flex-1 truncate text-right text-[11.5px] text-white/55")} title={`${c.from} → ${c.to}`}>
-                {c.from} → <span className="text-white/85">{c.to}</span>
+            <div key={c.group.key} className="group flex h-7 items-center gap-2 rounded-md px-2 hover:bg-(--ad-w-05)">
+              <span className="shrink-0 text-[12.5px] font-medium text-(--ad-ink-75)">{c.group.label}</span>
+              <span className={cn(MONO, "min-w-0 flex-1 truncate text-right text-[11.5px] text-(--ad-ink-55)")} title={`${c.from} → ${c.to}`}>
+                {c.from} → <span className="text-(--ad-ink-85)">{c.to}</span>
               </span>
               <button
                 type="button"
                 aria-label={`Undo ${c.group.label}`}
                 title="Undo this change"
                 onClick={() => revert(c)}
-                className="grid size-5 shrink-0 cursor-pointer place-items-center rounded opacity-0 hover:bg-white/10 text-white/50 group-hover:opacity-100"
+                className="grid size-5 shrink-0 cursor-pointer place-items-center rounded opacity-0 hover:bg-(--ad-w-10) text-(--ad-ink-50) group-hover:opacity-100"
               >
                 <X className="size-3" />
               </button>
@@ -66,7 +66,7 @@ const ChangeList = ({ changes, gone, revert }: { changes: ElementChange[]; gone:
 };
 
 const Spin = () => (
-  <svg width={14} height={14} viewBox="0 0 24 24" fill="none" className="shrink-0 animate-spin text-white/60" style={{ animationDuration: "1.1s" }}>
+  <svg width={14} height={14} viewBox="0 0 24 24" fill="none" className="shrink-0 animate-spin text-(--ad-ink-60)" style={{ animationDuration: "1.1s" }}>
     <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".2" strokeWidth="2.5" />
     <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
   </svg>
@@ -110,18 +110,18 @@ export const EditBar = () => {
     <div
       ref={ref}
       onClick={(e) => e.stopPropagation()}
-      className="pointer-events-none absolute left-1/2 top-3 z-40 flex -translate-x-1/2 flex-col items-center gap-1.5 text-white"
+      className="pointer-events-none absolute left-1/2 top-3 z-40 flex -translate-x-1/2 flex-col items-center gap-1.5 text-(--ad-ink)"
     >
       <AnimatePresence initial={false}>
         {(n > 0 || tool === "inspect") && (
           <motion.div key="edits" {...enter} className="pointer-events-auto relative">
             <div className="flex h-10 items-center gap-1 rounded-[12px] p-1 pl-3" style={RAIL}>
-              <SquareDashedMousePointer className="size-4 shrink-0 text-white/55" strokeWidth={1.75} />
+              <SquareDashedMousePointer className="size-4 shrink-0 text-(--ad-ink-55)" strokeWidth={1.75} />
               {/* The mode's name: what Inspect is for. */}
-              <span className="ml-2 whitespace-nowrap text-[13px] font-medium text-white/90">Precise edits</span>
-              <span className="ml-1.5 h-4 w-px bg-white/10" />
+              <span className="ml-2 whitespace-nowrap text-[13px] font-medium text-(--ad-ink-90)">Precise edits</span>
+              <span className="ml-1.5 h-4 w-px bg-(--ad-hair-10)" />
               {n === 0 ? (
-                <span className="ml-0.5 whitespace-nowrap px-2 text-[13px] text-white/55">No changes yet</span>
+                <span className="ml-0.5 whitespace-nowrap px-2 text-[13px] text-(--ad-ink-55)">No changes yet</span>
               ) : (
                 <button
                   type="button"
@@ -129,15 +129,15 @@ export const EditBar = () => {
                   aria-expanded={open}
                   title="See the changes"
                   className={cn(
-                    "ml-0.5 flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-[13px] text-white/85 transition-colors hover:bg-white/[0.06]",
-                    open && "bg-white/[0.06]",
+                    "ml-0.5 flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-[13px] text-(--ad-ink-85) transition-colors hover:bg-(--ad-w-06)",
+                    open && "bg-(--ad-w-06)",
                   )}
                 >
                   <span>
                     <span className={cn(MONO, "text-[12.5px]")}>{n}</span> unsaved {n === 1 ? "change" : "changes"}
-                    {elements > 1 && <span className="text-white/55"> on {elements} elements</span>}
+                    {elements > 1 && <span className="text-(--ad-ink-55)"> on {elements} elements</span>}
                   </span>
-                  <ChevronDown className={cn("size-3.5 text-white/45 transition-transform", open && "rotate-180")} />
+                  <ChevronDown className={cn("size-3.5 text-(--ad-ink-45) transition-transform", open && "rotate-180")} />
                 </button>
               )}
               <span className="w-3" />
@@ -146,7 +146,7 @@ export const EditBar = () => {
                 onClick={d.reset}
                 disabled={n === 0}
                 title="Undo every change"
-                className="flex h-8 cursor-pointer items-center rounded-[8px] bg-white/[0.07] px-3 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/[0.11] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white/[0.07]"
+                className="flex h-8 cursor-pointer items-center rounded-[8px] bg-(--ad-w-07) px-3 text-[13px] font-medium text-(--ad-ink-80) transition-colors hover:bg-(--ad-w-11) hover:text-(--ad-ink) disabled:cursor-default disabled:opacity-40 disabled:hover:bg-(--ad-w-07)"
               >
                 Reset
               </button>
@@ -168,10 +168,10 @@ export const EditBar = () => {
                 <span
                   id="apply-why"
                   role="tooltip"
-                  className="pointer-events-none absolute right-0 top-[calc(100%+10px)] z-20 w-[248px] translate-y-1 rounded-[10px] px-3 py-2.5 text-[12px] leading-[17px] text-white/70 opacity-0 transition-[opacity,transform] delay-0 duration-150 group-hover/apply:translate-y-0 group-hover/apply:opacity-100 group-hover/apply:delay-300"
+                  className="pointer-events-none absolute right-0 top-[calc(100%+10px)] z-20 w-[248px] translate-y-1 rounded-[10px] px-3 py-2.5 text-[12px] leading-[17px] text-(--ad-ink-70) opacity-0 transition-[opacity,transform] delay-0 duration-150 group-hover/apply:translate-y-0 group-hover/apply:opacity-100 group-hover/apply:delay-300"
                   style={RAIL}
                 >
-                  <span className="mb-1 block text-[12.5px] font-medium text-white/90">Your edits are a preview</span>
+                  <span className="mb-1 block text-[12.5px] font-medium text-(--ad-ink-90)">Your edits are a preview</span>
                   Nothing in your code has changed yet. Apply sends these changes to the agent, which writes them into the component.
                 </span>
               </span>
@@ -196,16 +196,16 @@ export const EditBar = () => {
           <motion.div
             key="missing"
             {...enter}
-            className="pointer-events-auto flex h-9 items-center gap-2.5 rounded-[10px] pl-3 pr-1.5 text-[12.5px] text-white/75"
+            className="pointer-events-auto flex h-9 items-center gap-2.5 rounded-[10px] pl-3 pr-1.5 text-[12.5px] text-(--ad-ink-75)"
             style={RAIL}
           >
-            <span className="size-1.5 shrink-0 rounded-full bg-[#fbbf24]/80" />
+            <span className="size-1.5 shrink-0 rounded-full bg-(--ad-warning)/80" />
             <span className="whitespace-nowrap">{notShowing(goneChanges, [...new Set(gone.map((e) => e.componentName))])}</span>
             <button
               type="button"
               onClick={() => d.revertEdits(gone)}
               title="Undo the changes that aren't showing"
-              className="flex h-6 shrink-0 cursor-pointer items-center rounded-md bg-white/[0.07] px-2 text-[11.5px] font-medium text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white"
+              className="flex h-6 shrink-0 cursor-pointer items-center rounded-md bg-(--ad-w-07) px-2 text-[11.5px] font-medium text-(--ad-ink-70) transition-colors hover:bg-(--ad-w-12) hover:text-(--ad-ink)"
             >
               {goneChanges === 1 ? "Remove it" : "Remove them"}
             </button>
@@ -218,13 +218,13 @@ export const EditBar = () => {
             <motion.div
               key={a.id}
               {...enter}
-              className="pointer-events-auto flex h-9 items-center gap-2.5 rounded-[10px] pl-3 pr-1.5 text-[12.5px] text-white/75"
+              className="pointer-events-auto flex h-9 items-center gap-2.5 rounded-[10px] pl-3 pr-1.5 text-[12.5px] text-(--ad-ink-75)"
               style={RAIL}
             >
               <Spin />
               <span className="whitespace-nowrap">
                 The agent is applying {count} {count === 1 ? "change" : "changes"}
-                {els > 1 && <span className="text-white/55"> on {els} elements</span>}…
+                {els > 1 && <span className="text-(--ad-ink-55)"> on {els} elements</span>}…
               </span>
               {/* Not before the API has the set: only its number can let it go. */}
               <button
@@ -233,7 +233,7 @@ export const EditBar = () => {
                 disabled={a.id < 0}
                 title="Stop previewing them"
                 aria-label="Stop previewing them"
-                className="grid size-6 cursor-pointer place-items-center rounded-md text-white/45 hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                className="grid size-6 cursor-pointer place-items-center rounded-md text-(--ad-ink-45) hover:bg-(--ad-w-08) hover:text-(--ad-ink) disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <X className="size-3.5" />
               </button>

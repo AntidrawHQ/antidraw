@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUp, Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/renderer/lib/utils";
+import { useTheme } from "@/renderer/lib/theme";
 import type { ToolPart } from "@/renderer/components/ui/tool";
 import { Tool } from "@/renderer/components/ui/tool";
 import {
@@ -101,28 +102,31 @@ const deniedAs = (errorText = ""): Phase => {
 
 /* ── Look ──────────────────────────────────────────────────────────────── */
 
-const BOX = "relative flex flex-col gap-0.5 rounded-md border border-white/[0.05] p-1.5 outline-none";
-const CHIP = "shrink-0 rounded-sm bg-white/[0.06] px-1.5 py-px text-[11px] text-neutral-400";
+const BOX = "relative flex flex-col gap-0.5 rounded-md border border-(--ad-hair-05) p-1.5 outline-none";
+const CHIP = "shrink-0 rounded-sm bg-(--ad-w-06) px-1.5 py-px text-[11px] text-(--ad-text-4)";
 
 // Also the canvas comments' list (comments/CommentFlow), at its own radius.
-export const Beam = ({ active, radius = 6, children }: { active: boolean; radius?: number; children: ReactNode }) => (
-  <BorderBeam
-    size="sm"
-    colorVariant="mono"
-    theme="dark"
-    borderRadius={radius}
-    duration={3}
-    strength={1}
-    glowSize={0.7}
-    brightness={1.6}
-    saturation={3}
-    hueRange={10}
-    active={active}
-    style={{ "--beam-hue-base": "19deg" } as CSSProperties}
-  >
-    {children}
-  </BorderBeam>
-);
+export const Beam = ({ active, radius = 6, children }: { active: boolean; radius?: number; children: ReactNode }) => {
+  const theme = useTheme();
+  return (
+    <BorderBeam
+      size="sm"
+      colorVariant="mono"
+      theme={theme}
+      borderRadius={radius}
+      duration={3}
+      strength={1}
+      glowSize={0.7}
+      brightness={1.6}
+      saturation={3}
+      hueRange={10}
+      active={active}
+      style={{ "--beam-hue-base": "19deg" } as CSSProperties}
+    >
+      {children}
+    </BorderBeam>
+  );
+};
 
 const Spinner = () => (
   <svg width={14} height={14} viewBox="0 0 24 24" fill="none" className="animate-spin">
@@ -135,14 +139,16 @@ const Box = ({ on }: { on: boolean }) => (
   <span
     className={cn(
       "grid size-3.5 shrink-0 place-items-center self-center rounded-[3px] border",
-      on ? "border-neutral-100 bg-neutral-100 text-neutral-900" : "border-neutral-500",
+      on
+        ? "border-neutral-100 bg-neutral-100 text-neutral-900 light:border-(--ad-primary) light:bg-(--ad-primary) light:text-(--ad-primary-fg)"
+        : "border-(--ad-text-5)",
     )}
   >
     {on && <Check className="size-2.5" strokeWidth={3} />}
   </span>
 );
 
-const Caret = () => <span className="ml-px inline-block h-[13px] w-[6px] translate-y-[2px] animate-pulse bg-neutral-400" />;
+const Caret = () => <span className="ml-px inline-block h-[13px] w-[6px] translate-y-[2px] animate-pulse bg-(--ad-text-4)" />;
 
 /* ── Open card: arriving, ready, waiting, busy ─────────────────────────── */
 
@@ -243,33 +249,33 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
                   onClick={() => moveTo(i)}
                   className={cn(
                     "flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-px text-[11px] disabled:cursor-default",
-                    i === step ? "bg-white/[0.1] text-neutral-100" : done(x) ? "text-neutral-400 hover:text-neutral-200" : "text-neutral-400 hover:text-neutral-300",
+                    i === step ? "bg-(--ad-w-10) text-(--ad-text-0)" : done(x) ? "text-(--ad-text-4) hover:text-(--ad-text-2)" : "text-(--ad-text-4) hover:text-(--ad-text-3)",
                   )}
                 >
                   {done(x) && i !== step && <Check className="size-3" />}
                   {x.header || `Question ${i + 1}`}
                 </button>
               ))}
-              <span className="ml-1 text-[11px] text-neutral-400">
+              <span className="ml-1 text-[11px] text-(--ad-text-4)">
                 {step + 1} of {qs.length}
               </span>
             </div>
           ) : (
             <>
               {q.header && <span className={CHIP}>{q.header}</span>}
-              <span className="flex-1 text-[12px] text-neutral-400">{status}</span>
+              <span className="flex-1 text-[12px] text-(--ad-text-4)">{status}</span>
             </>
           )}
           {OPEN.includes(phase) && (
-            <button type="button" disabled={phase === "busy"} onClick={onSkip} className="cursor-pointer text-[12px] text-neutral-400 hover:text-neutral-200 disabled:cursor-default disabled:opacity-50">
+            <button type="button" disabled={phase === "busy"} onClick={onSkip} className="cursor-pointer text-[12px] text-(--ad-text-4) hover:text-(--ad-text-2) disabled:cursor-default disabled:opacity-50">
               Skip
             </button>
           )}
         </div>
-        <p className="m-0 text-[13px] text-neutral-100">
+        <p className="m-0 text-[13px] text-(--ad-text-0)">
           {q.question}
           {phase === "arriving" && q.options.length === 0 && <Caret />}
-          {q.multiSelect && phase !== "arriving" && <span className="ml-1.5 text-[12px] text-neutral-400">Choose any</span>}
+          {q.multiSelect && phase !== "arriving" && <span className="ml-1.5 text-[12px] text-(--ad-text-4)">Choose any</span>}
         </p>
       </div>
 
@@ -289,27 +295,27 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
             onClick={() => choose(o.label)}
             className={cn(
               "group flex cursor-pointer items-baseline gap-2 rounded px-1.5 py-1.5 text-left disabled:cursor-default",
-              on ? "bg-white/[0.06]" : "enabled:hover:bg-white/[0.03]",
+              on ? "bg-(--ad-w-06)" : "enabled:hover:bg-(--ad-w-03)",
             )}
           >
             {q.multiSelect && <Box on={on} />}
-            <span className={cn("shrink-0 text-[13px]", on ? "text-neutral-100" : "text-neutral-300")}>{bare(o.label)}</span>
-            {reco && <span className={cn("shrink-0 self-center rounded-sm bg-white/[0.07] px-1 py-px text-[10.5px] leading-none", on ? "text-neutral-300" : "text-neutral-400")}>Recommended</span>}
-            <span className="min-w-0 truncate text-[12px] text-neutral-400">
+            <span className={cn("shrink-0 text-[13px]", on ? "text-(--ad-text-0)" : "text-(--ad-text-3)")}>{bare(o.label)}</span>
+            {reco && <span className={cn("shrink-0 self-center rounded-sm bg-(--ad-w-07) px-1 py-px text-[10.5px] leading-none", on ? "text-(--ad-text-3)" : "text-(--ad-text-4)")}>Recommended</span>}
+            <span className="min-w-0 truncate text-[12px] text-(--ad-text-4)">
               {o.description}
               {phase === "arriving" && i === q.options.length - 1 && <Caret />}
             </span>
-            {interactive && <span className="ml-auto shrink-0 font-mono text-[10.5px] text-neutral-600 opacity-0 group-hover:opacity-100">{i + 1}</span>}
+            {interactive && <span className="ml-auto shrink-0 font-mono text-[10.5px] text-(--ad-text-6) light:text-(--ad-text-5) opacity-0 group-hover:opacity-100">{i + 1}</span>}
           </button>
         );
       })}
 
       {preview && (
-        <pre className="mx-1.5 my-1 overflow-x-auto rounded bg-black/25 p-2 font-mono text-[11px] leading-[1.6] text-neutral-300">{preview}</pre>
+        <pre className="mx-1.5 my-1 overflow-x-auto rounded bg-black/25 light:bg-(--ad-w-05) p-2 font-mono text-[11px] leading-[1.6] text-(--ad-text-3)">{preview}</pre>
       )}
 
       {phase !== "arriving" && (
-        <div className={cn("mt-0.5 flex items-center gap-1.5 rounded py-1 pl-1.5 pr-1", c.otherOn ? "bg-white/[0.06]" : "focus-within:bg-white/[0.03]")}>
+        <div className={cn("mt-0.5 flex items-center gap-1.5 rounded py-1 pl-1.5 pr-1", c.otherOn ? "bg-(--ad-w-06)" : "focus-within:bg-(--ad-w-03)")}>
           {q.multiSelect && <Box on={c.otherOn} />}
           <input
             aria-label={`Other answer: ${q.question}`}
@@ -318,7 +324,7 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
             onClick={() => setChoice(q, clickOther(q, c))}
             onChange={(e) => setChoice(q, typeOther(q, c, e.target.value))}
             placeholder={q.multiSelect ? "Add your own…" : "Or type your own answer…"}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-100 outline-none placeholder:text-neutral-400 disabled:cursor-default"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-(--ad-text-0) outline-none placeholder:text-(--ad-text-4) disabled:cursor-default"
           />
           {OPEN.includes(phase) && (
             <button
@@ -326,7 +332,7 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
               disabled={!interactive || !canGo}
               onClick={go}
               title={last ? "Send answers" : "Next question"}
-              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-neutral-100 text-neutral-900 disabled:cursor-default disabled:opacity-20"
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-neutral-100 text-neutral-900 light:bg-(--ad-primary) light:text-(--ad-primary-fg) disabled:cursor-default disabled:opacity-20"
             >
               {phase === "busy" ? <Spinner /> : last ? <ArrowUp className="size-3.5" /> : <ArrowRight className="size-3.5" />}
             </button>
@@ -335,7 +341,7 @@ const OpenCard = ({ qs, phase, choices, setChoice, step, setStep, submitError, o
       )}
 
       {phase === "waiting" && submitError && (
-        <p className="m-0 px-1.5 pb-1 pt-0.5 text-[12px] text-red-300/80" data-testid="submit-error">
+        <p className="m-0 px-1.5 pb-1 pt-0.5 text-[12px] text-red-300/80 light:text-(--ad-danger)" data-testid="submit-error">
           {submitError}
         </p>
       )}
@@ -362,10 +368,10 @@ const STATUS: Partial<Record<Phase, string>> = {
 };
 
 const SettledRow = ({ on, label, description }: { on: boolean; label: string; description?: string }) => (
-  <div className={cn("flex items-baseline gap-2 rounded px-1.5 py-1.5", on && "bg-white/[0.06]")}>
-    <span className={cn("shrink-0 text-[13px]", on ? "text-neutral-100" : "text-neutral-300")}>{label}</span>
-    {description && <span className="min-w-0 truncate text-[12px] text-neutral-400">{description}</span>}
-    {on && <Check className="ml-auto size-3.5 shrink-0 self-center text-neutral-300" />}
+  <div className={cn("flex items-baseline gap-2 rounded px-1.5 py-1.5", on && "bg-(--ad-w-06)")}>
+    <span className={cn("shrink-0 text-[13px]", on ? "text-(--ad-text-0)" : "text-(--ad-text-3)")}>{label}</span>
+    {description && <span className="min-w-0 truncate text-[12px] text-(--ad-text-4)">{description}</span>}
+    {on && <Check className="ml-auto size-3.5 shrink-0 self-center text-(--ad-text-3)" />}
   </div>
 );
 
@@ -391,12 +397,12 @@ const SettledCard = ({
       <div className="flex flex-col gap-1.5 px-1.5 pb-1 pt-1.5">
         <div className="flex min-h-[18px] items-center gap-2">
           {!many && q.header && <span className={CHIP}>{q.header}</span>}
-          <span className="flex-1 text-[12px] text-neutral-400">
+          <span className="flex-1 text-[12px] text-(--ad-text-4)">
             {STATUS[phase]}
             {many && ` · ${qs.length} questions`}
           </span>
         </div>
-        {!many && <p className="m-0 text-[13px] text-neutral-100">{q.question}</p>}
+        {!many && <p className="m-0 text-[13px] text-(--ad-text-0)">{q.question}</p>}
       </div>
 
       {many
@@ -405,11 +411,11 @@ const SettledCard = ({
             const a = answers?.[x.question];
             return (
               <div key={x.question} className="flex flex-col gap-0.5 px-1.5 py-1.5">
-                <span className="truncate text-[12px] text-neutral-400">{x.question}</span>
-                <span className={cn("flex items-center gap-1.5 text-[13px]", a ? "text-neutral-100" : "text-neutral-400")}>
+                <span className="truncate text-[12px] text-(--ad-text-4)">{x.question}</span>
+                <span className={cn("flex items-center gap-1.5 text-[13px]", a ? "text-(--ad-text-0)" : "text-(--ad-text-4)")}>
                   {a ? (
                     <>
-                      <Check className="size-3.5 shrink-0 text-neutral-400" />
+                      <Check className="size-3.5 shrink-0 text-(--ad-text-4)" />
                       {a.map(bare).join(", ")}
                     </>
                   ) : (
@@ -434,7 +440,7 @@ const SettledCard = ({
             );
           })()}
 
-      {reason && <p className={cn("m-0 px-1.5 pb-1 pt-1 text-[12px]", phase === "skipped" ? "text-neutral-400" : "text-red-300/80")}>{reason}</p>}
+      {reason && <p className={cn("m-0 px-1.5 pb-1 pt-1 text-[12px]", phase === "skipped" ? "text-(--ad-text-4)" : "text-red-300/80 light:text-(--ad-danger)")}>{reason}</p>}
     </div>
   );
 };
@@ -570,7 +576,7 @@ export const AskUserQuestion = memo(function AskUserQuestion({
     return (
       <Tool
         toolPart={toolPart}
-        className={cn("overflow-hidden rounded-md border border-white/[0.05]", className)}
+        className={cn("overflow-hidden rounded-md border border-(--ad-hair-05)", className)}
       />
     );
   }

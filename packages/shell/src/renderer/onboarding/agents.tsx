@@ -160,8 +160,9 @@ export const AGENTS: Agent[] = [
   {
     id: "other",
     name: "Other agent",
-    bg: "#2f2f2f",
-    mark: <Terminal className="size-3 text-neutral-300" strokeWidth={2.25} />,
+    // light-dark(): a faint wash on Antidraw Light's white, as theme.css's color-scheme picks.
+    bg: "light-dark(rgba(0,0,0,0.05), #2f2f2f)",
+    mark: <Terminal className="size-3 text-(--ad-text-3)" strokeWidth={2.25} />,
     install: { kind: "other" },
   },
 ];
@@ -176,7 +177,7 @@ export const AgentMark = ({ a, size = 22, ring }: { a: Agent; size?: number; rin
       background: a.bg,
       width: size,
       height: size,
-      boxShadow: ring ? `0 0 0 2px ${ring}` : "inset 0 0 0 1px rgba(255,255,255,0.08)",
+      boxShadow: ring ? `0 0 0 2px ${ring}` : "inset 0 0 0 1px var(--ad-hair-08)",
     }}
   >
     {a.mark}

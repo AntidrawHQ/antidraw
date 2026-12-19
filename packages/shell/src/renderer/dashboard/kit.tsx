@@ -78,10 +78,14 @@ export const ic = {
 
 type BtnKind = "primary" | "secondary" | "ghost" | "outline";
 const KINDS: Record<BtnKind, string> = {
-  primary: "bg-[#F2F2F2] font-medium text-[#222222] hover:bg-white",
-  secondary: "bg-[#373737] text-[#EBEBEB] hover:bg-[#424242]",
-  ghost: "text-[#B2B2B2] hover:bg-[#313131] hover:text-[#EBEBEB]",
-  outline: "text-[#E9E9E9] ring-1 ring-inset ring-[#484848] hover:bg-[#313131]",
+  // Antidraw Light's is black, as its New workspace is.
+  primary:
+    "bg-[#F2F2F2] font-medium text-[#222222] hover:bg-white light:bg-(--ad-primary) light:text-(--ad-primary-fg) light:hover:bg-(--ad-primary-hover)",
+  // Antidraw Light's is a white button on a hairline.
+  secondary:
+    "bg-(--ad-field) text-(--ad-tab-text-on) hover:bg-[#424242] light:border light:border-[#E6E6E6] light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)] light:hover:bg-black/[0.02]",
+  ghost: "text-(--ad-tab-text) hover:bg-(--ad-tab-hover) hover:text-(--ad-tab-text-on)",
+  outline: "text-(--ad-text-hover) ring-1 ring-inset ring-[#484848] light:ring-[#E6E6E6] hover:bg-(--ad-tab-hover)",
 };
 
 export const Btn = ({
@@ -104,7 +108,7 @@ export const Btn = ({
 export const Chip = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
   <span
     className={cn(
-      "inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-[#313131] px-2 text-[12px] whitespace-nowrap text-[#B2B2B2]",
+      "inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-(--ad-tab-hover) px-2 text-[12px] whitespace-nowrap text-(--ad-tab-text)",
       className,
     )}
   >
@@ -158,7 +162,7 @@ export const WorkspaceThumb = ({
       ? fit(shown.frames, shown.ratio, tile.clientWidth / tile.clientHeight, leastWidth(tile.clientWidth))
       : null;
   return (
-    <div ref={setTile} className={cn("relative overflow-hidden bg-[#282828]", className)}>
+    <div ref={setTile} className={cn("relative overflow-hidden bg-(--ad-canvas)", className)}>
       {shown && (
         <img
           src={shown.url}
@@ -182,5 +186,6 @@ export const WorkspaceThumb = ({
 };
 
 export const menuItem =
-  "flex w-full items-center rounded-[6px] px-2.5 py-1.5 text-left text-[13px] hover:bg-[#373737]";
-export const MENU = "rounded-[10px] bg-[#2A2A2A] p-1 shadow-[0_0_0_1px_#373737,0_16px_40px_-8px_rgba(0,0,0,0.7)]";
+  "flex w-full items-center rounded-[6px] px-2.5 py-1.5 text-left text-[13px] hover:bg-(--ad-tab-on)";
+export const MENU =
+  "rounded-[10px] bg-(--ad-chrome) p-1 shadow-[0_0_0_1px_#373737,0_16px_40px_-8px_rgba(0,0,0,0.7)] light:shadow-(--ad-popover-shadow)";

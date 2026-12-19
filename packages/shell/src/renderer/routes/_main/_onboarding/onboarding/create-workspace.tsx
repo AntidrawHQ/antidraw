@@ -33,14 +33,14 @@ const CreateWorkspacePage = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-start justify-center bg-neutral-800 font-sans antialiased p-6 pt-16 cursor-default">
+    <div className="min-h-screen w-full flex items-start justify-center bg-(--ad-app) font-sans antialiased p-6 pt-16 cursor-default">
       <div className="flex flex-col max-w-[540px] w-full">
-        <h1 className="text-[28px] font-medium text-[#e0e0e0] m-0 tracking-[-0.04em]">
+        <h1 className="text-[28px] font-medium text-(--ad-text-strong) m-0 tracking-[-0.04em]">
           {status === "done"
             ? "Workspace ready"
             : "Setting up your first workspace"}
         </h1>
-        <p className="text-sm text-[#9a9a9a] mt-2.5 leading-[1.6]">
+        <p className="text-sm text-(--ad-text-dim) mt-2.5 leading-[1.6]">
           {status === "done" ? (
             <>
               Your workspace has been set up
@@ -70,7 +70,7 @@ const CreateWorkspacePage = () => {
               <button
                 onClick={handleContinue}
                 disabled={status !== "done"}
-                className="mt-6 w-fit flex items-center justify-center gap-2 px-4 py-2 rounded-[10px] border border-white/[0.12] hover:border-white/[0.24] bg-white/[0.08] hover:bg-white/[0.12] text-[#ccc] text-sm font-medium cursor-pointer disabled:cursor-default disabled:pointer-events-none transition-all duration-200 opacity-100 disabled:opacity-0"
+                className="mt-6 w-fit flex items-center justify-center gap-2 px-4 py-2 rounded-[10px] border border-(--ad-hair-12) hover:border-white/[0.24] bg-(--ad-w-08) hover:bg-(--ad-w-12) text-[#ccc] text-sm font-medium cursor-pointer disabled:cursor-default disabled:pointer-events-none transition-all duration-200 opacity-100 disabled:opacity-0 light:border-[#E6E6E6] light:hover:border-black/[0.16] light:bg-white light:hover:bg-black/[0.02] light:text-[#1E1E1E] light:shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
               >
                 Continue <ArrowRightIcon />
               </button>

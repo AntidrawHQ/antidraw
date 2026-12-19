@@ -45,6 +45,17 @@
   z-index: 1000 !important;
 }
 
+/* Antidraw Light (renderer/theme.css): the selection in the one blue, its
+   corner handles white with a blue ring, as Figma's. Dark keeps React Flow's
+   own #3367D9. */
+[data-theme="light"] .react-flow {
+  --xy-resize-background-color: var(--ad-select);
+}
+[data-theme="light"] .react-flow .react-flow__resize-control.handle {
+  background-color: var(--ad-handle-fill);
+  border: 1.5px solid var(--ad-handle-ring);
+}
+
 /* The frames' toolbars (Canvas.tsx's FrameToolbar): one layer, moved as one
    when the canvas pans. Over the frames, under React Flow's panels. */
 .canvas-toolbar-layer {

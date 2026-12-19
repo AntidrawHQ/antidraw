@@ -7,7 +7,8 @@ import { pickCanvasTool, useCanvasTool, type CanvasTool } from "@/renderer/store
 import { letGoOfFocus } from "@/renderer/keys/context";
 
 // The canvas's tool rail, floating at its top left. The active tool stays
-// neutral: a soft white fill and a brighter icon, no mode colours.
+// neutral in dark: a soft white fill and a brighter icon, no mode colours. In
+// light it's the one blue, as Figma's (theme.css's --ad-tool-on-*).
 //   Pointer   select and move frames
 //   Inspect   hover and click elements inside a frame, tag them for Claude
 //   Comment   click a frame to pin a comment for Claude (comments/CommentFlow)
@@ -20,9 +21,9 @@ export const TOOLS: { id: Mode; label: string; Icon: typeof MousePointer2 }[] = 
   { id: "comment", label: "Comment", Icon: MessageCircle },
 ];
 
-const railShadow = "0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.06)";
-const idle = "text-white/50 hover:bg-white/[0.05] hover:text-white/85";
-const on = "text-white/95";
+const railShadow = "var(--ad-float-shadow)";
+const idle = "text-(--ad-ink-50) hover:bg-(--ad-w-05) hover:text-(--ad-ink-85)";
+const on = "text-(--ad-tool-on-fg)";
 
 // One tool: also the preview window's titlebar's (PreviewWindow).
 export const ToolButton = ({
@@ -58,7 +59,7 @@ export const ToolButton = ({
         style={{ width: size, height: size }}
       >
         {active && (
-          <span className="absolute inset-0 rounded-[8px] bg-white/[0.1] ring-1 ring-white/[0.06]" />
+          <span className="absolute inset-0 rounded-[8px] bg-(--ad-tool-on-bg) ring-1 ring-(--ad-tool-on-ring)" />
         )}
         <Icon size={16} strokeWidth={1.75} className="relative" />
       </button>
@@ -82,7 +83,7 @@ export const CanvasToolbar = () => {
   return (
     <Panel position="top-left">
       <div
-        className="flex flex-col gap-0.5 rounded-[12px] bg-[#262626] p-1"
+        className="flex flex-col gap-0.5 rounded-[12px] bg-(--ad-float) p-1"
         style={{ boxShadow: railShadow }}
       >
         {TOOLS.map((t) => (

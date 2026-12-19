@@ -51,8 +51,8 @@ const date = (t: number) => {
 /* ── Menus ────────────────────────────────────────────────────────────── */
 
 // A row of a Radix menu: lit by the pointer or the arrow keys alike.
-const ITEM = cn(menuItem, "cursor-default text-[#E9E9E9] outline-none select-none data-[highlighted]:bg-[#373737]");
-const DANGER = "text-[#f08a8a]";
+const ITEM = cn(menuItem, "cursor-default text-(--ad-text-hover) outline-none select-none data-[highlighted]:bg-(--ad-tab-on)");
+const DANGER = "text-(--ad-danger)";
 
 export const SortMenu = ({
   sort,
@@ -75,16 +75,16 @@ export const SortMenu = ({
         // No fill of its own: one comes with the pointer, the keys, and while its menu is open.
         // -mr-2: with no fill, its padding is only space. The chevron ends where the rule under it
         // does, and the fill, when it comes, runs as far out as a row's.
-        "-mr-2 flex h-[32px] shrink-0 items-center gap-2 rounded-[8px] px-2 text-[13px] whitespace-nowrap text-[#B2B2B2] outline-none",
-        "hover:bg-[#313131] hover:text-[#E9E9E9] focus-visible:bg-[#313131] focus-visible:text-[#E9E9E9] data-[state=open]:bg-[#313131] data-[state=open]:text-[#E9E9E9]",
+        "-mr-2 flex h-[32px] shrink-0 items-center gap-2 rounded-[8px] px-2 text-[13px] whitespace-nowrap text-(--ad-tab-text) outline-none",
+        "hover:bg-(--ad-tab-hover) hover:text-(--ad-text-hover) focus-visible:bg-(--ad-tab-hover) focus-visible:text-(--ad-text-hover) data-[state=open]:bg-(--ad-tab-hover) data-[state=open]:text-(--ad-text-hover)",
         className,
       )}
     >
-      <Svg size={14} className="shrink-0 text-[#9B9B9B]">
+      <Svg size={14} className="shrink-0 text-(--ad-text-muted)">
         {ic.sort}
       </Svg>
       {SORTS[sort]}
-      <Svg size={12} className="shrink-0 text-[#9B9B9B]">
+      <Svg size={12} className="shrink-0 text-(--ad-text-muted)">
         {ic.down}
       </Svg>
     </DropdownMenu.Trigger>
@@ -147,12 +147,12 @@ const NOT_THE_ROWS = {
 
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_40px]";
 // The name carries the row: medium, a step brighter and larger than what's beside it.
-export const NAME = "truncate text-[14px] font-medium text-[#E9E9E9]";
-export const META = "truncate text-[13px] text-[#B2B2B2] tabular-nums";
-// The capture's tile is the canvas's grey (#282828), next to nothing against the page's: a
-// hairline, the grey of the rules, says where it ends.
-export const THUMB = "h-[60px] w-[96px] shrink-0 rounded-[6px] ring-1 ring-[#333333]";
-export const HEADINGS = "sticky top-0 z-10 -mx-2 grid gap-4 bg-[#2A2A2A] px-2 pb-3 text-[12px] text-[#9B9B9B]";
+export const NAME = "truncate text-[14px] font-medium text-(--ad-text-hover)";
+export const META = "truncate text-[13px] text-(--ad-tab-text) tabular-nums";
+// The capture's tile is the canvas's colour (--ad-canvas), next to nothing against the page's: a
+// hairline, a card's line (--ad-line), says where it ends.
+export const THUMB = "h-[60px] w-[96px] shrink-0 rounded-[6px] ring-1 ring-(--ad-line)";
+export const HEADINGS = "sticky top-0 z-10 -mx-2 grid gap-4 bg-(--ad-chrome) px-2 pb-3 text-[12px] text-(--ad-text-muted)";
 
 type Action = { label: string; run: () => void; danger?: boolean };
 
@@ -171,7 +171,7 @@ const More = ({ actions, stop, className }: { actions: Action[]; stop: boolean; 
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-[6px] text-[#9B9B9B] opacity-0 outline-none group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-selected:opacity-100 hover:bg-[#3D3D3D] hover:text-[#E9E9E9] focus-visible:bg-[#3D3D3D] focus-visible:text-[#E9E9E9] focus-visible:opacity-100 data-[state=open]:bg-[#3D3D3D] data-[state=open]:opacity-100",
+        "grid size-7 shrink-0 place-items-center rounded-[6px] text-(--ad-text-muted) opacity-0 outline-none group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-selected:opacity-100 hover:bg-[#3D3D3D] hover:text-(--ad-text-hover) focus-visible:bg-[#3D3D3D] focus-visible:text-(--ad-text-hover) focus-visible:opacity-100 data-[state=open]:bg-[#3D3D3D] data-[state=open]:opacity-100 light:hover:bg-[#EBEBEB] light:focus-visible:bg-[#EBEBEB] light:data-[state=open]:bg-[#EBEBEB]",
         className,
       )}
     >
@@ -187,7 +187,7 @@ const More = ({ actions, stop, className }: { actions: Action[]; stop: boolean; 
       >
         {actions.map((a) => (
           <div key={a.label}>
-            {a.danger && <DropdownMenu.Separator className="my-1 h-px bg-[#373737]" />}
+            {a.danger && <DropdownMenu.Separator className="my-1 h-px bg-[#373737] light:bg-[#EEEEEE]" />}
             <DropdownMenu.Item onSelect={a.run} className={cn(ITEM, a.danger && DANGER)}>
               {a.label}
             </DropdownMenu.Item>
@@ -207,7 +207,7 @@ const RightClickMenu = ({ actions, children }: { actions: Action[]; children: Re
       <ContextMenu.Content collisionPadding={8} className={cn("z-50 w-52 font-sans antialiased", MENU)}>
         {actions.map((a) => (
           <div key={a.label}>
-            {a.danger && <ContextMenu.Separator className="my-1 h-px bg-[#373737]" />}
+            {a.danger && <ContextMenu.Separator className="my-1 h-px bg-[#373737] light:bg-[#EEEEEE]" />}
             <ContextMenu.Item onSelect={a.run} className={cn(ITEM, a.danger && DANGER)}>
               {a.label}
             </ContextMenu.Item>
@@ -254,9 +254,9 @@ const Row = (p: OneProps) => {
           // The selected ring is inset: drawn outside, the first row's top edge went under
           // the sticky column headings. scroll-mt: a row the keys bring into view stops
           // below them, not under them.
-          "group -mx-2 grid scroll-mt-9 scroll-mb-2 cursor-default items-center gap-4 rounded-[10px] px-2 py-1.5 outline-none focus-visible:bg-[#313131]",
+          "group -mx-2 grid scroll-mt-9 scroll-mb-2 cursor-default items-center gap-4 rounded-[10px] px-2 py-1.5 outline-none focus-visible:bg-(--ad-tab-hover)",
           COLS,
-          selected ? "bg-[#313131] ring-1 ring-inset ring-white/30" : "hover:bg-[#313131]",
+          selected ? "bg-(--ad-tab-hover) ring-1 ring-inset ring-white/30 light:ring-(--ad-select)" : "hover:bg-(--ad-tab-hover)",
         )}
       >
         <div role="gridcell" className="flex min-w-0 items-center gap-4">
@@ -330,9 +330,9 @@ export const cardKeys = (e: KeyboardEvent<HTMLElement>) => {
 // The cards' grid, for this list and Published's. -mx-2, with a card's own p-2: its picture lines up with the
 // column, and what lights it runs past, as a row's does.
 export const CARDS = "-mx-2 grid grid-cols-[repeat(auto-fill,minmax(216px,1fr))] gap-x-1 gap-y-3 pt-1";
-export const CARD = "group min-w-0 scroll-mt-4 scroll-mb-4 cursor-default rounded-[12px] p-2 outline-none focus-visible:bg-[#313131]";
-export const CARD_THUMB = "aspect-[16/10] w-full rounded-[7px] ring-1 ring-[#333333]";
-export const CARD_META = "mt-0.5 truncate text-[12.5px] text-[#9B9B9B] tabular-nums";
+export const CARD = "group min-w-0 scroll-mt-4 scroll-mb-4 cursor-default rounded-[12px] p-2 outline-none focus-visible:bg-(--ad-tab-hover)";
+export const CARD_THUMB = "aspect-[16/10] w-full rounded-[7px] ring-1 ring-(--ad-line)";
+export const CARD_META = "mt-0.5 truncate text-[12.5px] text-(--ad-text-muted) tabular-nums";
 
 const Card = (p: OneProps) => {
   const { w, selected, stop } = p;
@@ -341,7 +341,7 @@ const Card = (p: OneProps) => {
     <RightClickMenu actions={actions}>
       <div
         {...itemProps(p)}
-        className={cn(CARD, selected ? "bg-[#313131] ring-1 ring-inset ring-white/30" : "hover:bg-[#313131]")}
+        className={cn(CARD, selected ? "bg-(--ad-tab-hover) ring-1 ring-inset ring-white/30 light:ring-(--ad-select)" : "hover:bg-(--ad-tab-hover)")}
       >
         <div role="gridcell">
           <WorkspaceThumb workspace={w} className={CARD_THUMB} />

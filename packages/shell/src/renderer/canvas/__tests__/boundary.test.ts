@@ -27,6 +27,7 @@ it("imports only what the share page can run", () => {
       "./frame-size",
       "./semaphore",
       "@/renderer/hooks/use-mount-effect",
+      "@/renderer/lib/theme",
       "@/renderer/lib/utils",
       "@ui-sdk/react/listbox",
       "@ui-sdk/react/number-input",

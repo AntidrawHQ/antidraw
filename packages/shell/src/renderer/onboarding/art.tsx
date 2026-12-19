@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useTheme } from "@/renderer/lib/theme";
 // A plain join, as the design has it: no class is merged away.
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -21,16 +22,16 @@ const useTick = (ms: number) => {
 
 const DashArt = () => (
   <div className="flex h-full gap-[4%] p-[6%]">
-    <div className="w-[10%] rounded-[3px] bg-white/[0.06]" />
+    <div className="w-[10%] rounded-[3px] bg-(--ad-w-06)" />
     <div className="flex flex-1 flex-col gap-[6%]">
       <div className="flex h-[22%] gap-[4%]">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex-1 rounded-[3px] bg-white/[0.07]" />
+          <div key={i} className="flex-1 rounded-[3px] bg-(--ad-w-07)" />
         ))}
       </div>
-      <div className="flex flex-1 items-end gap-[3%] rounded-[3px] bg-white/[0.04] p-[4%]">
+      <div className="flex flex-1 items-end gap-[3%] rounded-[3px] bg-(--ad-w-04) p-[4%]">
         {[40, 65, 50, 80, 60, 90, 72, 58].map((h, i) => (
-          <div key={i} className="flex-1 rounded-[1px] bg-white/25 transition-all duration-500 group-hover:bg-white/40" style={{ height: `${h}%` }} />
+          <div key={i} className="flex-1 rounded-[1px] bg-(--ad-ink-25) transition-all duration-500 group-hover:bg-(--ad-ink-40)" style={{ height: `${h}%` }} />
         ))}
       </div>
     </div>
@@ -49,10 +50,10 @@ const LiveArt = () => {
   const d = pts.map((y, i) => `${i === 0 ? "M" : "L"}${(i / (pts.length - 1)) * 160} ${100 - y}`).join(" ");
   return (
     <div className="relative h-full p-[6%]">
-      <div className="text-[clamp(12px,1.6vw,20px)] font-semibold text-white/85 tabular-nums">{((pts.at(-1) ?? 50) * 12.4).toFixed(0)}</div>
+      <div className="text-[clamp(12px,1.6vw,20px)] font-semibold text-(--ad-ink-85) tabular-nums">{((pts.at(-1) ?? 50) * 12.4).toFixed(0)}</div>
       <svg viewBox="0 0 160 100" preserveAspectRatio="none" className="absolute inset-x-[6%] bottom-[8%] h-[55%] w-[88%]">
-        <path d={`${d} L160 100 L0 100 Z`} fill="rgba(52,211,153,0.10)" style={{ transition: "d 600ms ease" }} />
-        <path d={d} fill="none" stroke="#34d399" strokeWidth="2" vectorEffect="non-scaling-stroke" style={{ transition: "d 600ms ease" }} />
+        <path d={`${d} L160 100 L0 100 Z`} className="fill-[rgba(52,211,153,0.10)] light:fill-[rgba(20,174,92,0.10)]" style={{ transition: "d 600ms ease" }} />
+        <path d={d} fill="none" className="stroke-(--ad-success)" strokeWidth="2" vectorEffect="non-scaling-stroke" style={{ transition: "d 600ms ease" }} />
       </svg>
     </div>
   );
@@ -75,7 +76,7 @@ const VoiceArt = () => {
         {Array.from({ length: 9 }).map((_, i) => (
           <span
             key={i}
-            className="w-[3px] rounded-full bg-white/50"
+            className="w-[3px] rounded-full bg-(--ad-ink-50)"
             style={{ height: `${25 + Math.abs(Math.sin((t + i * 2) / 2.2)) * 75}%`, transition: "height 140ms linear" }}
           />
         ))}
@@ -89,19 +90,19 @@ const VideoArt = () => {
   const x = (t % 100) / 100;
   return (
     <div className="flex h-full flex-col justify-center gap-[7%] px-[8%]">
-      <div className="relative grid h-[48%] place-items-center overflow-hidden rounded-[6px] bg-gradient-to-br from-[#1f2937] to-[#111827] ring-1 ring-white/10">
+      <div className="relative grid h-[48%] place-items-center overflow-hidden rounded-[6px] bg-gradient-to-br from-[#1f2937] to-[#111827] ring-1 ring-(--ad-hair-10) light:from-[#F3F4F6] light:to-[#E5E7EB]">
         <span
-          className="text-[clamp(10px,1.3vw,16px)] font-semibold tracking-tight text-white/85"
+          className="text-[clamp(10px,1.3vw,16px)] font-semibold tracking-tight text-(--ad-ink-85)"
           style={{ opacity: x < 0.5 ? x * 2 : 1, transform: `translateY(${Math.max(0, 6 - x * 24)}px)` }}
         >
           Introducing Acme
         </span>
       </div>
-      <div className="relative h-[14%] rounded-[3px] bg-white/[0.06]">
+      <div className="relative h-[14%] rounded-[3px] bg-(--ad-w-06)">
         {[0.18, 0.42, 0.7].map((p) => (
-          <span key={p} className="absolute top-0 bottom-0 w-px bg-white/15" style={{ left: `${p * 100}%` }} />
+          <span key={p} className="absolute top-0 bottom-0 w-px bg-(--ad-hair-15)" style={{ left: `${p * 100}%` }} />
         ))}
-        <span className="absolute -top-[20%] -bottom-[20%] w-[2px] rounded bg-[#f87171]" style={{ left: `${x * 100}%` }} />
+        <span className="absolute -top-[20%] -bottom-[20%] w-[2px] rounded bg-[#f87171] light:bg-[#CC3110]" style={{ left: `${x * 100}%` }} />
       </div>
     </div>
   );
@@ -115,12 +116,12 @@ const MotionArt = () => {
       <span
         className={cn(
           "flex h-[30%] max-h-9 items-center rounded-full px-[6%] text-[clamp(10px,1.2vw,14px)] font-medium transition-all duration-300",
-          on ? "scale-95 bg-white text-black" : "scale-100 bg-white/10 text-white/80",
+          on ? "scale-95 bg-white text-black light:bg-[#1E1E1E] light:text-white" : "scale-100 bg-(--ad-w-10) text-(--ad-ink-80)",
         )}
       >
         {on ? "Saved ✓" : "Save"}
       </span>
-      <span className={cn("relative h-[22%] max-h-7 w-[22%] max-w-14 rounded-full transition-colors duration-300", on ? "bg-[#34d399]" : "bg-white/15")}>
+      <span className={cn("relative h-[22%] max-h-7 w-[22%] max-w-14 rounded-full transition-colors duration-300", on ? "bg-(--ad-success)" : "bg-(--ad-w-15)")}>
         <span
           className="absolute top-[10%] bottom-[10%] aspect-square rounded-full bg-white shadow transition-all duration-300"
           style={{ left: on ? "auto" : "6%", right: on ? "6%" : "auto" }}
@@ -150,17 +151,17 @@ const KumoArt = () => (
   <div className="flex h-full flex-col gap-[7%] p-[7%]">
     <div className="flex h-[26%] items-center gap-[5%]">
       <CloudflareGlyph className="h-full w-auto shrink-0" />
-      <span className="h-[45%] w-[34%] rounded-[2px] bg-white/[0.12]" />
+      <span className="h-[45%] w-[34%] rounded-[2px] bg-(--ad-w-12)" />
       <span className="ml-auto grid h-[70%] w-[26%] place-items-center rounded-[3px] bg-[#f6821f]">
         <span className="h-[30%] w-[55%] rounded-[1px] bg-white/80" />
       </span>
     </div>
-    <div className="flex flex-1 flex-col justify-evenly rounded-[4px] bg-white/[0.04] px-[5%] ring-1 ring-white/[0.06]">
-      {["#34d399", "#34d399", "#fbbf24"].map((c, i) => (
+    <div className="flex flex-1 flex-col justify-evenly rounded-[4px] bg-(--ad-w-04) px-[5%] ring-1 ring-(--ad-hair-06)">
+      {["bg-[#34d399] light:bg-[#14AE5C]", "bg-[#34d399] light:bg-[#14AE5C]", "bg-[#fbbf24] light:bg-[#E5A000]"].map((c, i) => (
         <div key={i} className="flex items-center gap-[6%]">
-          <span className="h-[5px] w-[38%] rounded-[2px] bg-white/25" />
-          <span className="h-[5px] w-[20%] rounded-[2px] bg-white/10" />
-          <span className="ml-auto h-[7px] w-[16%] rounded-full" style={{ background: c, opacity: 0.75 }} />
+          <span className="h-[5px] w-[38%] rounded-[2px] bg-(--ad-ink-25)" />
+          <span className="h-[5px] w-[20%] rounded-[2px] bg-(--ad-w-10)" />
+          <span className={cn("ml-auto h-[7px] w-[16%] rounded-full", c)} style={{ opacity: 0.75 }} />
         </div>
       ))}
     </div>
@@ -168,42 +169,46 @@ const KumoArt = () => (
 );
 
 // Slides' art: three 16:9 slides fanned out, one per direction, the front
-// one a title slide over a small chart.
-const SlidesArt = () => (
-  <div className="relative h-full">
-    {[
-      { x: "8%", y: "26%", r: -6, bg: "#f5f0e8", ink: "#2b2118", accent: "#e8613a" },
-      { x: "30%", y: "16%", r: 4, bg: "#111827", ink: "#e5e7eb", accent: "#60a5fa" },
-      { x: "20%", y: "34%", r: -1, bg: "#2b2b2b", ink: "#fafafa", accent: "#d97757" },
-    ].map((sl, i) => (
-      <div
-        key={i}
-        className="absolute flex aspect-video w-[58%] flex-col gap-[8%] rounded-[4px] p-[5%] shadow-[0_4px_12px_rgba(0,0,0,0.45)] ring-1 ring-white/10 transition-transform duration-300 group-hover:-translate-y-[3%]"
-        style={{ left: sl.x, top: sl.y, background: sl.bg, transform: `rotate(${sl.r}deg)` }}
-      >
-        <span className="h-[14%] w-[62%] rounded-[1px]" style={{ background: sl.ink, opacity: 0.85 }} />
-        <span className="h-[8%] w-[40%] rounded-[1px]" style={{ background: sl.ink, opacity: 0.35 }} />
-        <span className="mt-auto flex h-[34%] items-end gap-[6%]">
-          {[45, 70, 55, 100].map((h, j) => (
-            <span
-              key={j}
-              className="flex-1 rounded-[1px]"
-              style={{ height: `${h}%`, background: j === 3 ? sl.accent : sl.ink, opacity: j === 3 ? 1 : 0.25 }}
-            />
-          ))}
-        </span>
-      </div>
-    ))}
-  </div>
-);
+// one a title slide over a small chart, in the app's own colours (white in
+// Antidraw Light).
+const SlidesArt = () => {
+  const light = useTheme() === "light";
+  return (
+    <div className="relative h-full">
+      {[
+        { x: "8%", y: "26%", r: -6, bg: "#f5f0e8", ink: "#2b2118", accent: "#e8613a" },
+        { x: "30%", y: "16%", r: 4, bg: "#111827", ink: "#e5e7eb", accent: "#60a5fa" },
+        { x: "20%", y: "34%", r: -1, bg: light ? "#ffffff" : "#2b2b2b", ink: light ? "#1e1e1e" : "#fafafa", accent: "#d97757" },
+      ].map((sl, i) => (
+        <div
+          key={i}
+          className="absolute flex aspect-video w-[58%] flex-col gap-[8%] rounded-[4px] p-[5%] shadow-[0_4px_12px_rgba(0,0,0,0.45)] ring-1 ring-(--ad-hair-10) transition-transform duration-300 group-hover:-translate-y-[3%] light:shadow-[0_3px_10px_rgba(0,0,0,0.14)]"
+          style={{ left: sl.x, top: sl.y, background: sl.bg, transform: `rotate(${sl.r}deg)` }}
+        >
+          <span className="h-[14%] w-[62%] rounded-[1px]" style={{ background: sl.ink, opacity: 0.85 }} />
+          <span className="h-[8%] w-[40%] rounded-[1px]" style={{ background: sl.ink, opacity: 0.35 }} />
+          <span className="mt-auto flex h-[34%] items-end gap-[6%]">
+            {[45, 70, 55, 100].map((h, j) => (
+              <span
+                key={j}
+                className="flex-1 rounded-[1px]"
+                style={{ height: `${h}%`, background: j === 3 ? sl.accent : sl.ink, opacity: j === 3 ? 1 : 0.25 }}
+              />
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 /* ───────────────────────── Use cases ───────────────────────── */
 
 const Mini = ({ className = "", children }: { className?: string; children?: ReactNode }) => (
-  <div className={cn("rounded-[5px] bg-white/[0.07] ring-1 ring-white/10", className)}>{children}</div>
+  <div className={cn("rounded-[5px] bg-(--ad-w-07) ring-1 ring-(--ad-hair-10)", className)}>{children}</div>
 );
 const Bar = ({ w, o = 0.3, h = 6 }: { w: string; o?: number; h?: number }) => (
-  <span className="block rounded-[2px] bg-white" style={{ width: w, height: h, opacity: o }} />
+  <span className="block rounded-[2px] bg-(--ad-ink)" style={{ width: w, height: h, opacity: o }} />
 );
 
 // A screenshot, then three variations of it.
@@ -212,16 +217,16 @@ const ScreenshotArt = () => (
     <Mini className="relative flex h-[66%] w-[42%] flex-col gap-[8%] p-[5%]">
       <Bar w="60%" o={0.5} />
       <Bar w="85%" o={0.2} />
-      <span className="mt-auto block h-[34%] rounded-[3px] bg-white/[0.12]" />
-      <span className="absolute -top-[9px] -left-[9px] grid size-[18px] place-items-center rounded-full bg-[#2a2a2a] ring-1 ring-white/20">
-        <span className="size-[7px] rounded-full border-[1.5px] border-white/60" />
+      <span className="mt-auto block h-[34%] rounded-[3px] bg-(--ad-w-12)" />
+      <span className="absolute -top-[9px] -left-[9px] grid size-[18px] place-items-center rounded-full bg-(--ad-chrome) ring-1 ring-(--ad-hair-20)">
+        <span className="size-[7px] rounded-full border-[1.5px] border-(--ad-ink-60)" />
       </span>
     </Mini>
-    <span className="h-[2px] w-[6%] bg-white/25" />
+    <span className="h-[2px] w-[6%] bg-(--ad-ink-25)" />
     <div className="flex h-[78%] flex-1 flex-col gap-[7%]">
       {[0.55, 0.35, 0.2].map((o, i) => (
         <Mini key={i} className="flex flex-1 items-center gap-[8%] px-[7%]">
-          <span className="block h-[50%] w-[22%] rounded-[2px] bg-white" style={{ opacity: o }} />
+          <span className="block h-[50%] w-[22%] rounded-[2px] bg-(--ad-ink)" style={{ opacity: o }} />
           <Bar w="45%" o={0.25} h={5} />
         </Mini>
       ))}
@@ -232,7 +237,7 @@ const ScreenshotArt = () => (
 // A doc's lines turning into a screen.
 const PrdArt = () => (
   <div className="flex h-full items-center gap-[6%] px-[8%]">
-    <div className="flex h-[72%] w-[36%] flex-col gap-[9%] rounded-[4px] bg-[#f4f4f4] p-[6%]">
+    <div className="flex h-[72%] w-[36%] flex-col gap-[9%] rounded-[4px] bg-[#f4f4f4] p-[6%] light:bg-[#FAFAFA] light:ring-1 light:ring-black/[0.07]">
       <span className="block h-[8px] w-[70%] rounded-[2px] bg-neutral-800" />
       {["90%", "75%", "85%", "60%"].map((w, i) => (
         <span key={i} className="block h-[4px] rounded-[2px] bg-neutral-400" style={{ width: w }} />
@@ -240,7 +245,7 @@ const PrdArt = () => (
     </div>
     <svg
       viewBox="0 0 24 24"
-      className="size-[16px] shrink-0 text-white/40"
+      className="size-[16px] shrink-0 text-(--ad-ink-40)"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"
@@ -252,10 +257,10 @@ const PrdArt = () => (
     <Mini className="flex h-[72%] flex-1 flex-col gap-[9%] p-[6%]">
       <Bar w="55%" o={0.55} />
       <div className="flex flex-1 gap-[7%]">
-        <span className="flex-1 rounded-[3px] bg-white/[0.12]" />
-        <span className="flex-1 rounded-[3px] bg-white/[0.12]" />
+        <span className="flex-1 rounded-[3px] bg-(--ad-w-12)" />
+        <span className="flex-1 rounded-[3px] bg-(--ad-w-12)" />
       </div>
-      <span className="block h-[16%] w-[42%] rounded-[3px] bg-white/70" />
+      <span className="block h-[16%] w-[42%] rounded-[3px] bg-(--ad-ink-70)" />
     </Mini>
   </div>
 );
@@ -265,7 +270,7 @@ const OptionsArt = () => (
   <div className="flex h-full items-center justify-center gap-[6%] px-[8%]">
     {(["A", "B"] as const).map((l) => (
       <div key={l} className="relative h-[70%] flex-1">
-        <span className="absolute -top-[14px] left-0 text-[12px] font-semibold text-white/55">{l}</span>
+        <span className="absolute -top-[14px] left-0 text-[12px] font-semibold text-(--ad-ink-55)">{l}</span>
         <Mini className={cn("flex h-full gap-[6%] p-[6%]", l === "B" && "flex-col")}>
           {l === "A" ? (
             <>
@@ -273,12 +278,12 @@ const OptionsArt = () => (
                 <Bar w="80%" o={0.4} />
                 <Bar w="60%" o={0.2} />
               </span>
-              <span className="w-[38%] rounded-[3px] bg-white/[0.16]" />
+              <span className="w-[38%] rounded-[3px] bg-white/[0.16] light:bg-black/[0.10]" />
             </>
           ) : (
             <>
               <Bar w="50%" o={0.4} />
-              <span className="flex-1 rounded-[3px] bg-white/[0.16]" />
+              <span className="flex-1 rounded-[3px] bg-white/[0.16] light:bg-black/[0.10]" />
             </>
           )}
         </Mini>
@@ -290,7 +295,7 @@ const OptionsArt = () => (
 // A customer's quote, and the screen that answers it.
 const CustomerArt = () => (
   <div className="relative h-full">
-    <div className="absolute top-[14%] left-[8%] w-[52%] rounded-[8px] rounded-bl-[2px] bg-white/[0.12] p-[4%]">
+    <div className="absolute top-[14%] left-[8%] w-[52%] rounded-[8px] rounded-bl-[2px] bg-(--ad-w-12) p-[4%]">
       <Bar w="85%" o={0.5} h={5} />
       <span className="mt-[6px] block">
         <Bar w="60%" o={0.3} h={5} />
@@ -298,7 +303,7 @@ const CustomerArt = () => (
     </div>
     <Mini className="absolute right-[8%] bottom-[12%] flex h-[52%] w-[52%] flex-col gap-[10%] p-[5%]">
       <Bar w="50%" o={0.5} />
-      <span className="flex-1 rounded-[3px] bg-white/[0.12]" />
+      <span className="flex-1 rounded-[3px] bg-(--ad-w-12)" />
     </Mini>
   </div>
 );
@@ -306,7 +311,7 @@ const CustomerArt = () => (
 // A demo in a prospect's colours, in a browser frame.
 const DemoArt = () => (
   <div className="flex h-full items-center px-[8%]">
-    <div className="h-[76%] w-full overflow-hidden rounded-[5px] bg-[#f4f4f4] ring-1 ring-white/10">
+    <div className="h-[76%] w-full overflow-hidden rounded-[5px] bg-[#f4f4f4] ring-1 ring-(--ad-hair-10)">
       <div className="flex h-[16%] items-center gap-[3px] bg-[#e2e2e2] px-[4%]">
         {[0, 1, 2].map((i) => (
           <span key={i} className="size-[5px] rounded-full bg-neutral-400" />
@@ -344,18 +349,18 @@ const FeatureVideoArt = () => {
       <div className="flex gap-[4%]">
         {[0, 1, 2].map((i) => (
           <div key={i} className="relative flex-1">
-            <span className="absolute -top-[13px] left-0 text-[10px] font-semibold text-white/45">{i + 1}</span>
+            <span className="absolute -top-[13px] left-0 text-[10px] font-semibold text-(--ad-ink-45)">{i + 1}</span>
             <div
               className={cn(
-                "flex aspect-video flex-col justify-center gap-[12%] overflow-hidden rounded-[4px] bg-[#1b1b1b] px-[12%] ring-1 transition-colors",
-                scene === i ? "ring-white/60" : "ring-white/10",
+                "flex aspect-video flex-col justify-center gap-[12%] overflow-hidden rounded-[4px] bg-[#1b1b1b] px-[12%] ring-1 transition-colors light:bg-[#F5F5F5]",
+                scene === i ? "ring-(--ad-ink-60)" : "ring-(--ad-hair-10)",
               )}
             >
               <Bar w={["70%", "50%", "40%"][i] ?? "50%"} o={0.6} h={5} />
-              <span className="block h-[30%] rounded-[2px] bg-white/[0.14]" style={{ width: ["45%", "80%", "60%"][i] }} />
+              <span className="block h-[30%] rounded-[2px] bg-white/[0.14] light:bg-black/[0.08]" style={{ width: ["45%", "80%", "60%"][i] }} />
             </div>
             {i === 1 && (
-              <span className="absolute -top-[7px] -right-[6px] grid size-[15px] place-items-center rounded-full rounded-bl-[3px] bg-white text-[8px] font-bold text-neutral-900">
+              <span className="absolute -top-[7px] -right-[6px] grid size-[15px] place-items-center rounded-full rounded-bl-[3px] bg-(--ad-ink) text-[8px] font-bold text-(--ad-primary-fg)">
                 1
               </span>
             )}
@@ -364,9 +369,9 @@ const FeatureVideoArt = () => {
       </div>
       <div className="relative flex h-[9px] gap-[2px] overflow-hidden rounded-[2px]">
         {[30, 35, 35].map((w, i) => (
-          <span key={i} className={cn("h-full", scene === i ? "bg-white/25" : "bg-white/[0.08]")} style={{ width: `${w}%` }} />
+          <span key={i} className={cn("h-full", scene === i ? "bg-(--ad-w-25)" : "bg-(--ad-w-08)")} style={{ width: `${w}%` }} />
         ))}
-        <span className="absolute top-0 bottom-0 w-[2px] bg-white" style={{ left: `${t}%` }} />
+        <span className="absolute top-0 bottom-0 w-[2px] bg-(--ad-ink)" style={{ left: `${t}%` }} />
       </div>
     </div>
   );
@@ -377,11 +382,11 @@ const FlowArt = () => (
   <div className="flex h-full items-center justify-center gap-[3%] px-[6%]">
     {[0, 1, 2].map((i) => (
       <div key={i} className="contents">
-        {i > 0 && <span className="h-[2px] w-[6%] bg-white/30" />}
+        {i > 0 && <span className="h-[2px] w-[6%] bg-(--ad-ink-30)" />}
         <Mini className="flex h-[60%] flex-1 flex-col gap-[10%] p-[5%]">
           <Bar w="60%" o={0.45} h={5} />
-          <span className="flex-1 rounded-[2px] bg-white/[0.1]" />
-          <span className={cn("block h-[16%] rounded-[2px]", i === 2 ? "bg-white/70" : "bg-white/30")} />
+          <span className="flex-1 rounded-[2px] bg-(--ad-w-10)" />
+          <span className={cn("block h-[16%] rounded-[2px]", i === 2 ? "bg-(--ad-ink-70)" : "bg-(--ad-ink-30)")} />
         </Mini>
       </div>
     ))}

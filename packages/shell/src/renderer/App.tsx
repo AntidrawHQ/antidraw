@@ -39,7 +39,7 @@ const App = () => {
           <WorkspaceKeys />
           <IconStrip />
           <SidePanel />
-          <AppCanvas className="flex-1 border-l border-[#333]" />
+          <AppCanvas className="flex-1 border-l border-(--ad-divider)" />
         </div>
       )}
       {dashboardShown && <Dashboard />}

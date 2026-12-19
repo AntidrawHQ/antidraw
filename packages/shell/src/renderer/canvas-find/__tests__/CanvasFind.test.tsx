@@ -55,8 +55,8 @@ const type = (text: string) =>
 const rows = () => [...host.querySelectorAll("button[data-i]")].map((b) => b.textContent);
 const wentTo = () => focus.mock.calls.map(([name, opts]) => `${name} ${JSON.stringify(opts)}`);
 
-const highlighted = () => host.querySelector("button[data-i].bg-white\\/\\[0\\.06\\]")?.textContent;
-const bright = () => [...host.querySelectorAll("button[data-i] .text-\\[\\#f5f5f5\\]")].map((s) => s.textContent);
+const highlighted = () => host.querySelector("button[data-i].bg-\\(--ad-w-06\\)")?.textContent;
+const bright = () => [...host.querySelectorAll("button[data-i] .text-\\(--ad-text-0\\)")].map((s) => s.textContent);
 
 it("opens with the focus in the field and its text selected", () => {
   ctrlF();

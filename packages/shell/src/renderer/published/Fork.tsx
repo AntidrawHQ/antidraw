@@ -106,18 +106,18 @@ export const useFork = (): { fork: (site: PublishedSite) => void; dialog: ReactN
     <Dialog open={!!site} onOpenChange={(open) => !open && close()}>
       <DialogContent
         showCloseButton={status === "error"}
-        className="bg-[#2c2c2c] border-[#2d2d2d] text-[#e0e0e0] font-sans antialiased"
+        className="bg-(--ad-popover) border-[#2d2d2d] text-(--ad-text-strong) font-sans antialiased light:border-transparent light:shadow-(--ad-popover-shadow)"
         onEscapeKeyDown={(e) => status !== "error" && e.preventDefault()}
         onPointerDownOutside={(e) => status !== "error" && e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-medium text-[#e0e0e0] tracking-[-0.01em]">
+          <DialogTitle className="flex items-center gap-2 text-base font-medium text-(--ad-text-strong) tracking-[-0.01em]">
             <Svg size={15} className="shrink-0">
               {ic.fork}
             </Svg>
             <span className="min-w-0 truncate">Forking {shown?.title}</span>
           </DialogTitle>
-          <DialogDescription className="text-[13px] text-[#9a9a9a] leading-[1.6]">
+          <DialogDescription className="text-[13px] text-(--ad-text-dim) leading-[1.6]">
             Your own copy, as a new workspace on this Mac. The published site stays as it is.
           </DialogDescription>
         </DialogHeader>

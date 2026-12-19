@@ -1428,7 +1428,7 @@ it("forks a published site from its row or from the viewer, showing how it goes,
     // Each step with its mark: ✓ done, ● running, ✗ failed, ○ to come.
     const marks = [...el.querySelectorAll(".space-y-2\\.5 > div")].map((step) => {
       const dot = step.querySelector("span")!;
-      const mark = dot.className.includes("#86D8A6") ? "✓" : dot.className.includes("#d9605c") ? "✗" : dot.querySelector(".animate-pulse") ? "●" : "○";
+      const mark = dot.className.includes("#86D8A6") ? "✓" : dot.className.includes("--ad-danger-strong") ? "✗" : dot.querySelector(".animate-pulse") ? "●" : "○";
       return `${mark} ${text(step)}`;
     });
     return {

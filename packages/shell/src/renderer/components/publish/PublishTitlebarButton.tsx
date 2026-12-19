@@ -67,11 +67,13 @@ export default function PublishTitlebarButton({
           ? `${STEPS.find((s) => s.key === state.step)?.label ?? "Publishing"}, ${Math.round(progressOf(state) * 100)}%`
           : undefined
       }
-      className="flex h-[26px] min-w-[84px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#e0e0e0] px-2.5 text-[13px] font-medium text-neutral-900 transition-colors hover:bg-white"
+      className="flex h-[26px] min-w-[84px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-(--ad-publish) px-2.5 text-[13px] font-medium text-(--ad-publish-fg) transition-colors hover:bg-white light:hover:bg-[#2B77C3]"
       style={
         {
           WebkitAppRegion: "no-drag",
-          boxShadow: pressed ? "0 0 0 2px #1e1e1e, 0 0 0 3.5px rgba(255,255,255,0.28)" : undefined,
+          boxShadow: pressed
+            ? "0 0 0 2px light-dark(#ffffff, #1e1e1e), 0 0 0 3.5px light-dark(rgba(35,108,182,0.45), rgba(255,255,255,0.28))"
+            : undefined,
         } as CSSProperties
       }
     >

@@ -24,8 +24,9 @@ import { useKeyLayer } from "@/renderer/keys/react";
 // pages, as its share page shows them (@antidraw/share-page), and can be
 // looked at, panned, zoomed and used, not moved. To change it, it's forked
 // (./Fork.tsx): the tab becomes the fork. Its controls are on the window's
-// titlebar, and the whole of it is in the workspace view's greys: #2A2A2A
-// bar, #333 rule, #282828 canvas, #2c2c2c surfaces over it.
+// titlebar, and the whole of it is in the workspace view's colours (theme.css):
+// --ad-chrome bar, --ad-divider rule, --ad-canvas canvas, --ad-popover
+// surfaces over it.
 
 // The parts of canvas.json the canvas reads. The file is the site's, so it's
 // checked: the canvas takes it as it comes.
@@ -61,7 +62,7 @@ const openInBrowser = (url: string) => {
 };
 
 const Message = ({ children }: { children: React.ReactNode }) => (
-  <div className="absolute inset-0 grid place-items-center bg-[#282828] text-[13px] text-[#9B9B9B]">
+  <div className="absolute inset-0 grid place-items-center bg-(--ad-canvas) text-[13px] text-(--ad-text-muted)">
     <div className="flex flex-col items-center gap-4">{children}</div>
   </div>
 );
@@ -116,7 +117,7 @@ const CLOSE_MS = 150;
 const NO_DRAG = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
 // View only, and on hover (or focus) why: a card under it in the MCP
-// popover's look (McpSetup.tsx: #2c2c2c, 14px radius), saying the site can't
+// popover's look (McpSetup.tsx: --ad-popover, 14px radius), saying the site can't
 // be changed here and that Fork, beside it, is how to work on it.
 const ViewOnly = ({ site }: { site: PublishedSite }) => {
   const [open, setOpen] = useState(false);
@@ -159,8 +160,8 @@ const ViewOnly = ({ site }: { site: PublishedSite }) => {
         aria-describedby="view-only-card"
         className={cn(
           // Its focus shows with the card put away, too.
-          "flex h-[26px] min-w-0 cursor-default items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors outline-none focus-visible:bg-white/[0.06] focus-visible:text-[#e0e0e0]",
-          open ? "bg-white/[0.06] text-[#e0e0e0]" : "text-[#9a9a9a] hover:text-[#e0e0e0]",
+          "flex h-[26px] min-w-0 cursor-default items-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors outline-none focus-visible:bg-(--ad-w-06) focus-visible:text-(--ad-text-strong)",
+          open ? "bg-(--ad-w-06) text-(--ad-text-strong)" : "text-(--ad-text-dim) hover:text-(--ad-text-strong)",
         )}
       >
         <Svg size={13} sw={2} className="shrink-0">
@@ -178,13 +179,13 @@ const ViewOnly = ({ site }: { site: PublishedSite }) => {
         <div
           id="view-only-card"
           role="tooltip"
-          className="absolute top-[calc(100%+8px)] right-0 z-[80] w-[300px] animate-[view-only-pop_0.18s_cubic-bezier(0.23,1,0.32,1)] rounded-[14px] border border-[#2d2d2d] bg-[#2c2c2c] p-3.5 text-left font-[450] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)]"
+          className="absolute top-[calc(100%+8px)] right-0 z-[80] w-[300px] animate-[view-only-pop_0.18s_cubic-bezier(0.23,1,0.32,1)] rounded-[14px] border border-[#2d2d2d] bg-(--ad-popover) p-3.5 text-left font-[450] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] light:border-transparent light:shadow-(--ad-popover-shadow)"
         >
           <style>{`@keyframes view-only-pop { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }`}</style>
-          <h2 className="text-[14px] leading-5 font-medium tracking-[-0.01em] text-neutral-50">
+          <h2 className="text-[14px] leading-5 font-medium tracking-[-0.01em] text-(--ad-text-1)">
             This canvas is view only
           </h2>
-          <p className="mt-0.5 text-[12.5px] leading-[18px] text-balance text-neutral-400">
+          <p className="mt-0.5 text-[12.5px] leading-[18px] text-balance text-(--ad-text-4)">
             It's a published snapshot, so nothing here can be changed.{" "}
             {site.forkable
               ? "To work on it, Fork it: you'll get its source as a workspace of your own."
@@ -224,17 +225,17 @@ const SiteDetails = ({
   return (
     <>
       <ViewOnly site={site} />
-      <span className="mx-1 h-4 w-px bg-[#3a3a3a] max-[720px]:hidden" />
+      <span className="mx-1 h-4 w-px bg-[#3a3a3a] max-[720px]:hidden light:bg-[#E6E6E6]" />
       {/* As the publish panel's Copy: what happened on the button for a
           moment, no toast. Each label is laid in the same cell, the ones not
           showing hidden, so the button is as wide as the widest and nothing
           beside it moves. */}
       <button
         onClick={onCopy}
-        className="flex h-[26px] shrink-0 cursor-default items-center justify-center gap-1.5 rounded-lg bg-white/[0.06] px-2.5 text-[13px] font-medium text-[#e0e0e0] transition-colors hover:bg-white/[0.1]"
+        className="flex h-[26px] shrink-0 cursor-default items-center justify-center gap-1.5 rounded-lg bg-(--ad-w-06) px-2.5 text-[13px] font-medium text-(--ad-text-strong) transition-colors hover:bg-(--ad-w-10)"
       >
         {said === "copied" ? (
-          <Check size={13} strokeWidth={2.5} className="text-neutral-400" />
+          <Check size={13} strokeWidth={2.5} className="text-(--ad-text-4)" />
         ) : (
           <Svg size={13} sw={2}>
             {said === "failed" ? ic.close : ic.link}
@@ -270,7 +271,7 @@ const SiteDetails = ({
         disabled={forking || !site.forkable}
         title={site.forkable ? undefined : NOT_FORKABLE}
         aria-label={`Fork ${site.title}`}
-        className="flex h-[26px] min-w-[72px] shrink-0 cursor-default items-center justify-center gap-1.5 rounded-lg bg-[#e0e0e0] px-2.5 text-[13px] font-medium text-neutral-900 transition-colors hover:bg-white disabled:opacity-60 disabled:hover:bg-[#e0e0e0]"
+        className="flex h-[26px] min-w-[72px] shrink-0 cursor-default items-center justify-center gap-1.5 rounded-lg bg-[#e0e0e0] px-2.5 text-[13px] font-medium text-neutral-900 transition-colors hover:bg-white disabled:opacity-60 disabled:hover:bg-[#e0e0e0] light:bg-(--ad-primary) light:text-(--ad-primary-fg) light:hover:bg-(--ad-primary-hover) light:disabled:hover:bg-(--ad-primary)"
       >
         <Svg size={13} sw={2}>
           {ic.fork}
@@ -338,7 +339,7 @@ const ForkCard = ({
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && failed && onClose()}>
       <DialogPrimitive.Portal container={container}>
-        <DialogPrimitive.Overlay className="absolute inset-0 z-[70] grid place-items-center bg-black/50">
+        <DialogPrimitive.Overlay className="absolute inset-0 z-[70] grid place-items-center bg-black/50 light:bg-(--ad-scrim)">
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onEscapeKeyDown={closeIfFailed}
@@ -347,9 +348,9 @@ const ForkCard = ({
               e.preventDefault();
               onClosed();
             }}
-            className="w-[340px] rounded-[12px] bg-[#2c2c2c] p-5 shadow-[0_0_0_1px_#2d2d2d,0_20px_48px_-8px_rgba(0,0,0,0.75)] outline-none"
+            className="w-[340px] rounded-[12px] bg-(--ad-popover) p-5 shadow-[0_0_0_1px_#2d2d2d,0_20px_48px_-8px_rgba(0,0,0,0.75)] outline-none light:shadow-(--ad-popover-shadow)"
           >
-            <DialogPrimitive.Title className="mb-4 flex items-center gap-2 text-[15px] font-normal text-[#e0e0e0]">
+            <DialogPrimitive.Title className="mb-4 flex items-center gap-2 text-[15px] font-normal text-(--ad-text-strong)">
               <Svg size={15}>{ic.fork}</Svg>
               <span className="truncate">Forking {site.title}</span>
             </DialogPrimitive.Title>
@@ -372,16 +373,16 @@ const ForkCard = ({
                 return (
                   <div
                     key={step.key}
-                    className={cn("flex items-center gap-2.5 text-[13.5px]", done || active ? "text-[#e0e0e0]" : "text-[#a3a3a3]")}
+                    className={cn("flex items-center gap-2.5 text-[13.5px]", done || active ? "text-(--ad-text-strong)" : "text-(--ad-text-4)")}
                   >
                     <span
                       className={cn(
                         "grid size-[18px] place-items-center rounded-full",
                         broke
-                          ? "bg-[#d9605c] text-[#1C1C1C]"
+                          ? "bg-(--ad-danger-strong) text-[#1C1C1C] light:text-white"
                           : done
-                            ? "bg-[#86D8A6] text-[#1C1C1C]"
-                            : "ring-1 ring-[#a3a3a3] ring-inset",
+                            ? "bg-[#86D8A6] text-[#1C1C1C] light:bg-[#0C8344] light:text-white"
+                            : "ring-1 ring-(--ad-text-4) ring-inset",
                       )}
                     >
                       {broke ? (
@@ -393,7 +394,7 @@ const ForkCard = ({
                           {ic.check}
                         </Svg>
                       ) : active ? (
-                        <span className="size-1.5 animate-pulse rounded-full bg-[#e0e0e0]" />
+                        <span className="size-1.5 animate-pulse rounded-full bg-(--ad-text-strong)" />
                       ) : null}
                     </span>
                     {step.label}
@@ -403,7 +404,7 @@ const ForkCard = ({
             </div>
             {failed && (
               <>
-                <p role="alert" className="mt-4 text-[12.5px] leading-[18px] text-[#e08a86]">
+                <p role="alert" className="mt-4 text-[12.5px] leading-[18px] text-[#e08a86] light:text-[#CC3110]">
                   {errorMessage ?? "The fork didn't finish."}
                 </p>
                 <div className="mt-4 flex justify-end gap-2">
@@ -495,7 +496,7 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#282828] font-sans antialiased">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-(--ad-canvas) font-sans antialiased">
       {/* No bar of its own: the tab names the site, and the rest is on the
           titlebar's right. Hidden, not gone, under the dashboard. */}
       {slot &&

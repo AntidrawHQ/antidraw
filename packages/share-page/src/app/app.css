@@ -11,6 +11,9 @@
 }
 
 @import "tailwindcss" source(none);
+/* The app's colour tokens, for the canvas (shell/src/renderer/canvas): its
+   dark values, the share page's look. */
+@import "../../../shell/src/renderer/theme.css";
 @source ".";
 @source "../../../shell/src/renderer/canvas";
 
