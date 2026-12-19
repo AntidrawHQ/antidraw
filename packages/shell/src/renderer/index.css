@@ -19,10 +19,13 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./theme.css";
 
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
+/* Antidraw Light's value for a colour with no token (theme.css). */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 :root {
   --background: oklch(1 0 0);
@@ -166,9 +169,9 @@
   .drag-region {
     -webkit-app-region: drag;
   }
-  /* The base stop is white/55: 5.4:1 on the chat's #2A2A2A. */
+  /* The base stop is ink-55: 5.4:1 on the chat's #2A2A2A, 5:1 on white. */
   .auq-working {
-    background: linear-gradient(90deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.55) 40%, rgba(255,255,255,1) 50%, rgba(255,255,255,.55) 60%, rgba(255,255,255,.55) 100%);
+    background: linear-gradient(90deg, var(--ad-ink-55) 0%, var(--ad-ink-55) 40%, var(--ad-ink) 50%, var(--ad-ink-55) 60%, var(--ad-ink-55) 100%);
     background-size: 200% auto;
     -webkit-background-clip: text;
     background-clip: text;
@@ -184,6 +187,9 @@
     color: transparent;
     animation: tool-shimmer 1.8s linear infinite;
   }
+  [data-theme="light"] .auq-shimmer {
+    background-image: linear-gradient(90deg, #707070 0%, #707070 40%, #d4d4d4 50%, #707070 60%, #707070 100%);
+  }
   [data-streaming] .tool-shimmer {
     background: linear-gradient(90deg, #a3a3a3 0%, #a3a3a3 40%, #fafafa 50%, #a3a3a3 60%, #a3a3a3 100%);
     background-size: 200% 100%;
@@ -192,11 +198,17 @@
     color: transparent;
     animation: tool-shimmer 1.8s linear infinite;
   }
+  [data-theme="light"] [data-streaming] .tool-shimmer {
+    background-image: linear-gradient(90deg, #5c5c5c 0%, #5c5c5c 40%, #c4c4c4 50%, #5c5c5c 60%, #5c5c5c 100%);
+  }
   @media (prefers-reduced-motion: reduce) {
     [data-streaming] .tool-shimmer {
       animation: none;
       background: none;
       color: #a3a3a3;
+    }
+    [data-theme="light"] [data-streaming] .tool-shimmer {
+      color: #5c5c5c;
     }
   }
 }
@@ -211,7 +223,7 @@
 }
 
 body {
-  @apply bg-neutral-800!;
+  background-color: var(--ad-app) !important;
 }
 
 pre.shiki {
@@ -231,14 +243,14 @@ pre.shiki {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #525252; /* neutral-600 */
+  background: var(--ad-scroll);
   border-radius: 9999px;
   border: 1px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #737373; /* neutral-500 */
+  background: var(--ad-scroll-hover);
   background-clip: padding-box;
 }
 
@@ -249,7 +261,7 @@ pre.shiki {
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #525252 transparent;
+  scrollbar-color: var(--ad-scroll) transparent;
 }
 
 /* Toasts slide in and out from the right edge instead of sonner's default
@@ -317,8 +329,12 @@ pre.shiki {
 }
 .dk-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #525252 transparent;
+  scrollbar-color: var(--ad-scroll) transparent;
+}
+[data-theme="light"] .dk-shimmer {
+  background-image: linear-gradient(90deg, #5c5c5c 0%, #5c5c5c 40%, #c4c4c4 50%, #5c5c5c 60%, #5c5c5c 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .dk-shimmer { animation: none; background: none; color: #a3a3a3; }
+  [data-theme="light"] .dk-shimmer { color: #5c5c5c; }
 }

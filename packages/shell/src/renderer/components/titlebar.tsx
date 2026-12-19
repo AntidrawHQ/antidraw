@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { McpSetup } from "@/renderer/components/McpSetup";
 import { PublishButton } from "@/renderer/components/PublishButton";
+import { ThemeMenu } from "@/renderer/components/ThemeMenu";
 import { UpdateReminder } from "@/renderer/components/UpdateReminder";
 import { AvatarIcon } from "@/renderer/components/AvatarIcon";
 import { Svg, ic } from "@/renderer/dashboard/kit";
@@ -165,6 +166,8 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
             />
           </div>
         )}
+        {/* The theme, on the Dashboard tab: the canvas's bar is full. */}
+        {tabs && dashboardShown && <ThemeMenu />}
         {/* A published site's controls (published/PublishedViewer.tsx). */}
         <div ref={setTitlebarSlot} className="contents" />
       </div>

@@ -20,6 +20,8 @@ declare global {
       onFocusComponent: (callback: (name: string) => void) => () => void;
       getUpdateStatus: () => Promise<{ pendingVersion: string | null }>;
       installUpdate: () => Promise<void>;
+      /** The theme picked (renderer/lib/theme.ts), for the windows' background before a page paints. */
+      setThemeSource?: (source: "system" | "light" | "dark") => void;
       onUpdateDownloaded: (callback: (version: string) => void) => () => void;
     };
   }

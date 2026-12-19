@@ -24,6 +24,7 @@ import {
   stopAllDevServers,
 } from "./services/dev-server.service";
 import { installNodeShim } from "./lib/node-shim";
+import { installThemeIpc, windowBackground } from "./lib/theme";
 import { runMigrations } from "./db/migrate";
 import { isNewInstall, shutdownPostHog, track } from "./lib/posthog";
 import { isRendererEvent, toAnalyticsProperties } from "@/shared/analytics";
@@ -125,7 +126,7 @@ const createWindow = () => {
     titleBarStyle: "hidden",
     // Centred in the titlebar's 46px (renderer/components/titlebar.tsx).
     trafficLightPosition: { x: 12, y: 17 },
-    backgroundColor: "#0a0a0a",
+    backgroundColor: windowBackground(),
     webPreferences: {
       preload: path.join(__dirname, "../preload/preload.cjs"),
       additionalArguments: [`${APP_KEY_ARG}${APP_KEY}`],
@@ -209,6 +210,8 @@ app.whenReady().then(async () => {
     return serveRendererAsset(url.pathname);
   });
 
+  // The renderer's theme, for each window's background (lib/theme.ts).
+  installThemeIpc();
   createWindow();
   // For coding agents outside the app (main/mcp).
   void startMcp(() => mainWindow);
@@ -252,7 +255,7 @@ app.whenReady().then(async () => {
       center: true,
       titleBarStyle: "hidden",
       trafficLightPosition: { x: 12, y: 13 },
-      backgroundColor: "#0a0a0a",
+      backgroundColor: windowBackground(),
       webPreferences: {
         preload: path.join(__dirname, "../preload/preload.cjs"),
         additionalArguments: [`${APP_KEY_ARG}${APP_KEY}`],

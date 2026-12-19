@@ -3,6 +3,7 @@ import {
   type Lang,
   type ThemedToken,
 } from "@/renderer/lib/highlight";
+import { useTheme } from "@/renderer/lib/theme";
 import { cn } from "@/renderer/lib/utils";
 import { memo, useEffect, useState } from "react";
 
@@ -139,7 +140,8 @@ export const HighlightedCode = memo(function HighlightedCode({
 }: HighlightedCodeProps) {
   const [highlighter] = useState(() => new LineHighlighter());
   // Idempotent for the same input, so a repeated or discarded render is safe.
-  const { lines, tokens } = highlighter.update(code, lang, prefix);
+  const theme = useTheme();
+  const { lines, tokens } = highlighter.update(code, lang, prefix, theme);
   const gutterCh = lineNumbers?.reduce((max, n) => Math.max(max, n.length), 0);
 
   useEffect(() => {

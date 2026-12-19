@@ -1,0 +1,262 @@
+/* The app's colours, as tokens, in two themes (lib/theme.ts picks one and
+   sets data-theme on <html>).
+
+   Dark is the app as it shipped: every dark value here is the literal it
+   replaces, so dark looks as it did. Antidraw Light follows Figma's light UI
+   (UI3): white panels on a #FAFAFA canvas, #E6E6E6 hairlines, borderless
+   #F5F5F5 fields, near-black type in three greys, and one blue, the app
+   icon's ocean #236CB6, for selection, the active tool, Publish, Apply to code
+   and Send comments.
+
+   Use them as Tailwind arbitrary values: bg-(--ad-chrome), text-(--ad-ink-55).
+   A colour used once, with no token, keeps its literal and takes its light
+   value with the light: variant (index.css): bg-[#1f1f1f] light:bg-[#F5F5F5]. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --ad-app: #262626; /* body, behind everything (neutral-800) */
+  --ad-chrome: #2a2a2a; /* titlebar, icon strip, side and right panels, chat */
+  --ad-canvas: #282828;
+  --ad-float: #262626; /* tool rail, the selected frame's pill, floating buttons */
+  --ad-popover: #2c2c2c; /* menus, popovers, dialogs */
+  --ad-line: #333333; /* borders of fields and cards */
+  --ad-divider: #333333; /* structural rules: titlebar, icon strip, panel edges */
+  --ad-tab-on: #373737;
+  --ad-tab-hover: #313131;
+  --ad-field: #373737;
+  --ad-field-hover: #404040;
+  --ad-composer: #404040; /* neutral-700 */
+  --ad-composer-line: #525252; /* neutral-600 */
+  --ad-bubble: #404040;
+  --ad-scrim: rgba(0, 0, 0, 0.55);
+
+  /* Washes: white over dark. Named by their dark alpha. */
+  --ad-w-02: rgba(255, 255, 255, 0.02);
+  --ad-w-025: rgba(255, 255, 255, 0.025);
+  --ad-w-03: rgba(255, 255, 255, 0.03);
+  --ad-w-04: rgba(255, 255, 255, 0.04);
+  --ad-w-05: rgba(255, 255, 255, 0.05);
+  --ad-w-06: rgba(255, 255, 255, 0.06);
+  --ad-w-07: rgba(255, 255, 255, 0.07);
+  --ad-w-08: rgba(255, 255, 255, 0.08);
+  --ad-w-10: rgba(255, 255, 255, 0.1);
+  --ad-w-11: rgba(255, 255, 255, 0.11);
+  --ad-w-12: rgba(255, 255, 255, 0.12);
+  --ad-w-15: rgba(255, 255, 255, 0.15);
+  --ad-w-20: rgba(255, 255, 255, 0.2);
+  --ad-w-25: rgba(255, 255, 255, 0.25);
+
+  /* Hairlines: borders, rings and dividers drawn in white. */
+  --ad-hair-04: rgba(255, 255, 255, 0.04);
+  --ad-hair-05: rgba(255, 255, 255, 0.05);
+  --ad-hair-06: rgba(255, 255, 255, 0.06);
+  --ad-hair-07: rgba(255, 255, 255, 0.07);
+  --ad-hair-08: rgba(255, 255, 255, 0.08);
+  --ad-hair-10: rgba(255, 255, 255, 0.1);
+  --ad-hair-12: rgba(255, 255, 255, 0.12);
+  --ad-hair-15: rgba(255, 255, 255, 0.15);
+  --ad-hair-20: rgba(255, 255, 255, 0.2);
+
+  /* Ink: text and icons drawn in white at an alpha. */
+  --ad-ink: #ffffff;
+  --ad-ink-95: rgba(255, 255, 255, 0.95);
+  --ad-ink-90: rgba(255, 255, 255, 0.9);
+  --ad-ink-85: rgba(255, 255, 255, 0.85);
+  --ad-ink-80: rgba(255, 255, 255, 0.8);
+  --ad-ink-75: rgba(255, 255, 255, 0.75);
+  --ad-ink-70: rgba(255, 255, 255, 0.7);
+  --ad-ink-65: rgba(255, 255, 255, 0.65);
+  --ad-ink-60: rgba(255, 255, 255, 0.6);
+  --ad-ink-55: rgba(255, 255, 255, 0.55);
+  --ad-ink-50: rgba(255, 255, 255, 0.5);
+  --ad-ink-45: rgba(255, 255, 255, 0.45);
+  --ad-ink-40: rgba(255, 255, 255, 0.4);
+  --ad-ink-35: rgba(255, 255, 255, 0.35);
+  --ad-ink-30: rgba(255, 255, 255, 0.3);
+  --ad-ink-25: rgba(255, 255, 255, 0.25);
+  --ad-ink-20: rgba(255, 255, 255, 0.2);
+
+  /* Text, solid */
+  --ad-text-0: #f5f5f5; /* neutral-100 */
+  --ad-text-1: #fafafa; /* neutral-50 */
+  --ad-text-2: #e5e5e5; /* neutral-200 */
+  --ad-text-3: #d4d4d4; /* neutral-300 */
+  --ad-text-4: #a3a3a3; /* neutral-400 */
+  --ad-text-5: #737373; /* neutral-500 */
+  --ad-text-6: #525252; /* neutral-600 */
+  --ad-text-strong: #e0e0e0;
+  --ad-text-hover: #e9e9e9;
+  --ad-text-muted: #9b9b9b;
+  --ad-text-dim: #9a9a9a;
+  --ad-tab-text: #b2b2b2;
+  --ad-tab-text-on: #ebebeb;
+  --ad-placeholder: #d4d4d4;
+
+  /* Actions */
+  --ad-primary: #fafafa; /* the one solid button: white on dark */
+  --ad-primary-fg: #171717;
+  --ad-primary-hover: #e5e5e5;
+  --ad-publish: #e0e0e0;
+  --ad-publish-fg: #171717;
+  --ad-claude: #d97757;
+  --ad-ocean: #236cb6; /* Apply to code, Send comments */
+  --ad-ocean-fg: #ffffff;
+  --ad-focus: #e8e8e8; /* focus rings */
+
+  /* Status */
+  --ad-success: #34d399;
+  --ad-danger: #f08a8a;
+  --ad-danger-strong: #d9605c;
+  --ad-warning: #fbbf24;
+  --ad-info: #60a5fa;
+  --ad-edited: #d6c7a1; /* a design-panel value changed from its base */
+
+  /* Canvas */
+  --ad-select: #3367d9; /* React Flow's selection, resize line and handles */
+  --ad-handle-fill: #3367d9;
+  --ad-handle-ring: #ffffff;
+  --ad-inspect: #60a5fa; /* the inspector's hover and tag outline */
+  --ad-comment: #f5a623; /* comment pins */
+  --ad-scroll: #525252;
+  --ad-scroll-hover: #737373;
+
+  --ad-float-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --ad-popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --ad-app: #ffffff;
+  --ad-chrome: #ffffff;
+  --ad-canvas: #fafafa; /* a dimmed white; fields stay #F5F5F5 */
+  --ad-float: #ffffff;
+  --ad-popover: #ffffff;
+  --ad-line: #e6e6e6;
+  --ad-divider: #eeeeee; /* a step lighter than --ad-line */
+  --ad-tab-on: #f5f5f5;
+  --ad-tab-hover: rgba(0, 0, 0, 0.04);
+  --ad-field: #f5f5f5;
+  --ad-field-hover: #efefef;
+  --ad-composer: #ffffff;
+  --ad-composer-line: #e6e6e6;
+  --ad-bubble: #f5f5f5;
+  --ad-scrim: rgba(0, 0, 0, 0.22);
+
+  /* Washes: black over light, a little under their dark alpha (black on
+     white reads stronger than white on dark). */
+  --ad-w-02: rgba(0, 0, 0, 0.015);
+  --ad-w-025: rgba(0, 0, 0, 0.02);
+  --ad-w-03: rgba(0, 0, 0, 0.025);
+  --ad-w-04: rgba(0, 0, 0, 0.035);
+  --ad-w-05: rgba(0, 0, 0, 0.04);
+  --ad-w-06: rgba(0, 0, 0, 0.05);
+  --ad-w-07: rgba(0, 0, 0, 0.055);
+  --ad-w-08: rgba(0, 0, 0, 0.06);
+  --ad-w-10: rgba(0, 0, 0, 0.08);
+  --ad-w-11: rgba(0, 0, 0, 0.085);
+  --ad-w-12: rgba(0, 0, 0, 0.09);
+  --ad-w-15: rgba(0, 0, 0, 0.11);
+  --ad-w-20: rgba(0, 0, 0, 0.14);
+  --ad-w-25: rgba(0, 0, 0, 0.18);
+
+  /* Hairlines: a little over their dark alpha, so a rule still shows on white
+     (Figma's #E6E6E6 is black at 0.10). */
+  --ad-hair-04: rgba(0, 0, 0, 0.06);
+  --ad-hair-05: rgba(0, 0, 0, 0.07);
+  --ad-hair-06: rgba(0, 0, 0, 0.08);
+  --ad-hair-07: rgba(0, 0, 0, 0.09);
+  --ad-hair-08: rgba(0, 0, 0, 0.1);
+  --ad-hair-10: rgba(0, 0, 0, 0.12);
+  --ad-hair-12: rgba(0, 0, 0, 0.14);
+  --ad-hair-15: rgba(0, 0, 0, 0.16);
+  --ad-hair-20: rgba(0, 0, 0, 0.2);
+
+  /* Ink: black, tuned so text keeps 4.5:1 on white and #F5F5F5 down to 55,
+     and icons 3:1 down to 40. */
+  --ad-ink: #1e1e1e;
+  --ad-ink-95: rgba(0, 0, 0, 0.88);
+  --ad-ink-90: rgba(0, 0, 0, 0.86);
+  --ad-ink-85: rgba(0, 0, 0, 0.84);
+  --ad-ink-80: rgba(0, 0, 0, 0.8);
+  --ad-ink-75: rgba(0, 0, 0, 0.75);
+  --ad-ink-70: rgba(0, 0, 0, 0.72);
+  --ad-ink-65: rgba(0, 0, 0, 0.66);
+  --ad-ink-60: rgba(0, 0, 0, 0.62);
+  --ad-ink-55: rgba(0, 0, 0, 0.58);
+  --ad-ink-50: rgba(0, 0, 0, 0.56);
+  --ad-ink-45: rgba(0, 0, 0, 0.5);
+  --ad-ink-40: rgba(0, 0, 0, 0.45);
+  --ad-ink-35: rgba(0, 0, 0, 0.4);
+  --ad-ink-30: rgba(0, 0, 0, 0.34);
+  --ad-ink-25: rgba(0, 0, 0, 0.28);
+  --ad-ink-20: rgba(0, 0, 0, 0.22);
+
+  /* Text, solid */
+  --ad-text-0: #1e1e1e;
+  --ad-text-1: #1e1e1e;
+  --ad-text-2: #1e1e1e;
+  --ad-text-3: #3d3d3d;
+  --ad-text-4: #5c5c5c; /* 6.7:1 on white, 6.1:1 on #F5F5F5 */
+  --ad-text-5: #707070; /* 4.9:1 on white, 4.5:1 on #F5F5F5 */
+  --ad-text-6: #8a8a8a; /* decoration only */
+  --ad-text-strong: #1e1e1e;
+  --ad-text-hover: #1e1e1e;
+  --ad-text-muted: #5c5c5c;
+  --ad-text-dim: #5c5c5c;
+  --ad-tab-text: #5c5c5c;
+  --ad-tab-text-on: #1e1e1e;
+  --ad-placeholder: #707070;
+
+  /* Actions */
+  --ad-primary: #1e1e1e;
+  --ad-primary-fg: #ffffff;
+  --ad-primary-hover: #383838;
+  --ad-publish: #236cb6; /* white on it 5.4:1 */
+  --ad-publish-fg: #ffffff;
+  --ad-claude: #cc6a4a; /* 3:1 as an icon */
+  --ad-ocean: #236cb6;
+  --ad-ocean-fg: #ffffff;
+  --ad-focus: #236cb6;
+
+  /* Status (Figma's) */
+  --ad-success: #0c8344; /* 4.8:1 */
+  --ad-danger: #cc3110; /* 5.2:1 */
+  --ad-danger-strong: #cc3110;
+  --ad-warning: #9a6700; /* 4.9:1 */
+  --ad-info: #236cb6;
+  --ad-edited: #8236e8; /* Figma's override purple, darkened: 5.3:1 on #F5F5F5 */
+
+  /* Canvas */
+  --ad-select: #236cb6; /* 4.95:1 on the canvas */
+  --ad-handle-fill: #ffffff;
+  --ad-handle-ring: #236cb6;
+  --ad-inspect: #236cb6;
+  --ad-comment: #a86500; /* a pin's white number 4.6:1 */
+  --ad-scroll: #c7c7c7;
+  --ad-scroll-hover: #a3a3a3;
+
+  --ad-float-shadow: 0 0 0.5px rgba(0, 0, 0, 0.18), 0 3px 8px rgba(0, 0, 0, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.1);
+  --ad-popover-shadow: 0 0 0.5px rgba(0, 0, 0, 0.15), 0 2px 5px rgba(0, 0, 0, 0.12),
+    0 10px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Dark type on white reads thinner than light type on dark. macOS's own
+   smoothing (not grayscale "antialiased") keeps its stems full, and body
+   text sits at 450 rather than 400, as Figma's light UI does. */
+[data-theme="light"],
+[data-theme="light"] * {
+  -webkit-font-smoothing: auto !important;
+  -moz-osx-font-smoothing: auto !important;
+}
+[data-theme="light"] body {
+  font-weight: 450;
+}
+[data-theme="light"] .font-normal {
+  font-weight: 450;
+}
