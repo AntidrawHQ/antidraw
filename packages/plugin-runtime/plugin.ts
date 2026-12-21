@@ -15,6 +15,10 @@ const SCANNABLE_FILE_RE = /\.(m?[jt]s|[jt]sx)$/
 const USER_COMPONENTS_DIR = "src/components/user-components"
 const BARE_IMPORT_RE = /^[\w@][^:]/
 const JSX_FILE_RE = /\.[jt]sx$/
+// A component name is one file-name segment under USER_COMPONENTS_DIR. Keep in
+// sync with src/pages/Preview.tsx's isPreviewableName.
+const UNUSABLE_NAME_RE = /[/\\?#\0]/
+const isPreviewableName = (name: string) => name !== "." && name !== ".." && !UNUSABLE_NAME_RE.test(name)
 
 // Tailwind v4 compiles CSS lazily inside the transform of index.css, and Vite
 // caches that transform in its module graph. Files scanned during the last
@@ -367,12 +371,42 @@ const siteBuild = (): Plugin => {
   }
 }
 
+// `/preview` is a client-side route, so Vite's HTML fallback would answer 200
+// for any component name, including one with no file. Reject missing
+// components before the fallback so the hostname and HTTP status can be trusted
+// as an existence check.
+const previewNotFound = (): Plugin => ({
+  name: "antidraw:preview-not-found",
+  apply: "serve",
+  configureServer(server) {
+    const componentsDir = path.resolve(server.config.root, USER_COMPONENTS_DIR)
+    server.middlewares.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next()
+      let url: URL
+      try {
+        url = new URL(req.url ?? "/", "http://localhost")
+      } catch {
+        return next()
+      }
+      if (url.pathname !== "/preview") return next()
+      const name = url.searchParams.get("componentName")
+      if (!name || !isPreviewableName(name)) return next()
+      const file = path.join(componentsDir, `${name}.tsx`)
+      if (fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return next()
+      res.statusCode = 404
+      res.setHeader("Content-Type", "text/plain; charset=utf-8")
+      res.end(req.method === "HEAD" ? undefined : `Component "${name}" not found\n`)
+    })
+  },
+})
+
 export const antidraw = (): Plugin[] => {
   return [
     siteBuild(),
     tagSource(),
     cssInvalidateOnFileAdd(),
     decodeReservedInSourcePaths(),
+    previewNotFound(),
     tolerateUnresolvedImports(),
     tolerateUnparsableSource(),
     {
