@@ -17,7 +17,7 @@ import { Empty } from "./sections";
 const BG = "var(--ad-chrome)";
 
 // Houston on dark, GitHub's on Antidraw Light, as lib/highlight's.
-const THEMES: Record<Theme, string> = { dark: "houston", light: "github-light" };
+const THEMES: Record<Theme, string> = { dark: "houston", light: "github-light-high-contrast" };
 
 // The viewer mounted before its highlighter has loaded draws nothing and
 // waits on the load, which it doesn't always see through. So the

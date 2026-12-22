@@ -121,7 +121,7 @@ export const Chip = ({ children, className = "" }: { children: ReactNode; classN
 // It's zoomed to the frames on it (./crop), not shown whole: a capture is the
 // canvas as the window had it, with the frames small in the middle. What the
 // tile has past the capture's edge is the grey the capture already has
-// there. A capture with nothing on its canvas is shown whole.
+// there, the theme's it was taken in. A capture with nothing on its canvas is shown whole.
 export const WorkspaceThumb = ({
   workspace,
   className = "",
@@ -162,7 +162,7 @@ export const WorkspaceThumb = ({
       ? fit(shown.frames, shown.ratio, tile.clientWidth / tile.clientHeight, leastWidth(tile.clientWidth))
       : null;
   return (
-    <div ref={setTile} className={cn("relative overflow-hidden bg-(--ad-canvas)", className)}>
+    <div ref={setTile} className={cn("relative overflow-hidden bg-(--ad-canvas)", className)} style={shown?.grey ? { background: shown.grey } : undefined}>
       {shown && (
         <img
           src={shown.url}

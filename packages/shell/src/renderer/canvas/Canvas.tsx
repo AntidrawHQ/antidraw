@@ -595,11 +595,12 @@ const nodeTypes: NodeTypes = {
 };
 
 // The minimap's frames: brighter when selected, like their selection outline;
-// in light, grey ones and the selection's blue, tinted. Its viewport's
+// in light, a grey that's 3:1 on the white map, and the selection's blue
+// (theme.css --ad-select). Its viewport's
 // outline. Literals, not theme.css's tokens: none is a minimap's colour.
 const MINIMAP = {
   dark: { node: "#737373", on: "#a3a3a3", view: "rgba(255, 255, 255, 0.35)" },
-  light: { node: "#E3E3E3", on: "#BFD4EC", view: "rgba(0, 0, 0, 0.25)" },
+  light: { node: "#949494", on: "#236CB6", view: "rgba(0, 0, 0, 0.25)" },
 };
 const miniMapNodeColor = {
   dark: (node: Node) => (node.selected ? MINIMAP.dark.on : MINIMAP.dark.node),

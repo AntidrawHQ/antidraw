@@ -16,8 +16,12 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 // The capture is read at this width: enough to find the frames, and it averages the JPEG's noise away.
 const READ_WIDTH = 160;
-// How far from the canvas's grey, per channel, counts as something on it.
+// How far from the canvas's grey, per channel, counts as something on it. On
+// Antidraw Light's canvas (#FAFAFA) a white frame is only 5 away.
 const THRESHOLD = 7;
+const LIGHT_THRESHOLD = 3;
+// The canvas's grey in each theme (theme.css --ad-canvas).
+const CANVASES = [40, 250];
 // Room left around the frames, as a share of their larger side.
 const MARGIN = 0.07;
 // The most it zooms in, for the list's 96px tile: a third of the capture's width is one capture pixel to one of the
@@ -29,8 +33,11 @@ const CAPTURE_WIDTH = 640;
 /** The least of a capture's width a tile `tileWidth` CSS pixels wide shows, so it isn't drawn larger than it is. */
 export const leastWidth = (tileWidth: number) => Math.min(1, Math.max(LEAST_WIDTH, (tileWidth * 2) / CAPTURE_WIDTH));
 
-/** A capture as read: its width over its height, and its frames' bounds (null: nothing on its canvas). */
-export type Capture = { ratio: number; frames: Box | null };
+/**
+ * A capture as read: its width over its height, its frames' bounds (null: nothing on its canvas), and its canvas's
+ * grey, which is the theme's it was taken in.
+ */
+export type Capture = { ratio: number; frames: Box | null; grey?: string };
 
 const captures = new Map<string, Promise<Capture>>();
 
@@ -87,20 +94,40 @@ const TOGGLE = { left: 16 + 32 + SHADOW, bottom: 16 + 32 + SHADOW };
 const MINIMAP = { left: 15 + 180 + SHADOW, top: 15 + 120 + SHADOW };
 
 /**
+ * The canvas's grey in a capture's pixels: the theme's canvas there's most of, as a large white frame can cover more
+ * than the canvas does. With neither there, the colour there's most of.
+ */
+export const greyOf = (data: Uint8ClampedArray): [number, number, number] => {
+  const [dark, light] = CANVASES.map((canvas) => {
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if ([0, 1, 2].every((c) => Math.abs(data[i + c]! - canvas) <= 1)) n++;
+    return n;
+  });
+  // A few pixels of it are a frame's own.
+  if (Math.max(dark!, light!) > data.length / 4 / 50) {
+    const canvas = CANVASES[dark! >= light! ? 0 : 1]!;
+    return [canvas, canvas, canvas];
+  }
+  const counts = new Map<number, number>();
+  let grey = 0;
+  let most = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const key = (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
+    const n = (counts.get(key) ?? 0) + 1;
+    counts.set(key, n);
+    if (n > most) [grey, most] = [key, n];
+  }
+  return [grey >> 16, (grey >> 8) & 255, grey & 255];
+};
+
+/**
  * The frames' bounds in a capture's pixels, `w` by `h` as read, of a canvas `canvasWidth` CSS pixels wide: what
  * isn't the canvas's grey, outside its controls. Null: nothing on its canvas.
  */
 export const framesIn = (data: Uint8ClampedArray, w: number, h: number, canvasWidth: number): Box | null => {
-  // The canvas's grey: the colour there's most of.
-  const counts = new Map<number, number>();
-  for (let i = 0; i < data.length; i += 4) {
-    const key = ((data[i]! >> 2) << 12) | ((data[i + 1]! >> 2) << 6) | (data[i + 2]! >> 2);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  let grey = 0;
-  let most = 0;
-  for (const [key, n] of counts) if (n > most) [grey, most] = [key, n];
-  const [r, g, b] = [((grey >> 12) & 63) << 2, ((grey >> 6) & 63) << 2, (grey & 63) << 2];
+  const [r, g, b] = greyOf(data);
+  const threshold = Math.min(r, g, b) > 240 ? LIGHT_THRESHOLD : THRESHOLD;
 
   // A CSS pixel, in the pixels read.
   const css = w / canvasWidth;
@@ -113,8 +140,7 @@ export const framesIn = (data: Uint8ClampedArray, w: number, h: number, canvasWi
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
-      // +2: the grey's bucket is four wide.
-      if (Math.max(Math.abs(data[i]! - r - 2), Math.abs(data[i + 1]! - g - 2), Math.abs(data[i + 2]! - b - 2)) <= THRESHOLD) continue;
+      if (Math.max(Math.abs(data[i]! - r), Math.abs(data[i + 1]! - g), Math.abs(data[i + 2]! - b)) <= threshold) continue;
       if (control(x, y)) continue;
       if (x < left) left = x;
       if (x > right) right = x;
@@ -139,7 +165,8 @@ const read = async (source: Blob | string): Promise<Capture> => {
   if (!context) return { ratio, frames: null };
   context.drawImage(image, 0, 0, w, h);
   if ("close" in image) image.close();
-  return { ratio, frames: framesIn(context.getImageData(0, 0, w, h).data, w, h, canvasWidth) };
+  const { data } = context.getImageData(0, 0, w, h);
+  return { ratio, frames: framesIn(data, w, h, canvasWidth), grey: `rgb(${greyOf(data).join(" ")})` };
 };
 
 /**

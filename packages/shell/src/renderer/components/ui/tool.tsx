@@ -133,7 +133,8 @@ const ShellCommand = ({ command }: { command: string }) => {
   );
 };
 
-// Houston on dark, GitHub's on Antidraw Light, as lib/highlight colours code.
+// Houston on dark, GitHub's high-contrast one on Antidraw Light, as
+// lib/highlight colours code: its plain one is 3:1 on the lines' tints.
 const EDIT_DIFF_OPTIONS = {
   theme: "houston",
   diffStyle: "unified",
@@ -149,7 +150,7 @@ const EDIT_DIFF_OPTIONS = {
   // with the chat's instead.
   unsafeCSS: `pre { --diffs-bg: var(--ad-chrome) !important; } :host, pre, code, [data-file], [data-code] { background: transparent !important; }`,
 } as const;
-const EDIT_DIFF_OPTIONS_LIGHT = { ...EDIT_DIFF_OPTIONS, theme: "github-light" } as const;
+const EDIT_DIFF_OPTIONS_LIGHT = { ...EDIT_DIFF_OPTIONS, theme: "github-light-high-contrast" } as const;
 
 // The same type as the rest of the body.
 const EDIT_DIFF_STYLE = {

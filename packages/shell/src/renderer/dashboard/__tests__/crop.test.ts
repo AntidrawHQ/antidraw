@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { withCanvasWidth } from "@/main/services/thumbnail.service";
-import { canvasWidthOf, fit, framesIn, type Box } from "../crop";
+import { canvasWidthOf, fit, framesIn, greyOf, type Box } from "../crop";
 
 // The part of a capture a thumbnail shows, for a 96×60 tile (the list's).
 const TILE = 96 / 60;
@@ -73,14 +73,14 @@ it("shows the frames with a margin, in the tile's shape, about their middle", ()
 // (in CSS pixels) are.
 const READ = 160;
 type Rect = [x: number, y: number, width: number, height: number];
-const capture = (width: number, height: number, rects: Rect[]) => {
+const capture = (width: number, height: number, rects: Rect[], grey = 40) => {
   const css = READ / width;
   const h = Math.round(height * css);
   const data = new Uint8ClampedArray(READ * h * 4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < READ; x++) {
       const on = rects.some(([rx, ry, rw, rh]) => x >= rx * css && x < (rx + rw) * css && y >= ry * css && y < (ry + rh) * css);
-      data.set(on ? [255, 255, 255, 255] : [40, 40, 40, 255], (y * READ + x) * 4);
+      data.set(on ? [255, 255, 255, 255] : [grey, grey, grey, 255], (y * READ + x) * 4);
     }
   return { data, h, css };
 };
@@ -91,8 +91,8 @@ const controls = (width: number, height: number): Rect[] => [
   [width - 195, height - 135, 180, 120],
 ];
 // The frames found, in the canvas's CSS pixels.
-const found = (width: number, height: number, frames: Rect[]) => {
-  const { data, h, css } = capture(width, height, [...controls(width, height), ...frames]);
+const found = (width: number, height: number, frames: Rect[], grey?: number) => {
+  const { data, h, css } = capture(width, height, [...controls(width, height), ...frames], grey);
   const box = framesIn(data, READ, h, width);
   return box && [box.x, box.y, box.width, box.height].map((n, i) => Math.round((n * (i % 2 ? h : READ)) / css));
 };
@@ -130,6 +130,41 @@ it("finds the frames and not the canvas's controls, however wide the canvas", ()
       ],
     }
   `);
+});
+
+// Antidraw Light's canvas is #FAFAFA, which white is only 5 off.
+it("finds a white frame on the light canvas, as on the dark one", () => {
+  const frame: Rect[] = [[200, 150, 240, 200]];
+  expect(found(640, 500, frame, 250)).toEqual(found(640, 500, frame, 40));
+});
+
+it("finds a white frame that covers most of the canvas, in both themes", () => {
+  const frame: Rect[] = [[40, 60, 560, 400]];
+  const [dark, light] = [40, 250].map((grey) => found(640, 500, frame, grey));
+  expect({ dark, light }).toMatchInlineSnapshot(`
+    {
+      "dark": [
+        40,
+        60,
+        560,
+        400,
+      ],
+      "light": [
+        40,
+        60,
+        560,
+        400,
+      ],
+    }
+  `);
+});
+
+it("reads the canvas's grey, for the tile around a capture from the other theme", () => {
+  const greys = [40, 250].map((grey) => greyOf(capture(640, 500, [[200, 150, 240, 200]], grey).data));
+  expect(greys).toEqual([
+    [40, 40, 40],
+    [250, 250, 250],
+  ]);
 });
 
 it("reads the canvas's width from the comment main writes into the capture, and takes a capture's width without one", async () => {
