@@ -378,9 +378,12 @@ describe("design edits", () => {
     });
 
     const { rev } = (await call("get_design_edits")).edits[0];
-    expect((await call("mark_design_edits_applied", { edits: [{ id: edit.id, rev }, { id: 999999, rev: "x" }] })).error).toMatch(
-      /already applied or undone/,
+    expect((await call("mark_design_edits_applied", { edits: [{ id: edit.id, rev }, { id: 999999, rev: "x" }] })).error).toBe(
+      "Not pending: 999999 (applied, undone, or never existed). Call get_design_edits again.",
     );
+    expect(
+      (await call("mark_design_edits_applied", { edits: [{ id: 999998, rev: "x" }, { id: 999999, rev: "y" }] })).error,
+    ).toBe("Not pending: 999998, 999999 (applied, undone, or never existed). Call get_design_edits again.");
     expect(listEdits(ws)._unsafeUnwrap().edits.map((e) => e.id)).toEqual([edit.id]);
 
     const changed: string[] = [];

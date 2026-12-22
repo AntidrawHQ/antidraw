@@ -83,9 +83,15 @@ export const describePendingEdits = (workspaceId: string, context: EditContext[]
 // Changes nothing, so a send can check before it marks anything else.
 export const checkEditsPending = (workspaceId: string, ids: number[]) => {
   const pending = of(workspaceId).edits.filter((e) => ids.includes(e.id));
-  return pending.length === new Set(ids).size
+  const pendingIds = new Set(pending.map((e) => e.id));
+  const notPending = [...new Set(ids)].filter((id) => !pendingIds.has(id));
+  return notPending.length === 0
     ? ok(pending)
-    : err({ status: 409 as const, code: "EDITS_CHANGED", message: "Some of these edits were already applied or undone" });
+    : err({
+        status: 409 as const,
+        code: "EDITS_CHANGED",
+        message: `Not pending: ${notPending.join(", ")} (applied, undone, or never existed). Call get_design_edits again.`,
+      });
 };
 
 // The edits message `messageId` carries, handed to its chat: off the list,
