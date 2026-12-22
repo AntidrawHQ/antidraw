@@ -46,6 +46,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("mcp:focus-component", listener);
     return () => ipcRenderer.removeListener("mcp:focus-component", listener);
   },
+  // In the main window: the published site a share page's Open in Antidraw
+  // named (main.ts), by its slug. Each one once: those that come while the
+  // window is open, and the one it was opened for.
+  onOpenShared: (callback: (slug: string) => void) => {
+    const take = () => void ipcRenderer.invoke("shared:take").then((slug) => slug && callback(slug));
+    ipcRenderer.on("shared:open", take);
+    take();
+    return () => ipcRenderer.removeListener("shared:open", take);
+  },
   getUpdateStatus: () => ipcRenderer.invoke("update:get-status"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
   onUpdateDownloaded: (callback: (version: string) => void) => {

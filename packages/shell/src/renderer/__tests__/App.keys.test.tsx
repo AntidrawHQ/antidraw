@@ -17,6 +17,7 @@ vi.mock("@/renderer/published/PublishedViewer", () => ({ PublishedViewer: () => 
 vi.mock("@/renderer/lib/workspace-ops", () => ({ useAutoSelectWorkspace: () => {} }));
 vi.mock("@/renderer/lib/claude-code-ops", () => ({ useConversationSubscription: () => {} }));
 vi.mock("@/renderer/lib/outside-agent", () => ({ useOutsideAgent: () => {} }));
+vi.mock("@/renderer/published/open-shared", () => ({ useOpenShared: () => {} }));
 vi.mock("@/renderer/lib/analytics", () => ({ track: () => {} }));
 
 const { default: App } = await import("@/renderer/App");

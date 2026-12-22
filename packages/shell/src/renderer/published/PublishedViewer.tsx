@@ -8,8 +8,10 @@ import { z } from "zod";
 import type { ForkStatus, PublishedSite } from "@/main/api";
 import { Canvas } from "@/renderer/canvas/Canvas";
 import type { CanvasFile } from "@/renderer/canvas/canvas-file";
+import { GoogleSignInButton } from "@/renderer/components/GoogleSignInButton";
 import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
 import { ago } from "@/renderer/dashboard/LocalList";
+import { useCancelSignIn, useSignIn } from "@/renderer/lib/account-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { useForkSiteFlow, type WorkspaceFlowStatus } from "@/renderer/lib/use-create-workspace-flow";
 import { cn } from "@/renderer/lib/utils";
@@ -19,8 +21,9 @@ import { FINAL, NOT_FORKABLE } from "./Fork";
 import { useTitlebarSlot } from "./titlebar-slot";
 import { useKeyLayer } from "@/renderer/keys/react";
 
-// A published site in the window's tab: its canvas and nothing to change it
-// with. No chat, no panels and no tools; the frames load the site's own
+// A published site in the window's tab, the account's own or one a share
+// page's Open in Antidraw named (./open-shared.ts): its canvas and nothing to
+// change it with. No chat, no panels and no tools; the frames load the site's own
 // pages, as its share page shows them (@antidraw/share-page), and can be
 // looked at, panned, zoomed and used, not moved. To change it, it's forked
 // (./Fork.tsx): the tab becomes the fork. Its controls are on the window's
@@ -189,7 +192,7 @@ const ViewOnly = ({ site }: { site: PublishedSite }) => {
             {site.forkable
               ? "To work on it, Fork it: you'll get its source as a workspace of your own."
               : // Fork's own reason is a title on a disabled button, which keys can't reach.
-                `It was published before its source was kept, so it can't be forked yet. ${NOT_FORKABLE}.`}
+                `It was published before its source was kept. ${NOT_FORKABLE}.`}
           </p>
         </div>
       )}
@@ -434,6 +437,68 @@ const ForkCard = ({
   );
 };
 
+// A fork that found no one signed in: the sign-in it needs, in the place of
+// its card, and then the fork again. Someone a link brought here may never
+// have signed in: the canvas is shown to anyone, and its source to anyone
+// with an account. Modal to the window as the fork's card is; closing it, by
+// Cancel, Escape or a click outside, ends a sign-in the browser still has.
+const SignInCard = ({
+  container,
+  site,
+  waiting,
+  errorMessage,
+  onSignIn,
+  onClose,
+  onClosed,
+}: {
+  container: HTMLElement | null;
+  site: PublishedSite;
+  // The browser has the sign-in.
+  waiting: boolean;
+  errorMessage: string | null;
+  onSignIn: () => void;
+  onClose: () => void;
+  onClosed: () => void;
+}) => (
+  <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+    <DialogPrimitive.Portal container={container}>
+      <DialogPrimitive.Overlay className="absolute inset-0 z-[70] grid place-items-center bg-black/50">
+        <DialogPrimitive.Content
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            onClosed();
+          }}
+          className="w-[340px] rounded-[12px] bg-[#2c2c2c] p-5 shadow-[0_0_0_1px_#2d2d2d,0_20px_48px_-8px_rgba(0,0,0,0.75)] outline-none"
+        >
+          <DialogPrimitive.Title className="flex items-center gap-2 text-[15px] font-normal text-[#e0e0e0]">
+            <Svg size={15}>{ic.fork}</Svg>
+            <span className="truncate">Sign in to fork {site.title}</span>
+          </DialogPrimitive.Title>
+          <DialogPrimitive.Description className="mt-2 text-[12.5px] leading-[18px] text-[#9a9a9a]">
+            Forking pulls its source into a workspace of your own, on this Mac. It needs an Antidraw account.
+          </DialogPrimitive.Description>
+          <GoogleSignInButton
+            className="mt-4"
+            status={waiting ? "waiting" : "idle"}
+            label={errorMessage ? "Try again" : undefined}
+            onClick={onSignIn}
+          />
+          {errorMessage && !waiting && (
+            <p role="alert" className="mt-3 text-[12.5px] leading-[18px] text-[#e08a86]">
+              {errorMessage}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end">
+            <Btn kind="outline" small onClick={onClose}>
+              Cancel
+            </Btn>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Overlay>
+    </DialogPrimitive.Portal>
+  </DialogPrimitive.Root>
+);
+
 export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
   const dashboardShown = useWorkspaceStore((s) => s.dashboardShown);
   const slot = useTitlebarSlot((s) => s.el);
@@ -457,6 +522,12 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
     },
   });
   const forking = status !== "idle";
+  // Main is the one that knows whether anyone is signed in: the fork asks it,
+  // at once and without the server when no one is, and the sign-in is asked
+  // for in the fork's place (SignInCard).
+  const signIn = useSignIn();
+  const cancelSignIn = useCancelSignIn();
+  const signedOut = status === "error" && errorCode === "SIGNED_OUT";
 
   // Each copy keeps it up for the whole moment.
   useEffect(() => {
@@ -478,12 +549,22 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
   const fork = () => {
     if (isCreating || !site.forkable) return;
     setForked(site);
-    start(site.id);
+    start(site);
   };
 
   const close = () => {
     setForked(null);
     reset();
+  };
+
+  // Then the fork it was for. Not if the card was closed meanwhile: closing
+  // cancels the sign-in, so it never gets here.
+  const signInToFork = (target: PublishedSite) => signIn.mutate(undefined, { onSuccess: () => start(target) });
+
+  const closeSignIn = () => {
+    if (signIn.isPending) cancelSignIn.mutate();
+    signIn.reset();
+    close();
   };
 
   // Main stops it and removes what it had made. By the time the workspace is
@@ -515,19 +596,29 @@ export const PublishedViewer = ({ site }: { site: PublishedSite }) => {
       <div ref={setCanvasEl} className="relative min-h-0 flex-1">
         {/* A new canvas for another site, or another version of this one. */}
         <SiteCanvas key={`${site.id}@${site.version}`} site={site} keysOff={dashboardShown || forking} />
-        {forking && forked && (
+        {forked && signedOut ? (
+          <SignInCard
+            container={canvasEl}
+            site={forked}
+            waiting={signIn.isPending}
+            errorMessage={signIn.error && signIn.error.code !== "CANCELLED" ? signIn.error.message : null}
+            onSignIn={() => signInToFork(forked)}
+            onClose={closeSignIn}
+            onClosed={() => forkButton.current?.focus()}
+          />
+        ) : forking && forked ? (
           <ForkCard
             container={canvasEl}
             site={forked}
             status={status}
             failedStep={failedStep}
             errorMessage={errorMessage}
-            onRetry={errorCode && FINAL.has(errorCode) ? undefined : () => !isCreating && start(forked.id)}
+            onRetry={errorCode && FINAL.has(errorCode) ? undefined : () => !isCreating && start(forked)}
             onCancel={cancellable ? stop : undefined}
             onClose={close}
             onClosed={() => forkButton.current?.focus()}
           />
-        )}
+        ) : null}
       </div>
     </div>
   );

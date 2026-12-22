@@ -203,10 +203,10 @@ async function* postEvents<Event>(url: string, body: unknown, signal?: AbortSign
 export const createWorkspace = (name: string) =>
   postEvents<CreateWorkspaceResponse>("antidraw://app/api/workspaces", { name });
 
-// A new workspace forked from one of the account's published sites. The
-// signal cancels it.
-export const forkSite = (siteId: string, signal?: AbortSignal) =>
-  postEvents<ForkSiteResponse>("antidraw://app/api/workspaces/fork", { siteId }, signal);
+// A new workspace forked from a published site, the account's own or one a
+// link named. The signal cancels it.
+export const forkSite = (site: { id: string; slug: string }, signal?: AbortSignal) =>
+  postEvents<ForkSiteResponse>("antidraw://app/api/workspaces/fork", { siteId: site.id, slug: site.slug }, signal);
 
 export const listWorkspaces = async () => {
   try {
@@ -1330,6 +1330,32 @@ export const getPublishedSites = async () => {
       status: 500 as const,
       code: "NETWORK_ERROR",
       message: "Failed to load what you've published",
+    });
+  }
+};
+
+// A published site by its slug, anyone's: the one an Open in Antidraw link
+// named. SITE_NOT_FOUND when nothing is published there.
+export const getSharedSite = async (slug: string) => {
+  try {
+    const response = await apiFetch(`antidraw://app/api/account/shared/${encodeURIComponent(slug)}`);
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 500,
+        code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
+        message: (errorBody?.error?.message as string) ?? response.statusText,
+      });
+    }
+
+    const data: { site: PublishedSite } = await response.json();
+    return ok(data.site);
+  } catch (_e) {
+    return err({
+      status: 500 as const,
+      code: "NETWORK_ERROR",
+      message: "Couldn't open this canvas",
     });
   }
 };

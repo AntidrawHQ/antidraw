@@ -6,8 +6,9 @@ import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
 import { useForkSiteFlow } from "@/renderer/lib/use-create-workspace-flow";
 import { useSwitchWorkspace } from "@/renderer/lib/workspace-ops";
 
-// Forking a published site: its live version's source, pulled to this Mac as
-// a new workspace (main/services/fork.ts) and opened in the window's tab. The
+// Forking a published site, the account's own or one a link named: its live
+// version's source, pulled to this Mac as a new workspace
+// (main/services/fork.ts) and opened in the window's tab. The
 // fork is the user's own copy: the site stays as it is, and publishing the
 // fork makes a new one.
 
@@ -19,12 +20,13 @@ const steps: ProgressStep<ForkStatus>[] = [
   { key: "SAVING_WORKSPACE", label: "Opening the workspace" },
 ];
 
-// Failures another try won't get past: signed out, publishing off, the site
-// gone, or its live version without its source.
-export const FINAL = new Set(["SIGNED_OUT", "PUBLISH_DISABLED", "SITE_NOT_FOUND", "NOT_FORKABLE"]);
+// Failures another try won't get past: signed out, the site gone, or its
+// live version without its source.
+export const FINAL = new Set(["SIGNED_OUT", "SITE_NOT_FOUND", "NOT_FORKABLE"]);
 
-// A version published before its source was kept has none to fork.
-export const NOT_FORKABLE = "Publish this site again to fork it";
+// A version published before its source was kept has none to fork. Said to
+// its owner and to anyone it was shared with alike.
+export const NOT_FORKABLE = "This site has to be published again before it can be forked";
 
 /**
  * A site's Fork button. In a list, the click and the keys are its own, not
@@ -84,7 +86,7 @@ export const useFork = (): { fork: (site: PublishedSite) => void; dialog: ReactN
     if (isCreating || !next.forkable) return;
     setSite(next);
     setShown(next);
-    start(next.id);
+    start(next);
   };
 
   // Only once it has failed: one under way is stopped with Cancel.
@@ -128,7 +130,7 @@ export const useFork = (): { fork: (site: PublishedSite) => void; dialog: ReactN
             lines={npmLines}
             failedStep={failedStep}
             errorMessage={errorMessage}
-            onRetry={errorCode && FINAL.has(errorCode) ? undefined : () => start(shown.id)}
+            onRetry={errorCode && FINAL.has(errorCode) ? undefined : () => start(shown)}
             doneLabel="Workspace forked"
           />
         )}

@@ -32,8 +32,10 @@ import { endSourcePush, forkAccess, hasSourceCommit, sourceAccess } from "../ser
 //
 // A fork is a new workspace made from the live version's source: the app
 // fetches `commit` from the site's repo with the token, which can only read,
-// taking main to `depth` commits (services/source.service.ts). Only the
-// site's owner can, as with every route under a site.
+// taking main to `depth` commits (services/source.service.ts). Here it's the
+// site's owner who can, as with every route under a site; anyone signed in
+// can fork a site by its slug (shared.controller.ts), which is what apps do
+// now, their own sites included. This one stays for the apps from before.
 //
 // Every route here is behind the `publish` flag (lib/features.ts), asked
 // about the signed-in user: 403 PUBLISH_DISABLED for a user it doesn't let

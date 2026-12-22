@@ -26,35 +26,70 @@ export type PublishedSite = CreatedSite & {
   forkable: boolean;
 };
 
-/** The user's sites that have a version live, the latest published first. */
-export const listPublishedSites = async (
-  db: Db,
-  ownerId: string,
-  patterns: { share: string; files: string },
-): Promise<PublishedSite[]> => {
-  const rows = await db
-    .select({
-      id: site.id,
-      slug: site.slug,
-      title: site.title,
-      version: site.seq,
-      committedAt: publish.committedAt,
-      startedAt: publish.createdAt,
-      repo: site.sourceRepo,
-      commit: publish.sourceCommit,
-    })
-    .from(site)
-    // Leaves out a site made but never published: it has nothing to show.
-    .innerJoin(publish, eq(publish.id, site.livePublishId))
-    .where(eq(site.ownerId, ownerId))
-    .orderBy(desc(publish.committedAt), site.slug);
-  return rows.map(({ committedAt, startedAt, repo, commit, ...row }) => ({
+// A site and its live version, as they're read; `published` makes a
+// PublishedSite of the row.
+const liveSite = {
+  id: site.id,
+  slug: site.slug,
+  title: site.title,
+  version: site.seq,
+  committedAt: publish.committedAt,
+  startedAt: publish.createdAt,
+  repo: site.sourceRepo,
+  commit: publish.sourceCommit,
+};
+
+type UrlPatterns = { share: string; files: string };
+
+const published =
+  (patterns: UrlPatterns) =>
+  ({
+    committedAt,
+    startedAt,
+    repo,
+    commit,
+    ...row
+  }: {
+    id: string;
+    slug: string;
+    title: string;
+    version: number;
+    committedAt: Date | null;
+    startedAt: Date;
+    repo: string | null;
+    commit: string | null;
+  }): PublishedSite => ({
     ...row,
     url: shareUrl(patterns.share, row.slug),
     filesUrl: patterns.files.replace("*", row.slug),
     publishedAt: (committedAt ?? startedAt).getTime(),
     forkable: repo !== null && commit !== null,
-  }));
+  });
+
+/** The user's sites that have a version live, the latest published first. */
+export const listPublishedSites = async (db: Db, ownerId: string, patterns: UrlPatterns): Promise<PublishedSite[]> => {
+  const rows = await db
+    .select(liveSite)
+    .from(site)
+    // Leaves out a site made but never published: it has nothing to show.
+    .innerJoin(publish, eq(publish.id, site.livePublishId))
+    .where(eq(site.ownerId, ownerId))
+    .orderBy(desc(publish.committedAt), site.slug);
+  return rows.map(published(patterns));
+};
+
+/**
+ * The site with this slug, whoever's it is, if it has a version live: what
+ * its share page shows. Null for a slug that names none, or one never
+ * published.
+ */
+export const findPublishedSite = async (db: Db, slug: string, patterns: UrlPatterns): Promise<PublishedSite | null> => {
+  const [row] = await db
+    .select(liveSite)
+    .from(site)
+    .innerJoin(publish, eq(publish.id, site.livePublishId))
+    .where(eq(site.slug, slug));
+  return row ? published(patterns)(row) : null;
 };
 
 export const createSite = async (

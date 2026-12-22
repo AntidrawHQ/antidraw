@@ -17,6 +17,14 @@ asarUnpack:
   - resources/**
   # `antidraw mcp`, run as Node from outside the app (src/main/mcp/bridge).
   - dist/main/mcp-bridge.mjs
+# antidraw:// links open the app: a share page's Open in Antidraw
+# (src/shared/open-link.ts). Inside the app the same scheme is its own pages
+# and API, which no link from outside reaches: main reads a link, and never
+# loads it.
+protocols:
+  - name: Antidraw
+    schemes:
+      - antidraw
 mac:
   category: public.app-category.developer-tools
   # Icon Composer bundle: macOS 26 draws it natively; the Assets.car it compiles
