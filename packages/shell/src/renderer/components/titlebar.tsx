@@ -41,8 +41,9 @@ const Tab = ({
     }}
     style={NO_DRAG}
     className={cn(
-      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] font-medium outline-none focus-visible:bg-(--ad-tab-hover)",
-      on ? "bg-(--ad-tab-on) text-(--ad-tab-text-on)" : "text-(--ad-tab-text) hover:bg-(--ad-tab-hover)",
+      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] font-medium outline-none focus-visible:bg-(--ad-tab-hover) light:focus-visible:ring-1 light:focus-visible:ring-inset light:focus-visible:ring-(--ad-focus)",
+      // In light --ad-tab-on looks the same as the hover fill on the white bar.
+      on ? "bg-(--ad-tab-on) light:bg-[#EBEBEB] text-(--ad-tab-text-on)" : "text-(--ad-tab-text) hover:bg-(--ad-tab-hover)",
       className,
     )}
   >

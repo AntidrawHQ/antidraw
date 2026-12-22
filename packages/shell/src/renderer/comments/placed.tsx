@@ -45,9 +45,9 @@ const PinMark = ({ c, i, lit, a }: { c: Cmt; i?: number; lit: boolean; a: Action
         open
           ? "size-5 bg-[#2563eb] text-white ring-2 ring-white/90"
           : draft
-            ? "size-5 bg-neutral-100 light:bg-(--ad-primary) text-(--ad-primary-fg)"
+            ? "size-5 bg-neutral-100 light:bg-(--ad-primary) text-(--ad-primary-fg) light:ring-1 light:ring-white"
             : "size-4 bg-[#4a4a4a] light:bg-[#707070] text-(--ad-text-3) ring-1 ring-white/15 light:ring-white",
-        lit && !open && "scale-125 ring-2 ring-[#2563eb] light:ring-[#2563eb]",
+        lit && !open && "scale-125 ring-2 light:ring-2 ring-[#2563eb] light:ring-[#2563eb]",
       )}
       style={{ left: p.x, top: p.y, transformOrigin: "bottom left" }}
     >

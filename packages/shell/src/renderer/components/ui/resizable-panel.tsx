@@ -23,7 +23,7 @@ export const ResizablePanel = ({
   const handleResizeStart = useCallback(() => {
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
-    handleRef.current?.classList.add("!bg-[#71717a]");
+    handleRef.current?.classList.add("!bg-[#71717a]", "light:!bg-[#B3B3B3]");
 
     const handleMouseMove = (e: MouseEvent) => {
       if (!panelRef.current) return;
@@ -38,7 +38,7 @@ export const ResizablePanel = ({
     const handleMouseUp = () => {
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
-      handleRef.current?.classList.remove("!bg-[#71717a]");
+      handleRef.current?.classList.remove("!bg-[#71717a]", "light:!bg-[#B3B3B3]");
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
     };
