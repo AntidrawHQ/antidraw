@@ -12,6 +12,14 @@
    A colour used once, with no token, keeps its literal and takes its light
    value with the light: variant (index.css): bg-[#1f1f1f] light:bg-[#F5F5F5]. */
 
+/* The user's frames (the canvas, the preview window, the share page) don't
+   take the app's color-scheme. Inherited, it would have Chromium paint white
+   behind a frame with a transparent page, and answer prefers-color-scheme
+   inside it with the app's theme instead of the Mac's. */
+iframe {
+  color-scheme: normal;
+}
+
 :root,
 [data-theme="dark"] {
   color-scheme: dark;

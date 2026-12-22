@@ -2,6 +2,23 @@
 <html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <!-- The saved theme, before the first paint: the app's own script is a
+         module, which can run after it. As lib/theme.ts reads it, which
+         follows its changes from there. -->
+    <script>
+      (() => {
+        let source = null;
+        try {
+          source = localStorage.getItem("antidraw.theme");
+        } catch {}
+        const light =
+          source === "light" ||
+          (source === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
+        if (!light) return;
+        document.documentElement.dataset.theme = "light";
+        document.documentElement.classList.remove("dark");
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>antidraw</title>

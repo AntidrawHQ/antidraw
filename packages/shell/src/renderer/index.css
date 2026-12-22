@@ -207,7 +207,9 @@
       background: none;
       color: #a3a3a3;
     }
+    /* background again: the light gradient above outranks the reset. */
     [data-theme="light"] [data-streaming] .tool-shimmer {
+      background: none;
       color: #5c5c5c;
     }
   }
@@ -336,5 +338,6 @@ pre.shiki {
 }
 @media (prefers-reduced-motion: reduce) {
   .dk-shimmer { animation: none; background: none; color: #a3a3a3; }
-  [data-theme="light"] .dk-shimmer { color: #5c5c5c; }
+  /* background again: the light gradient above outranks the reset. */
+  [data-theme="light"] .dk-shimmer { background: none; color: #5c5c5c; }
 }

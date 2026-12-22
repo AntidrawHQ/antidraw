@@ -35,11 +35,19 @@ export const windowBackground = () => {
   return BACKGROUND[dark ? "dark" : "light"];
 };
 
+const paintWindows = () => {
+  for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(windowBackground());
+};
+
 export const installThemeIpc = () => {
+  // The Mac's appearance changed: under "system" the open windows follow it.
+  nativeTheme.on("updated", () => {
+    if (saved() === "system") paintWindows();
+  });
   ipcMain.on("theme:set", (_event, next: unknown) => {
     if (!SOURCES.includes(next as ThemeSource) || next === saved()) return;
     source = next as ThemeSource;
-    for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(windowBackground());
+    paintWindows();
     fs.promises.writeFile(file(), JSON.stringify({ source })).catch(() => {});
   });
 };

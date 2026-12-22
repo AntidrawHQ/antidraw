@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 // The app's theme: Antidraw Light, dark (as it shipped), or the Mac's.
-// Kept in localStorage so it's known before the first paint (applyTheme runs
-// from main.tsx before React does), and shared by every window of the app,
-// which all load from antidraw://app. Its colours are theme.css's tokens,
+// Kept in localStorage so it's known before the first paint (a script in
+// index.html reads it there, by the same rules as here; applyTheme takes over
+// from main.tsx), and shared by every window of the app, which all load from
+// antidraw://app. Its colours are theme.css's tokens,
 // switched by data-theme on <html>; the .dark class is kept in step for the
 // shadcn components (components/ui).
 
