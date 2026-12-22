@@ -47,10 +47,10 @@ export const PreviewWindow = ({ url, workspaceId = null }: { url: string; worksp
 
   return (
     <TooltipProvider>
-      <div data-inspector-keys className="flex h-screen w-full flex-col bg-[#0a0a0a]">
-        <div className="relative flex h-[38px] w-full shrink-0 items-center gap-2 border-b border-[#333] bg-[#2A2A2A] pl-20 pr-2 drag-region">
+      <div data-inspector-keys className="flex h-screen w-full flex-col bg-[#0a0a0a] light:bg-white">
+        <div className="relative flex h-[38px] w-full shrink-0 items-center gap-2 border-b border-(--ad-divider) bg-(--ad-chrome) pl-20 pr-2 drag-region">
           {/* Centered on the window, as the main window's "Antidraw". */}
-          <span className="pointer-events-none absolute inset-x-0 truncate px-48 text-center text-[13px] font-medium text-neutral-400 max-[560px]:hidden">
+          <span className="pointer-events-none absolute inset-x-0 truncate px-48 text-center text-[13px] font-medium text-(--ad-text-4) max-[560px]:hidden">
             {componentName}
           </span>
           <div className="relative flex items-center gap-0.5" style={noDrag}>
@@ -68,7 +68,7 @@ export const PreviewWindow = ({ url, workspaceId = null }: { url: string; worksp
           </div>
           <div className="relative ml-auto flex min-w-0 items-center gap-2">
             {commented !== null && (
-              <span role="status" className="flex min-w-0 items-center gap-2 text-[11px] text-neutral-400">
+              <span role="status" className="flex min-w-0 items-center gap-2 text-[11px] text-(--ad-text-4)">
                 <span className="truncate">Comment added for Claude</span>
                 <button
                   type="button"
@@ -76,7 +76,7 @@ export const PreviewWindow = ({ url, workspaceId = null }: { url: string; worksp
                     if (workspaceId) void window.electronAPI.showComments({ workspaceId, commentId: commented, send: false });
                     setCommented(null);
                   }}
-                  className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-200 hover:bg-white/[0.06] hover:text-white"
+                  className="shrink-0 rounded-md px-1.5 py-0.5 text-(--ad-text-2) hover:bg-(--ad-w-06) hover:text-(--ad-ink)"
                   style={noDrag}
                 >
                   Show
@@ -91,7 +91,7 @@ export const PreviewWindow = ({ url, workspaceId = null }: { url: string; worksp
                   // As the tools': a click doesn't take focus (ToolButton).
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setReloads((n) => n + 1)}
-                  className="grid size-[26px] shrink-0 place-items-center rounded-[8px] text-white/50 hover:bg-white/[0.05] hover:text-white/85"
+                  className="grid size-[26px] shrink-0 place-items-center rounded-[8px] text-(--ad-ink-50) hover:bg-(--ad-w-05) hover:text-(--ad-ink-85)"
                   style={noDrag}
                 >
                   <RotateCw size={14} strokeWidth={1.75} />

@@ -2,6 +2,7 @@ import { motion, LayoutGroup } from "motion/react";
 import { Code, RefreshCw, Maximize2 } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { cn } from "@/renderer/lib/utils";
+import { useTheme } from "@/renderer/lib/theme";
 import { SizeMenu } from "./SizeMenu";
 import type { FrameSize } from "./frame-size";
 import type { ComponentType } from "react";
@@ -11,6 +12,13 @@ const springGentle = { type: "spring" as const, stiffness: 700, damping: 35, mas
 // Back to a name at once, on a deselect: its frame's width (Canvas) takes it
 // in the same frame, with nothing still on its way out to squeeze into it.
 const instant = { type: false as const };
+// The pill's fill and its name's colour, animated, so literals: theme.css's
+// --ad-float, --ad-ink-70 and --ad-ink-55 in each theme. Its fill fades in
+// from its own colour, clear, so light's doesn't pass through grey.
+const PILL = {
+  dark: { bg: "#262626", bgIdle: "rgba(0,0,0,0)", name: "rgba(255,255,255,0.7)", nameIdle: "rgba(255,255,255,0.55)" },
+  light: { bg: "#ffffff", bgIdle: "rgba(255,255,255,0)", name: "rgba(0,0,0,0.72)", nameIdle: "rgba(0,0,0,0.58)" },
+};
 
 // A button in the toolbar's (@ui-sdk) Toolbar, which arrow keys move between.
 const IconBtn = ({
@@ -35,11 +43,11 @@ const IconBtn = ({
     onClick={onClick}
     aria-label={ariaLabel}
     className={cn(
-      "flex items-center justify-center gap-[5px] border-none bg-transparent cursor-pointer rounded-md text-xs font-medium font-[inherit] transition-all duration-150 ease-[cubic-bezier(0.25,0.1,0.25,1)] active:scale-[0.92] outline-none focus-visible:text-white/80 focus-visible:ring-1 focus-visible:ring-[#E8E8E8]",
+      "flex items-center justify-center gap-[5px] border-none bg-transparent cursor-pointer rounded-md text-xs font-medium font-[inherit] transition-all duration-150 ease-[cubic-bezier(0.25,0.1,0.25,1)] active:scale-[0.92] outline-none focus-visible:text-(--ad-ink-80) focus-visible:ring-1 focus-visible:ring-(--ad-focus)",
       label && "w-auto px-2",
-      danger && "text-white/50 hover:text-red-500 hover:bg-red-500/[0.12]",
-      accent && "text-white/50 hover:text-indigo-500 hover:bg-indigo-500/15",
-      !danger && !accent && "text-white/50 hover:text-white/70 hover:bg-white/[0.06]",
+      danger && "text-(--ad-ink-50) hover:text-red-500 hover:bg-red-500/[0.12]",
+      accent && "text-(--ad-ink-50) hover:text-indigo-500 hover:bg-indigo-500/15",
+      !danger && !accent && "text-(--ad-ink-50) hover:text-(--ad-ink-70) hover:bg-(--ad-w-06)",
     )}
     style={{ width: label ? undefined : size, height: size }}
   >
@@ -49,7 +57,7 @@ const IconBtn = ({
 );
 
 const Divider = ({ className }: { className?: string }) => (
-  <ToolbarSeparator className={cn("w-px h-4 bg-white/[0.06] shrink-0", className)} />
+  <ToolbarSeparator className={cn("w-px h-4 bg-(--ad-hair-06) shrink-0", className)} />
 );
 
 type PillToggleToolbarProps = {
@@ -72,6 +80,7 @@ type PillToggleToolbarProps = {
 };
 
 export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, onFullscreen, onSeeCode, size }: PillToggleToolbarProps) => {
+  const theme = useTheme();
   return (
     <LayoutGroup id={nodeId}>
       <div>
@@ -87,19 +96,19 @@ export const PillToggleToolbar = ({ componentName, nodeId, selected, onRefresh, 
                 paddingLeft: selected ? 12 : 0,
                 // None by a name not selected: it takes its frame's width, all of it.
                 paddingRight: selected ? 12 : 0,
-                background: selected ? "#262626" : "rgba(0,0,0,0)",
+                background: selected ? PILL[theme].bg : PILL[theme].bgIdle,
                 borderRadius: selected ? 20 : 9,
               }}
             >
               <motion.div
-                className="absolute inset-0 rounded-[inherit] shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.06)] pointer-events-none"
+                className="absolute inset-0 rounded-[inherit] shadow-(--ad-float-shadow) pointer-events-none"
                 animate={{ opacity: selected ? 1 : 0 }}
                 transition={selected ? { duration: 0.15, ease: "easeOut" } : instant}
               />
               <motion.span
                 className="min-w-0 truncate text-xs font-medium font-[inherit]"
                 title={componentName}
-                animate={{ color: selected ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.55)" }}
+                animate={{ color: selected ? PILL[theme].name : PILL[theme].nameIdle }}
                 transition={selected ? springGentle : instant}
               >
                 {componentName}

@@ -6,6 +6,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { err, ok } from "neverthrow";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { PublishStreamEvent } from "@/main/api";
+import { C } from "@/renderer/components/publish/shared";
 import { LOG_BATCH_MS, usePublishStore } from "@/renderer/store/publish";
 
 // The Publish button, its publish panel and its sign-in panel in jsdom, with
@@ -178,7 +179,7 @@ const steps = () =>
   [...document.querySelectorAll('[role="dialog"] .py-2.items-center')].map((row) => {
     const icon = row.querySelector("svg");
     const mark =
-      icon?.getAttribute("fill") === "#7c6cd6" ? "✓" : icon?.getAttribute("fill") === "#d9605c" ? "✗" : icon?.classList.contains("animate-spin") ? "…" : "·";
+      icon?.getAttribute("fill") === C.done ? "✓" : icon?.getAttribute("fill") === C.error ? "✗" : icon?.classList.contains("animate-spin") ? "…" : "·";
     return `${mark} ${row.textContent}`;
   });
 const actions = () => [...document.querySelectorAll('[role="dialog"] [role="alert"] + div button')].map((b) => b.textContent);

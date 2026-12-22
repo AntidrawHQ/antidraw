@@ -30,6 +30,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/renderer/lib/utils";
+import { useTheme } from "@/renderer/lib/theme";
 import { useMountEffect } from "@/renderer/hooks/use-mount-effect";
 import { PrioritySemaphore } from "./semaphore";
 import { PillToggleToolbar } from "./PillToggleToolbar";
@@ -386,8 +387,8 @@ const IframeNode = memo(({ componentName, url, selected, onLoad }: IframeNodePro
             onLoad={onLoad}
           />
         ) : (
-          <div className="flex items-center justify-center h-full bg-neutral-900">
-            <span className="text-xs text-neutral-400">Loading...</span>
+          <div className="flex items-center justify-center h-full bg-neutral-900 light:bg-white">
+            <span className="text-xs text-(--ad-text-4)">Loading...</span>
           </div>
         )}
       </div>
@@ -593,15 +594,24 @@ const nodeTypes: NodeTypes = {
   iframe: IframeNodeRenderer,
 };
 
-// The minimap's frames: brighter when selected, like their selection outline.
-const miniMapNodeColor = (node: Node) => (node.selected ? "#a3a3a3" : "#737373");
+// The minimap's frames: brighter when selected, like their selection outline;
+// in light, grey ones and the selection's blue, tinted. Its viewport's
+// outline. Literals, not theme.css's tokens: none is a minimap's colour.
+const MINIMAP = {
+  dark: { node: "#737373", on: "#a3a3a3", view: "rgba(255, 255, 255, 0.35)" },
+  light: { node: "#E3E3E3", on: "#BFD4EC", view: "rgba(0, 0, 0, 0.25)" },
+};
+const miniMapNodeColor = {
+  dark: (node: Node) => (node.selected ? MINIMAP.dark.on : MINIMAP.dark.node),
+  light: (node: Node) => (node.selected ? MINIMAP.light.on : MINIMAP.light.node),
+};
 
 const miniMapStyle = {
   width: 180,
   height: 120,
   borderRadius: 12,
   overflow: "hidden",
-  boxShadow: "0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.06)",
+  boxShadow: "var(--ad-float-shadow)",
 };
 
 type CanvasComponent = {
@@ -771,6 +781,8 @@ export const Canvas = ({
   className,
   children,
 }: CanvasProps) => {
+  // The minimap's colours, which React Flow takes as props.
+  const theme = useTheme();
   // Create initial nodes once on mount, merging saved layouts with defaults
   const initial = useMemo(() => {
     const layoutMap = new Map(
@@ -1206,7 +1218,7 @@ export const Canvas = ({
     <CanvasControlsContext.Provider value={controls}>
     <FrameActionsContext.Provider value={frameActions}>
      <ToolbarLayerContext.Provider value={toolbarLayer}>
-      <div className={cn("h-full w-full bg-[#282828] relative", className)}>
+      <div className={cn("h-full w-full bg-(--ad-canvas) relative", className)}>
         <ReactFlow
           nodes={nodes}
           onNodesChange={handleNodesChange}
@@ -1245,11 +1257,11 @@ export const Canvas = ({
               onNodeClick={focusMiniMapNode}
               // The titlebar's colour. No dimming outside the viewport, or the
               // whole map turns near-black: its outline marks it instead.
-              bgColor="#2A2A2A"
-              nodeColor={miniMapNodeColor}
+              bgColor="var(--ad-chrome)"
+              nodeColor={miniMapNodeColor[theme]}
               nodeBorderRadius={6}
               maskColor="transparent"
-              maskStrokeColor="rgba(255, 255, 255, 0.35)"
+              maskStrokeColor={MINIMAP[theme].view}
               maskStrokeWidth={1}
               style={miniMapStyle}
             />

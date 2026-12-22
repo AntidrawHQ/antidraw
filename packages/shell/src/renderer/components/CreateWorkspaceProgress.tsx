@@ -26,7 +26,7 @@ const CheckCircleIcon = () => (
     width={ICON_SIZE}
     height={ICON_SIZE}
     viewBox="0 0 24 24"
-    fill="#7c6cd6"
+    fill="light-dark(#6b5acf, #7c6cd6)"
   >
     <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
   </svg>
@@ -38,7 +38,7 @@ const XCircleIcon = () => (
     width={ICON_SIZE}
     height={ICON_SIZE}
     viewBox="0 0 24 24"
-    fill="#d9605c"
+    fill="var(--ad-danger-strong)"
   >
     <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-6.489 5.8a1 1 0 0 0 -1.218 1.567l1.292 1.293l-1.292 1.293l-.083 .094a1 1 0 0 0 1.497 1.32l1.293 -1.292l1.293 1.292l.094 .083a1 1 0 0 0 1.32 -1.497l-1.292 -1.293l1.292 -1.293l.083 -.094a1 1 0 0 0 -1.497 -1.32l-1.293 1.292l-1.293 -1.292l-.094 -.083z" />
   </svg>
@@ -51,7 +51,7 @@ const HalfCircleIcon = ({ active }: { active: boolean }) => (
     height={ICON_SIZE}
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? "#e8a040" : "#a3a3a3"}
+    stroke={active ? "light-dark(#9a6700, #e8a040)" : "var(--ad-text-4)"}
     strokeWidth="1.75"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -79,10 +79,10 @@ const stepIndex = (
 const lineTone = (line: string): string =>
   // npm >= 10.2 prints "npm error"; older versions print "npm ERR!"
   /^npm (error|ERR!)/.test(line)
-    ? "text-[#e08a86]"
+    ? "text-[#e08a86] light:text-[#CC3110]"
     : /attempt \d+ failed/.test(line)
-      ? "text-[#c99a62]"
-      : "text-neutral-400";
+      ? "text-[#c99a62] light:text-[#9A6700]"
+      : "text-(--ad-text-4)";
 
 export const CreateWorkspaceProgress = <Step extends string>({
   status,
@@ -151,10 +151,10 @@ export const CreateWorkspaceProgress = <Step extends string>({
                 className={
                   "text-[13px] " +
                   (isFailed
-                    ? "font-medium text-[#e0e0e0]"
+                    ? "font-medium text-(--ad-text-strong)"
                     : isDone || isActive
-                      ? "text-[#e0e0e0] "
-                      : "text-neutral-400 ") +
+                      ? "text-(--ad-text-strong) "
+                      : "text-(--ad-text-4) ") +
                   (isActive ? "font-medium" : "")
                 }
               >
@@ -178,8 +178,8 @@ export const CreateWorkspaceProgress = <Step extends string>({
                       className={
                         "h-[96px] overflow-y-auto rounded-md border px-3 py-2 transition-colors duration-300 " +
                         (isFailed
-                          ? "border-[#d9605c]/25"
-                          : "border-white/[0.07]")
+                          ? "border-(--ad-danger-strong)/25"
+                          : "border-(--ad-hair-07)")
                       }
                     >
                       {showLog
@@ -189,7 +189,7 @@ export const CreateWorkspaceProgress = <Step extends string>({
                               className={
                                 "block truncate font-mono text-[11px] leading-[1.7] " +
                                 (j === lines.length - 1 && !isFailed
-                                  ? "text-[#c5c5c5]"
+                                  ? "text-[#c5c5c5] light:text-[#3D3D3D]"
                                   : lineTone(line))
                               }
                             >
@@ -207,7 +207,7 @@ export const CreateWorkspaceProgress = <Step extends string>({
               <div className="flex items-center justify-between gap-3 pb-2 pl-[28px] animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
                 <span
                   role="alert"
-                  className="text-[12px] leading-[1.5] text-[#b98785]"
+                  className="text-[12px] leading-[1.5] text-[#b98785] light:text-[#CC3110]"
                 >
                   {errorMessage}
                 </span>
@@ -215,7 +215,7 @@ export const CreateWorkspaceProgress = <Step extends string>({
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="shrink-0 rounded-md border border-white/[0.08] bg-white/[0.06] px-2.5 py-1 text-[12px] font-medium text-[#e0e0e0] transition-colors hover:bg-white/[0.1]"
+                    className="shrink-0 rounded-md border border-(--ad-hair-08) bg-(--ad-w-06) px-2.5 py-1 text-[12px] font-medium text-(--ad-text-strong) transition-colors hover:bg-(--ad-w-10) light:border-[#E6E6E6] light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)] light:hover:bg-black/[0.02]"
                   >
                     Try again
                   </button>

@@ -106,25 +106,25 @@ const DeleteWorkspaceDialog = ({
     <Dialog open={!!workspace} onOpenChange={(open) => !open && close()}>
       <DialogContent
         showCloseButton={false}
-        className="bg-[#2c2c2c] border-[#2d2d2d] text-[#e0e0e0] font-sans antialiased"
+        className="bg-(--ad-popover) border-[#2d2d2d] text-(--ad-text-strong) font-sans antialiased light:border-transparent light:shadow-(--ad-popover-shadow)"
       >
         <DialogHeader>
-          <DialogTitle className="text-base font-medium text-[#e0e0e0] tracking-[-0.01em]">
+          <DialogTitle className="text-base font-medium text-(--ad-text-strong) tracking-[-0.01em]">
             Delete “{shown?.name}”?
           </DialogTitle>
-          <DialogDescription className="text-[13px] text-[#9a9a9a] leading-[1.6]">
+          <DialogDescription className="text-[13px] text-(--ad-text-dim) leading-[1.6]">
             Its components and chats are removed from this Mac. This can't be undone.
             {shown?.siteUrl && " What it published stays online."}
           </DialogDescription>
         </DialogHeader>
-        {error && <p className="text-[13px] text-[#f08a8a]">{error.message}</p>}
+        {error && <p className="text-[13px] text-(--ad-danger)">{error.message}</p>}
         <DialogFooter>
           <Button
             type="button"
             variant="outline"
             onClick={close}
             disabled={busy}
-            className="border-white/[0.12] bg-transparent text-[#ccc] hover:bg-white/[0.06] hover:text-[#e0e0e0]"
+            className="border-(--ad-hair-12) bg-transparent text-[#ccc] hover:bg-(--ad-w-06) hover:text-(--ad-text-strong) light:text-[#3D3D3D]"
           >
             Cancel
           </Button>
@@ -132,7 +132,7 @@ const DeleteWorkspaceDialog = ({
             type="button"
             onClick={() => void remove()}
             disabled={busy}
-            className="border border-[#f08a8a]/30 bg-[#f08a8a]/15 text-[#f08a8a] hover:bg-[#f08a8a]/25"
+            className="border border-(--ad-danger)/30 bg-(--ad-danger)/15 text-(--ad-danger) hover:bg-(--ad-danger)/25 light:bg-(--ad-danger)/8 light:hover:bg-(--ad-danger)/12"
           >
             {busy ? "Deleting…" : "Delete"}
           </Button>
@@ -144,7 +144,7 @@ const DeleteWorkspaceDialog = ({
 
 // A line in place of a list, with what to do about it under it.
 const Notice = ({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) => (
-  <div className="flex flex-col items-center gap-4 py-24 text-center text-[14px] text-[#9B9B9B]">
+  <div className="flex flex-col items-center gap-4 py-24 text-center text-[14px] text-(--ad-text-muted)">
     <span>{children}</span>
     {action}
   </div>
@@ -280,8 +280,8 @@ export const Dashboard = () => {
       }}
     >
       <main
-        // The grey of the titlebar and the chat, not a darker one of its own.
-        className="absolute inset-0 flex flex-col bg-[#2A2A2A] font-sans antialiased"
+        // The colour of the titlebar and the chat, not a darker one of its own.
+        className="absolute inset-0 flex flex-col bg-(--ad-chrome) font-sans antialiased"
         onClick={deselect}
       >
         {/* No thumbnail is taken of the canvas under it. */}

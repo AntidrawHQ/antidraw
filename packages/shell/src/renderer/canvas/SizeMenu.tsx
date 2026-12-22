@@ -20,7 +20,7 @@ import { MIN_SIZE, PRESETS, presetAt, type FrameSize } from "./frame-size";
 
 // The toolbar's buttons. Must sit in the toolbar's (@ui-sdk) Toolbar.
 export const toolButton =
-  "flex items-center justify-center gap-[5px] h-[26px] rounded-md text-xs font-medium text-white/50 outline-none transition-colors hover:text-white/70 hover:bg-white/[0.06] focus-visible:text-white/80 focus-visible:ring-1 focus-visible:ring-[#E8E8E8]";
+  "flex items-center justify-center gap-[5px] h-[26px] rounded-md text-xs font-medium text-(--ad-ink-50) outline-none transition-colors hover:text-(--ad-ink-70) hover:bg-(--ad-w-06) focus-visible:text-(--ad-ink-80) focus-visible:ring-1 focus-visible:ring-(--ad-focus)";
 
 // A W or H field, styled as the Design panel's number field. What's typed
 // reaches the frame on Enter or on leaving the field, so typing 1280 doesn't
@@ -82,10 +82,10 @@ const SizeField = ({
       <NumberInputGroup
         // Ahead of the field's own key handling.
         onKeyDownCapture={ownKeys}
-        className="flex items-center h-7 w-[62px] rounded-[6px] bg-[#373737] hover:bg-[#404040] ring-1 ring-inset ring-transparent focus-within:ring-[#E8E8E8] text-[12px]">
+        className="flex items-center h-7 w-[62px] rounded-[6px] bg-(--ad-field) hover:bg-(--ad-field-hover) ring-1 ring-inset ring-transparent focus-within:ring-(--ad-focus) text-[12px]">
         <NumberInputScrubArea
           pixelsPerStep={1}
-          className="self-stretch grid place-items-center min-w-5 pl-1.5 pr-1 text-[11px] text-[#A3A3A3] hover:text-[#F2F2F2] cursor-ew-resize select-none touch-none"
+          className="self-stretch grid place-items-center min-w-5 pl-1.5 pr-1 text-[11px] text-(--ad-text-4) hover:text-[#F2F2F2] light:hover:text-[#1E1E1E] cursor-ew-resize select-none touch-none"
         >
           <span aria-hidden="true">{axis}</span>
         </NumberInputScrubArea>
@@ -99,7 +99,7 @@ const SizeField = ({
             e.currentTarget.select();
           }}
           onBlur={() => setTyped(undefined)}
-          className="w-full min-w-0 pr-1.5 bg-transparent dk-mono tabular-nums text-[#F2F2F2] placeholder:text-[#A3A3A3] outline-none"
+          className="w-full min-w-0 pr-1.5 bg-transparent dk-mono tabular-nums text-[#F2F2F2] light:text-[#1E1E1E] placeholder:text-(--ad-text-4) outline-none"
         />
       </NumberInputGroup>
     </NumberInput>
@@ -109,10 +109,10 @@ const SizeField = ({
 // One row of the menu. The check at the right edge is the only thing that says
 // which size the frame is; the fill and ring say where the keyboard is, which
 // can be another row until Enter picks it.
-const row = "flex items-center gap-2 h-9 px-2 rounded-lg cursor-default hover:bg-white/[0.06]";
+const row = "flex items-center gap-2 h-9 px-2 rounded-lg cursor-default hover:bg-(--ad-w-06)";
 const presetRow = cn(
   row,
-  "group outline-none data-highlighted:bg-white/[0.06] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#E8E8E8]",
+  "group outline-none data-highlighted:bg-(--ad-w-06) focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-(--ad-focus)",
 );
 
 // Arrow keys typed in a W/H field are the field's: they don't reach the
@@ -155,12 +155,12 @@ export const SizeMenu = ({
         title={dims}
         className={cn(
           toolButton,
-          "gap-1.5 pl-2 pr-1.5 whitespace-nowrap data-open:bg-white/[0.1] data-open:text-white",
+          "gap-1.5 pl-2 pr-1.5 whitespace-nowrap data-open:bg-(--ad-w-10) data-open:text-(--ad-ink)",
         )}
       >
         <TriggerIcon size={14} aria-hidden="true" className={cn("transition-transform", at?.turned && "rotate-90")} />
         {at ? at.preset.label : "Custom"}
-        <ChevronDown size={12} aria-hidden="true" className="text-white/40" />
+        <ChevronDown size={12} aria-hidden="true" className="text-(--ad-ink-40)" />
       </ToolbarButton>
       <PopoverContent
         aria-label="Frame size"
@@ -174,7 +174,7 @@ export const SizeMenu = ({
         container={document.body}
         // nokey: as the toolbar's (Canvas's FrameToolbar): React Flow's node
         // gets the menu's keys through React's tree all the same.
-        className="nokey w-[276px] p-1 rounded-xl bg-[#262626] text-white font-normal shadow-[0_12px_32px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.07)] origin-(--transform-origin) transition-[opacity,scale] duration-150 data-starting-style:opacity-0 data-starting-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:scale-[0.98] motion-reduce:transition-none"
+        className="nokey w-[276px] p-1 rounded-xl bg-(--ad-float) text-(--ad-ink) font-normal shadow-(--ad-popover-shadow) origin-(--transform-origin) transition-[opacity,scale] duration-150 data-starting-style:opacity-0 data-starting-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:scale-[0.98] motion-reduce:transition-none"
       >
         <Listbox
           aria-label="Presets"
@@ -200,26 +200,26 @@ export const SizeMenu = ({
                 <p.Icon
                   size={14}
                   aria-hidden="true"
-                  className={cn("text-white/55 transition-transform", turned && "rotate-90")}
+                  className={cn("text-(--ad-ink-55) transition-transform", turned && "rotate-90")}
                 />
-                <span className="text-xs text-white/85">{p.label}</span>
-                <span className="ml-auto dk-mono text-[11px] tabular-nums text-white/50">
+                <span className="text-xs text-(--ad-ink-85)">{p.label}</span>
+                <span className="ml-auto dk-mono text-[11px] tabular-nums text-(--ad-ink-50)">
                   {turned ? `${p.h} × ${p.w}` : `${p.w} × ${p.h}`}
                 </span>
                 <Check
                   size={12}
                   aria-hidden="true"
-                  className="shrink-0 text-white opacity-0 group-data-selected:opacity-100"
+                  className="shrink-0 text-(--ad-ink) opacity-0 group-data-selected:opacity-100"
                 />
               </ListboxItem>
             );
           })}
         </Listbox>
-        <div className="h-px bg-white/[0.06] my-1 mx-1" />
+        <div className="h-px bg-(--ad-hair-06) my-1 mx-1" />
         <div className="flex items-center gap-2 pr-2">
           <label htmlFor={widthId} className={cn(row, "flex-1")}>
-            <Proportions size={14} aria-hidden="true" className="text-white/55" />
-            <span className="text-xs text-white/85">Custom</span>
+            <Proportions size={14} aria-hidden="true" className="text-(--ad-ink-55)" />
+            <span className="text-xs text-(--ad-ink-85)">Custom</span>
           </label>
           <div role="group" aria-label="Custom size" className="flex items-center gap-0.5" onKeyDown={keepArrows}>
             <SizeField
@@ -236,7 +236,7 @@ export const SizeMenu = ({
               title="Swap width and height"
               disabled={size.h === null}
               onClick={swap}
-              className="grid place-items-center h-7 w-5 rounded-[5px] text-[#A3A3A3] outline-none transition-colors hover:text-[#F2F2F2] hover:bg-white/[0.06] focus-visible:text-[#F2F2F2] focus-visible:ring-1 focus-visible:ring-[#E8E8E8] disabled:opacity-35 disabled:pointer-events-none"
+              className="grid place-items-center h-7 w-5 rounded-[5px] text-(--ad-text-4) outline-none transition-colors hover:text-[#F2F2F2] light:hover:text-[#1E1E1E] hover:bg-(--ad-w-06) focus-visible:text-[#F2F2F2] light:focus-visible:text-[#1E1E1E] focus-visible:ring-1 focus-visible:ring-(--ad-focus) disabled:opacity-35 disabled:pointer-events-none"
             >
               <ArrowLeftRight size={12} aria-hidden="true" />
             </button>
@@ -252,7 +252,7 @@ export const SizeMenu = ({
             size={12}
             aria-hidden="true"
             data-custom-check=""
-            className={cn("shrink-0 text-white", at && "opacity-0")}
+            className={cn("shrink-0 text-(--ad-ink)", at && "opacity-0")}
           />
         </div>
         {Covers && <Covers />}

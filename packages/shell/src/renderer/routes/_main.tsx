@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/renderer/components/ui/tooltip";
 import { Titlebar } from "@/renderer/components/titlebar";
 import { useUpdateSubscription } from "@/renderer/hooks/use-update-status";
 import { useUpdateToast } from "@/renderer/hooks/use-update-prompt";
+import { useTheme } from "@/renderer/lib/theme";
 
 // The main window: its titlebar, the update toast and the toaster, around
 // every page it shows.
@@ -13,6 +14,7 @@ const MainLayout = () => {
   useUpdateToast();
   // The tabs are the app's, past sign-in and onboarding.
   const onApp = !!useMatch({ from: "/_main/_authed/", shouldThrow: false });
+  const theme = useTheme();
 
   return (
     <TooltipProvider>
@@ -24,7 +26,7 @@ const MainLayout = () => {
         </div>
 
         <Toaster
-          theme="dark"
+          theme={theme}
           position="bottom-right"
           toastOptions={{
             // Strip sonner's default card styling so our custom card owns the look.

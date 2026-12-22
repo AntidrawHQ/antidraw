@@ -128,9 +128,9 @@ const TOOL_ROW = "my-1 [[data-kind=tool]+&[data-kind=tool]]:-mt-3";
 // upper loses its bottom edge and corners, the lower's top edge becomes the
 // divider. `group` is each row's wrapper: Message > div > group.
 const TOOL_GROUP = cn(
-  "overflow-hidden rounded-md border border-white/[0.05] divide-y divide-white/[0.06]",
+  "overflow-hidden rounded-md border border-(--ad-hair-05) divide-y divide-(--ad-hair-06)",
   "[[data-kind=tool]:has(+[data-kind=tool])>div>&]:rounded-b-none [[data-kind=tool]:has(+[data-kind=tool])>div>&]:border-b-0",
-  "[[data-kind=tool]+[data-kind=tool]>div>&]:rounded-t-none [[data-kind=tool]+[data-kind=tool]>div>&]:border-t-white/[0.06]"
+  "[[data-kind=tool]+[data-kind=tool]>div>&]:rounded-t-none [[data-kind=tool]+[data-kind=tool]>div>&]:border-t-(--ad-hair-06)"
 );
 
 type MessageRowProps = {
@@ -284,7 +284,7 @@ const MessageRow = memo(
             <MessageContent
               key={idx}
               className={cn(
-                "self-end max-w-[85%] bg-neutral-700 text-neutral-200 prose prose-sm prose-invert whitespace-pre-wrap",
+                "self-end max-w-[85%] bg-(--ad-bubble) text-(--ad-text-2) prose prose-sm dark:prose-invert whitespace-pre-wrap",
                 isFailed && "opacity-70"
               )}
             >
@@ -299,7 +299,7 @@ const MessageRow = memo(
             <MessageContent
               key={idx}
               className={cn(
-                "self-end max-w-[85%] bg-neutral-700 text-neutral-200 prose prose-sm prose-invert whitespace-pre-wrap",
+                "self-end max-w-[85%] bg-(--ad-bubble) text-(--ad-text-2) prose prose-sm dark:prose-invert whitespace-pre-wrap",
                 isFailed && "opacity-70"
               )}
             >
@@ -312,7 +312,7 @@ const MessageRow = memo(
           isAssistant ? (
             <Markdown
               key={idx}
-              className="bg-transparent text-foreground prose prose-sm prose-invert max-w-none rounded-lg"
+              className="bg-transparent text-foreground prose prose-sm dark:prose-invert max-w-none rounded-lg"
             >
               {block.text}
             </Markdown>
@@ -322,7 +322,7 @@ const MessageRow = memo(
               className={cn(
                 // Hugs its text up to 85% of the panel, against the right
                 // edge, like the queued deck that hands prompts over.
-                "self-end max-w-[85%] bg-neutral-700 text-neutral-200 prose prose-sm prose-invert",
+                "self-end max-w-[85%] bg-(--ad-bubble) text-(--ad-text-2) prose prose-sm dark:prose-invert",
                 isFailed && "opacity-70"
               )}
             >
@@ -353,14 +353,14 @@ const MessageRow = memo(
                   key={`img-${idx}`}
                   src={imageSrc(block)}
                   alt="Attached image"
-                  className="h-10 w-10 rounded object-cover border border-neutral-600"
+                  className="h-10 w-10 rounded object-cover border border-(--ad-composer-line)"
                 />
               ))}
             </div>
           )}
           {renderBlocks()}
           {isFailed && (
-            <div className="mt-0.5 self-end text-[10px] text-red-400">
+            <div className="mt-0.5 self-end text-[10px] text-red-400 light:text-(--ad-danger)">
               Not delivered
             </div>
           )}
@@ -415,7 +415,7 @@ const LiveTail = memo(({ conversationId, toolMap, isStreaming }: LiveTailProps) 
       {liveText && (
         <Message data-role="assistant" className="justify-start">
           <div className="flex flex-col overflow-auto w-full">
-            <Markdown className="bg-transparent text-foreground prose prose-sm prose-invert max-w-none rounded-lg">
+            <Markdown className="bg-transparent text-foreground prose prose-sm dark:prose-invert max-w-none rounded-lg">
               {liveText}
             </Markdown>
           </div>
@@ -668,7 +668,7 @@ function Composer({
           onValueChange={setInput}
           isLoading={isLoading}
           onSubmit={handleSubmit}
-          className="bg-neutral-700 border-neutral-600 rounded-xl p-3"
+          className="bg-(--ad-composer) border-(--ad-composer-line) rounded-xl p-3"
         >
           <TagChips />
           {attachedImages.length > 0 && (
@@ -678,12 +678,12 @@ function Composer({
                   <img
                     src={imageUrls[index]}
                     alt={file.name}
-                    className="h-16 w-16 rounded-lg object-cover border border-neutral-600"
+                    className="h-16 w-16 rounded-lg object-cover border border-(--ad-composer-line)"
                   />
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute -top-1.5 -right-1.5 bg-neutral-600 hover:bg-neutral-500 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute -top-1.5 -right-1.5 bg-neutral-600 hover:bg-neutral-500 light:bg-[#E6E6E6] light:hover:bg-[#D4D4D4] rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                   >
                     <X className="size-3" />
                   </button>
@@ -693,7 +693,7 @@ function Composer({
           )}
           <PromptInputTextarea
             placeholder="Ask me anything..."
-            className="bg-transparent dark:bg-transparent min-h-[72px] placeholder:text-neutral-300"
+            className="bg-transparent dark:bg-transparent min-h-[72px] placeholder:text-(--ad-placeholder)"
             onPaste={handlePaste}
           />
           <PromptInputActions className="justify-between pt-2">
@@ -754,8 +754,8 @@ function Composer({
         </PromptInput>
       </div>
 
-      <FileUploadContent className="border-2 border-dashed border-neutral-500">
-        <div className="flex flex-col items-center gap-2 text-neutral-300">
+      <FileUploadContent className="border-2 border-dashed border-neutral-500 light:border-[#C7C7C7]">
+        <div className="flex flex-col items-center gap-2 text-(--ad-text-3)">
           <ImageIcon className="size-12" />
           <p className="text-lg font-medium">Drop images here</p>
         </div>
@@ -851,7 +851,7 @@ export function AppChat({ className, ...props }: AppChatProps) {
   return (
     <div
       className={cn(
-        "flex w-full flex-col overflow-hidden bg-[#2A2A2A] h-full",
+        "flex w-full flex-col overflow-hidden bg-(--ad-chrome) h-full",
         className
       )}
       {...props}

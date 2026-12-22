@@ -39,7 +39,8 @@ type OnPick = (p: Pick) => void;
 
 // The text greys: secondary text at 4.5:1 or better on every surface, titles
 // a step down.
-const TONES = { "--c-title": "#e5e5e5", "--c-sub": "#999999", "--c-em": "#d4d4d4", "--c-lead": "#999999" };
+const TONES =
+  "[--c-title:var(--ad-text-2)] [--c-sub:#999999] [--c-em:var(--ad-text-3)] [--c-lead:#999999] light:[--c-sub:#5c5c5c] light:[--c-lead:#5c5c5c]";
 
 // While a picked prompt is running, the other cards are locked and dimmed;
 // the picked one keeps its mark.
@@ -53,7 +54,7 @@ const LOCKED = "disabled:cursor-default disabled:opacity-50";
 const MarkStack = ({ children }: { children: ReactNode }) => (
   <span className="flex w-[72px] shrink-0 items-center justify-center -space-x-1">{children}</span>
 );
-const RING = "ring-[var(--mark-ring,#262626)]";
+const RING = "ring-[var(--mark-ring,var(--ad-app))]";
 const Coin = ({ bg, children, className }: { bg: string; children: ReactNode; className?: string }) => (
   <span
     className={cx(`grid size-[22px] place-items-center overflow-hidden rounded-[6px] ring-2 [&_svg]:size-3 ${RING}`, className)}
@@ -99,7 +100,7 @@ const BRAND_TITLES: Record<"site" | "ds" | "code", string> = {
 // Rows set apart by space; a check replaces the + when picked.
 const BrandSection = ({ selected, locked, onPick }: { selected: Pick | null; locked: boolean; onPick: OnPick }) => (
   <div className="mb-8">
-    <div className="-mx-1.5 flex flex-col gap-1" style={{ "--mark-ring": "#282828" } as CSSProperties}>
+    <div className="-mx-1.5 flex flex-col gap-1" style={{ "--mark-ring": "var(--ad-canvas)" } as CSSProperties}>
       {BRAND_SOURCES.map(({ st, kind, does }) => {
         const on = selected?.id === st.id;
         return (
@@ -110,7 +111,7 @@ const BrandSection = ({ selected, locked, onPick }: { selected: Pick | null; loc
             className={cx(
               "group flex w-full items-center gap-3 p-1.5 pr-3.5 text-left transition-colors",
               "rounded-[10px]",
-              on ? "bg-[#303030]" : "hover:bg-white/[0.04] disabled:hover:bg-transparent",
+              on ? "bg-[#303030] light:bg-black/[0.08]" : "hover:bg-(--ad-w-04) disabled:hover:bg-transparent",
               LOCKED,
             )}
           >
@@ -120,9 +121,9 @@ const BrandSection = ({ selected, locked, onPick }: { selected: Pick | null; loc
               <span className="block truncate text-[12px] leading-snug text-[var(--c-sub)]">{does}</span>
             </span>
             {on ? (
-              <Check className="size-3.5 shrink-0 text-neutral-200" />
+              <Check className="size-3.5 shrink-0 text-(--ad-text-2)" />
             ) : (
-              <Plus className="size-3.5 shrink-0 text-[var(--c-sub)] group-hover:text-neutral-300" />
+              <Plus className="size-3.5 shrink-0 text-[var(--c-sub)] group-hover:text-(--ad-text-3)" />
             )}
           </button>
         );
@@ -148,7 +149,7 @@ const cardClass = (on: boolean) =>
   cx(
     "group flex w-full items-center gap-3 p-1.5 pr-3.5 text-left transition-colors",
     "rounded-[10px]",
-    on ? "bg-[#303030]" : "hover:bg-white/[0.04] disabled:hover:bg-transparent",
+    on ? "bg-[#303030] light:bg-black/[0.08]" : "hover:bg-(--ad-w-04) disabled:hover:bg-transparent",
     LOCKED,
   );
 
@@ -156,7 +157,7 @@ const IdeaCard = ({ st, on, locked, onPick }: { st: Starter; on: boolean; locked
   const Art = ART[st.id];
   return (
     <button onClick={() => onPick(st)} disabled={locked && !on} className={cardClass(on)}>
-      <span className="relative h-[46px] w-[72px] shrink-0 overflow-hidden rounded-[7px] bg-[#2a2a2a] ring-1 ring-white/[0.04]">
+      <span className="relative h-[46px] w-[72px] shrink-0 overflow-hidden rounded-[7px] bg-(--ad-chrome) ring-1 ring-(--ad-hair-04)">
         <span className="absolute left-0 top-0 h-[260%] w-[260%] origin-top-left scale-[0.3846]">
           {Art && <Art />}
         </span>
@@ -172,7 +173,7 @@ const IdeaCard = ({ st, on, locked, onPick }: { st: Starter; on: boolean; locked
 const LibraryCard = ({ lib, on, locked, onPick }: { lib: Library; on: boolean; locked: boolean; onPick: OnPick }) => (
   <button onClick={() => onPick(lib)} disabled={locked && !on} className={cardClass(on)}>
     <span
-      className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[8px] ring-1 ring-white/[0.08]"
+      className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[8px] ring-1 ring-(--ad-hair-08)"
       style={{ background: lib.mark.bg }}
     >
       {lib.mark.node}
@@ -208,7 +209,7 @@ const ListCards = ({
     style={{
       height,
       scrollbarWidth: "thin",
-      scrollbarColor: "#525252 transparent",
+      scrollbarColor: "var(--ad-scroll) transparent",
       maskImage: "linear-gradient(to bottom, black calc(100% - 28px), transparent)",
     }}
   >
@@ -288,24 +289,24 @@ export const OnboardingList = ({ className }: { className?: string }) => {
   const { selected, locked, run } = useRunPrompt();
   const [tab, setTab] = useState<ListTab>("usecases");
   return (
-    <div className={cx("relative w-full max-w-[480px] px-6 py-6", className)} style={TONES as CSSProperties}>
+    <div className={cx("relative w-full max-w-[480px] px-6 py-6", TONES, className)}>
       {/* The welcome, one step up from the section headings */}
       <header className="mb-8 px-0.5">
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-neutral-100">Welcome to your canvas</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-(--ad-text-0)">Welcome to your canvas</h1>
         <p className="mt-1.5 text-[14px] leading-[1.5] text-pretty text-[var(--c-lead)]">
           Every frame here is a real React component. Describe what you want in the chat, and Claude builds it.
         </p>
       </header>
       <BrandSection selected={selected} locked={locked} onPick={run} />
       <div className="flex items-center gap-3 mb-4">
-        <div className="flex w-fit shrink-0 gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
+        <div className="flex w-fit shrink-0 gap-0.5 rounded-lg bg-(--ad-w-04) p-0.5">
           {LIST_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               className={cx(
                 "h-7 rounded-md px-2.5 text-[13px] font-medium transition-colors",
-                tab === t.id ? "bg-white/[0.1] text-neutral-100" : "text-[var(--c-sub)] hover:text-neutral-300",
+                tab === t.id ? "bg-(--ad-w-10) text-(--ad-text-0)" : "text-[var(--c-sub)] hover:text-(--ad-text-3)",
               )}
             >
               {t.label}

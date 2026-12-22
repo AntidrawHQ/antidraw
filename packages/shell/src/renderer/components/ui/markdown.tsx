@@ -35,7 +35,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       return (
         <span
           className={cn(
-            "bg-primary-foreground rounded-sm px-1 font-mono text-sm",
+            "bg-primary-foreground light:bg-(--ad-field) rounded-sm px-1 font-mono text-sm",
             className
           )}
           {...props}
@@ -48,11 +48,10 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     const language = extractLanguage(className);
 
     return (
-      <CodeBlock className={cn(className, "my-3 border-[#3a3a3a] bg-transparent")}>
+      <CodeBlock className={cn(className, "my-3 border-[#3a3a3a] light:border-(--ad-line) bg-transparent")}>
         <CodeBlockCode
           code={children as string}
           language={language}
-          theme="houston"
           className="[&>pre]:!bg-transparent"
         />
       </CodeBlock>
@@ -93,21 +92,21 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   ),
   h6: ({ node, ...props }) => (
     <h6
-      style={{ fontSize: "0.8125rem", marginTop: "0.75rem", marginBottom: "0.25rem", fontWeight: 600, lineHeight: 1.4, textTransform: "uppercase", letterSpacing: "0.04em", color: "#a3a3a3" }}
+      style={{ fontSize: "0.8125rem", marginTop: "0.75rem", marginBottom: "0.25rem", fontWeight: 600, lineHeight: 1.4, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--ad-text-4)" }}
       {...props}
     />
   ),
   hr: ({ node, ...props }) => (
-    <hr className="!my-3 border-t border-[#3a3a3a]" {...props} />
+    <hr className="!my-3 border-t border-[#3a3a3a] light:border-(--ad-line)" {...props} />
   ),
   blockquote: ({ node, ...props }) => (
-    <blockquote className="!border-[#3a3a3a]" {...props} />
+    <blockquote className="!border-[#3a3a3a] light:!border-(--ad-line)" {...props} />
   ),
   li: ({ node, ...props }) => (
-    <li className="marker:!text-neutral-400" {...props} />
+    <li className="marker:!text-(--ad-text-4)" {...props} />
   ),
   table: ({ node, ...props }) => (
-    <div className="not-prose my-4 overflow-x-auto rounded-sm border border-[#3a3a3a]">
+    <div className="not-prose my-4 overflow-x-auto rounded-sm border border-[#3a3a3a] light:border-(--ad-line)">
       <table
         className="w-full border-collapse text-left text-sm"
         {...props}
@@ -115,16 +114,16 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     </div>
   ),
   thead: ({ node, ...props }) => (
-    <thead className="bg-white/5" {...props} />
+    <thead className="bg-(--ad-w-05)" {...props} />
   ),
   tbody: ({ node, ...props }) => (
-    <tbody className="[&>tr:nth-child(even)]:bg-white/[0.03]" {...props} />
+    <tbody className="[&>tr:nth-child(even)]:bg-(--ad-w-03)" {...props} />
   ),
   th: ({ node, ...props }) => (
-    <th className="px-4 py-2.5 font-semibold text-white" {...props} />
+    <th className="px-4 py-2.5 font-semibold text-(--ad-ink)" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-4 py-2.5 text-neutral-100" {...props} />
+    <td className="px-4 py-2.5 text-(--ad-text-0)" {...props} />
   ),
 };
 

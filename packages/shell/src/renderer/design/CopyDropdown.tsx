@@ -39,7 +39,7 @@ export const CopyDropdown = ({ code, filePath }: CopyDropdownProps) => {
       key: "prompt",
       icon:
         copied === "prompt" ? (
-          <IconCircleCheckFilled size={18} color="#9183dd" />
+          <IconCircleCheckFilled size={18} color="#9183dd" className="light:fill-[#7B6BD6]" />
         ) : (
           <Bot size={18} strokeWidth={1.5} />
         ),
@@ -51,7 +51,7 @@ export const CopyDropdown = ({ code, filePath }: CopyDropdownProps) => {
       key: "code",
       icon:
         copied === "code" ? (
-          <IconCircleCheckFilled size={18} color="#9183dd" />
+          <IconCircleCheckFilled size={18} color="#9183dd" className="light:fill-[#7B6BD6]" />
         ) : (
           <Code size={18} strokeWidth={1.5} />
         ),
@@ -64,28 +64,28 @@ export const CopyDropdown = ({ code, filePath }: CopyDropdownProps) => {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div className="flex min-w-0 max-w-full items-center bg-white/[0.06] rounded-lg overflow-hidden">
+        <div className="flex min-w-0 max-w-full items-center bg-(--ad-w-06) rounded-lg overflow-hidden">
           <button
             onClick={() => doCopy(prompt, "prompt")}
             title="Copy Prompt For Agents"
-            className="flex min-w-0 items-center gap-1.5 px-2.5 py-1.5 bg-transparent border-none cursor-pointer hover:bg-white/[0.06] transition-[background] duration-[120ms]"
+            className="flex min-w-0 items-center gap-1.5 px-2.5 py-1.5 bg-transparent border-none cursor-pointer hover:bg-(--ad-w-06) transition-[background] duration-[120ms]"
           >
             {copied ? (
-              <IconCircleCheckFilled size={14} color="#9183dd" className="shrink-0" />
+              <IconCircleCheckFilled size={14} color="#9183dd" className="shrink-0 light:fill-[#7B6BD6]" />
             ) : (
-              <Bot size={12} className="shrink-0 text-[#a3a3a3]" />
+              <Bot size={12} className="shrink-0 text-(--ad-text-4)" />
             )}
-            <span className="min-w-0 truncate text-[13px] font-medium text-[#e5e5e5]">
+            <span className="min-w-0 truncate text-[13px] font-medium text-(--ad-text-2)">
               {copied ? "Copied!" : "Copy Prompt For Agents"}
             </span>
           </button>
-          <div className="w-px h-4 bg-white/10 shrink-0" />
+          <div className="w-px h-4 bg-(--ad-hair-10) shrink-0" />
           <PopoverTrigger asChild>
-            <button className="flex items-center justify-center w-8 self-stretch bg-transparent border-none cursor-pointer hover:bg-white/[0.06] transition-[background] duration-[120ms]">
+            <button className="flex items-center justify-center w-8 self-stretch bg-transparent border-none cursor-pointer hover:bg-(--ad-w-06) transition-[background] duration-[120ms]">
               {open ? (
-                <ChevronUp size={12} className="text-neutral-400" />
+                <ChevronUp size={12} className="text-(--ad-text-4)" />
               ) : (
-                <ChevronDown size={12} className="text-neutral-400" />
+                <ChevronDown size={12} className="text-(--ad-text-4)" />
               )}
             </button>
           </PopoverTrigger>
@@ -95,22 +95,22 @@ export const CopyDropdown = ({ code, filePath }: CopyDropdownProps) => {
       <PopoverContent
         align="end"
         sideOffset={6}
-        className="z-[200] w-[300px] p-1.5 bg-[#2c2c2c] border border-white/[0.08] rounded-xl shadow-[0_10px_38px_rgba(0,0,0,0.35),0_10px_20px_rgba(0,0,0,0.2)] flex flex-col gap-0.5"
+        className="z-[200] w-[300px] p-1.5 bg-(--ad-popover) border border-(--ad-hair-08) rounded-xl shadow-[0_10px_38px_rgba(0,0,0,0.35),0_10px_20px_rgba(0,0,0,0.2)] light:shadow-(--ad-popover-shadow) flex flex-col gap-0.5"
       >
         {items.map((item) => (
           <button
             key={item.key}
             onClick={item.action}
-            className="w-full flex items-center gap-2.5 p-2 border-none rounded-lg bg-transparent cursor-pointer text-left hover:bg-white/[0.06] transition-[background] duration-[120ms]"
+            className="w-full flex items-center gap-2.5 p-2 border-none rounded-lg bg-transparent cursor-pointer text-left hover:bg-(--ad-w-06) transition-[background] duration-[120ms]"
           >
-            <div className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center shrink-0 text-[#a3a3a3]">
+            <div className="w-8 h-8 rounded-lg bg-(--ad-w-06) flex items-center justify-center shrink-0 text-(--ad-text-4)">
               {item.icon}
             </div>
             <div className="flex flex-col gap-px min-w-0">
-              <span className="text-[13px] font-medium text-neutral-200">
+              <span className="text-[13px] font-medium text-(--ad-text-2)">
                 {item.title}
               </span>
-              <span className="text-[11px] text-neutral-400">{item.desc}</span>
+              <span className="text-[11px] text-(--ad-text-4)">{item.desc}</span>
             </div>
           </button>
         ))}

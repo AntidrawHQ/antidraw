@@ -6,6 +6,7 @@ import {
   splitShellCommand,
 } from "@/renderer/lib/highlight";
 import { viewableComponent, type ToolImage } from "@/renderer/lib/tool-utils";
+import { useTheme } from "@/renderer/lib/theme";
 import { cn } from "@/renderer/lib/utils";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { memo, useMemo, useState } from "react";
@@ -64,7 +65,7 @@ export const Spinner = () => (
     height={16}
     viewBox="0 0 24 24"
     fill="none"
-    className="animate-spin text-neutral-400"
+    className="animate-spin text-(--ad-text-4)"
   >
     <circle
       cx="12"
@@ -107,7 +108,7 @@ export const Ring = ({ failed }: { failed: boolean }) => (
 
 const Field = ({ name, value }: { name: string; value: unknown }) => (
   <div>
-    <span className="text-neutral-400">{name}:</span> {formatValue(value)}
+    <span className="text-(--ad-text-4)">{name}:</span> {formatValue(value)}
   </div>
 );
 
@@ -132,6 +133,7 @@ const ShellCommand = ({ command }: { command: string }) => {
   );
 };
 
+// Houston on dark, GitHub's on Antidraw Light, as lib/highlight colours code.
 const EDIT_DIFF_OPTIONS = {
   theme: "houston",
   diffStyle: "unified",
@@ -145,8 +147,9 @@ const EDIT_DIFF_OPTIONS = {
   expandUnchanged: true,
   // The theme sets its own background inline; lines and their tints mix
   // with the chat's instead.
-  unsafeCSS: `pre { --diffs-bg: #2A2A2A !important; } :host, pre, code, [data-file], [data-code] { background: transparent !important; }`,
+  unsafeCSS: `pre { --diffs-bg: var(--ad-chrome) !important; } :host, pre, code, [data-file], [data-code] { background: transparent !important; }`,
 } as const;
+const EDIT_DIFF_OPTIONS_LIGHT = { ...EDIT_DIFF_OPTIONS, theme: "github-light" } as const;
 
 // The same type as the rest of the body.
 const EDIT_DIFF_STYLE = {
@@ -172,6 +175,7 @@ const EditDiff = ({
   oldString: string;
   newString: string;
 }) => {
+  const theme = useTheme();
   const oldFile = useMemo(
     () => ({ name, contents: asFile(oldString) }),
     [name, oldString],
@@ -184,7 +188,7 @@ const EditDiff = ({
     <MultiFileDiff
       oldFile={oldFile}
       newFile={newFile}
-      options={EDIT_DIFF_OPTIONS}
+      options={theme === "light" ? EDIT_DIFF_OPTIONS_LIGHT : EDIT_DIFF_OPTIONS}
       style={EDIT_DIFF_STYLE}
     />
   );
@@ -285,7 +289,7 @@ const ToolImages = ({ images }: { images: ToolImage[] }) => (
         src={`data:${image.mediaType};base64,${image.data}`}
         alt=""
         decoding="async"
-        className="max-h-80 max-w-full self-start rounded border border-white/[0.06]"
+        className="max-h-80 max-w-full self-start rounded border border-(--ad-hair-06)"
       />
     ))}
   </div>
@@ -310,7 +314,7 @@ const ToolOutput = ({ toolPart }: { toolPart: ToolPart }) => {
           code={numbered.code}
           lang={filePath ? langForPath(filePath) : null}
           lineNumbers={numbered.numbers}
-          className="text-neutral-300"
+          className="text-(--ad-text-3)"
         />
         {numbered.rest && <div className="mt-1">{numbered.rest}</div>}
       </>
@@ -324,7 +328,7 @@ const ToolOutput = ({ toolPart }: { toolPart: ToolPart }) => {
           // An image's result has no text beside it.
           !(images && value === "") && (
             <div key={key}>
-              <span className="text-neutral-400">{key}:</span>{" "}
+              <span className="text-(--ad-text-4)">{key}:</span>{" "}
               {formatValue(value)}
             </div>
           ),
@@ -343,9 +347,9 @@ const ToolBody = ({ toolPart }: { toolPart: ToolPart }) => {
   const { input, output, state } = toolPart;
 
   return (
-    <div className="whitespace-pre-wrap break-all border-t border-white/[0.06] px-2.5 py-2 font-mono text-[11px] leading-[1.6]">
+    <div className="whitespace-pre-wrap break-all border-t border-(--ad-hair-06) px-2.5 py-2 font-mono text-[11px] leading-[1.6]">
       {input && (
-        <div className="text-neutral-300">
+        <div className="text-(--ad-text-3)">
           <ToolInput
             type={toolPart.type}
             input={input}
@@ -355,13 +359,13 @@ const ToolBody = ({ toolPart }: { toolPart: ToolPart }) => {
       )}
 
       {output && (
-        <div className="mt-1 text-neutral-400">
+        <div className="mt-1 text-(--ad-text-4)">
           <ToolOutput toolPart={toolPart} />
         </div>
       )}
 
       {state === "output-error" && toolPart.errorText && (
-        <div className="mt-1 text-red-300/80">{toolPart.errorText}</div>
+        <div className="mt-1 text-red-300/80 light:text-(--ad-danger)">{toolPart.errorText}</div>
       )}
     </div>
   );
@@ -400,25 +404,25 @@ export const Tool = memo(function Tool({
           type="button"
           aria-expanded={isOpen}
           onClick={() => setIsOpen((o) => !o)}
-          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 py-2 hover:bg-white/[0.025]"
+          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 py-2 hover:bg-(--ad-w-025)"
         >
-          <span className="grid w-4 shrink-0 place-items-center text-neutral-500">
+          <span className="grid w-4 shrink-0 place-items-center text-(--ad-text-5)">
             {running ? <Spinner /> : <Ring failed={failed} />}
           </span>
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-left text-[13px] text-neutral-300",
+              "min-w-0 flex-1 truncate text-left text-[13px] text-(--ad-text-3)",
               running && "tool-shimmer",
             )}
           >
             {title ?? getToolTitle(toolPart)}
           </span>
           {failed && (
-            <span className="shrink-0 text-[12px] text-red-300/80">Failed</span>
+            <span className="shrink-0 text-[12px] text-red-300/80 light:text-(--ad-danger)">Failed</span>
           )}
           <ChevronDown
             className={cn(
-              "ml-1 size-3.5 shrink-0 text-neutral-500 transition-transform group-hover:text-neutral-300 group-focus-visible:text-neutral-300",
+              "ml-1 size-3.5 shrink-0 text-(--ad-text-5) transition-transform group-hover:text-(--ad-text-3) group-focus-visible:text-(--ad-text-3)",
               isOpen && "rotate-180",
             )}
           />
@@ -431,7 +435,7 @@ export const Tool = memo(function Tool({
             type="button"
             onClick={() => onViewComponent?.(component)}
             title={`View ${component}`}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-l border-white/[0.06] px-2.5 text-[13px] font-medium text-neutral-400 hover:bg-white/[0.025] hover:text-neutral-100 focus-visible:text-neutral-100"
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-l border-(--ad-hair-06) px-2.5 text-[13px] font-medium text-(--ad-text-4) hover:bg-(--ad-w-025) hover:text-(--ad-text-0) focus-visible:text-(--ad-text-0)"
           >
             <ArrowUpRight className="size-3.5" />
             View

@@ -1,5 +1,5 @@
 /**
- * What the publish flow shares: the shell's dark palette, the step icons from
+ * What the publish flow shares: the shell's palette, the step icons from
  * CreateWorkspaceProgress (so publishing and installing read as one system),
  * and the state model the panel renders.
  *
@@ -10,22 +10,27 @@ import type { ReactNode } from "react";
 
 /* ── Tokens (packages/shell renderer) ──────────────────────────────────── */
 
+// Inline styles and SVG attributes, so a theme token (theme.css) where one has
+// the same dark value, and light-dark(light, dark) for the rest: it follows the
+// color-scheme theme.css sets with data-theme.
 export const C = {
-  panel: "#2c2c2c",
-  panelBorder: "#3a3a3a",
-  text: "#e0e0e0",
-  // Secondary text. The dimmest gray that stays readable (4.96:1 on panel).
-  muted: "#9a9a9a",
+  panel: "var(--ad-popover)",
+  // Antidraw Light's panel has no border: its shadow draws the edge.
+  panelBorder: "light-dark(transparent, #3a3a3a)",
+  text: "var(--ad-text-strong)",
+  // Secondary text. The dimmest gray that stays readable (4.96:1 on panel;
+  // Antidraw Light's, 6.7:1).
+  muted: "var(--ad-text-dim)",
   // Upcoming steps only, faded further by opacity, as in the install flow.
-  dim: "#666",
-  log: "#7f7f7f",
-  logLast: "#c5c5c5",
-  done: "#7c6cd6",
-  active: "#e8a040",
-  error: "#d9605c",
-  errorText: "#b98785",
-  errorLog: "#e08a86",
-  warnLog: "#c99a62",
+  dim: "light-dark(#707070, #666)",
+  log: "light-dark(#707070, #7f7f7f)",
+  logLast: "light-dark(#3d3d3d, #c5c5c5)",
+  done: "light-dark(#6b5acf, #7c6cd6)",
+  active: "light-dark(#9a6700, #e8a040)",
+  error: "var(--ad-danger-strong)",
+  errorText: "light-dark(#cc3110, #b98785)",
+  errorLog: "light-dark(#cc3110, #e08a86)",
+  warnLog: "light-dark(#9a6700, #c99a62)",
   green: "oklch(0.696 0.17 162.48)",
 };
 
@@ -132,7 +137,7 @@ export const HalfCircle = ({ active, color = C.active }: { active: boolean; colo
     height={ICON}
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? color : "#6b6b6b"}
+    stroke={active ? color : "light-dark(#8a8a8a, #6b6b6b)"}
     strokeWidth="1.75"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -166,8 +171,8 @@ export const SmallButton = ({
     className={cx(
       "flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors aria-disabled:cursor-default",
       primary
-        ? "border-transparent bg-[#e0e0e0] text-neutral-900 hover:bg-white"
-        : "border-white/[0.08] bg-white/[0.06] text-[#e0e0e0] hover:bg-white/[0.1]",
+        ? "border-transparent bg-[#e0e0e0] text-neutral-900 hover:bg-white light:bg-(--ad-primary) light:text-(--ad-primary-fg) light:hover:bg-(--ad-primary-hover)"
+        : "border-(--ad-hair-08) bg-(--ad-w-06) text-(--ad-text-strong) hover:bg-(--ad-w-10) light:border-[#E6E6E6] light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)] light:hover:bg-black/[0.02]",
     )}
   >
     {children}

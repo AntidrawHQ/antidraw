@@ -41,13 +41,13 @@ const PinMark = ({ c, i, lit, a }: { c: Cmt; i?: number; lit: boolean; a: Action
         a.open(c.id);
       }}
       className={cn(
-        "pointer-events-auto absolute z-10 grid -translate-y-full cursor-pointer place-items-center rounded-full rounded-bl-none text-[10px] font-semibold leading-none shadow-[0_2px_6px_rgba(0,0,0,.35)] transition-transform",
+        "pointer-events-auto absolute z-10 grid -translate-y-full cursor-pointer place-items-center rounded-full rounded-bl-none text-[10px] font-semibold leading-none shadow-[0_2px_6px_rgba(0,0,0,.35)] light:shadow-[0_2px_6px_rgba(0,0,0,.25)] transition-transform",
         open
           ? "size-5 bg-[#2563eb] text-white ring-2 ring-white/90"
           : draft
-            ? "size-5 bg-neutral-100 text-neutral-900"
-            : "size-4 bg-[#4a4a4a] text-neutral-300 ring-1 ring-white/15",
-        lit && !open && "scale-125 ring-2 ring-[#2563eb]",
+            ? "size-5 bg-neutral-100 light:bg-(--ad-primary) text-(--ad-primary-fg) light:ring-1 light:ring-white"
+            : "size-4 bg-[#4a4a4a] light:bg-[#707070] text-(--ad-text-3) ring-1 ring-white/15 light:ring-white",
+        lit && !open && "scale-125 ring-2 light:ring-2 ring-[#2563eb] light:ring-[#2563eb]",
       )}
       style={{ left: p.x, top: p.y, transformOrigin: "bottom left" }}
     >
@@ -112,10 +112,10 @@ export const CommentCard = ({ f, id, editing, a, onClose }: { f: Flow; id: numbe
     <div
       data-comment-ui
       onClick={(e) => e.stopPropagation()}
-      className={cn("pointer-events-auto absolute z-40 flex flex-col gap-2 p-3 ring-1 ring-white/20", FLOAT)}
+      className={cn("pointer-events-auto absolute z-40 flex flex-col gap-2 p-3 ring-1 ring-(--ad-hair-20)", FLOAT)}
       style={{ ...floatShadow, left, top, width: BOX }}
     >
-      {!at && <p className="m-0 text-[12px] text-neutral-400">{c.frame} isn't on the canvas</p>}
+      {!at && <p className="m-0 text-[12px] text-(--ad-text-4)">{c.frame} isn't on the canvas</p>}
       {editing ? (
         <textarea
           ref={ref}
@@ -133,27 +133,27 @@ export const CommentCard = ({ f, id, editing, a, onClose }: { f: Flow; id: numbe
             e.preventDefault();
             save();
           }}
-          className="-mx-1.5 -my-1 resize-none rounded bg-white/[0.05] px-1.5 py-1 text-[13px] leading-[19px] text-neutral-100 outline-none ring-1 ring-white/15 focus:ring-[#3b82f6]"
+          className="-mx-1.5 -my-1 resize-none rounded bg-(--ad-w-05) px-1.5 py-1 text-[13px] leading-[19px] text-(--ad-text-0) outline-none ring-1 ring-(--ad-hair-15) focus:ring-[#3b82f6]"
         />
       ) : (
-        <p className="m-0 whitespace-pre-wrap break-words text-[13px] leading-[19px] text-neutral-100">{c.text}</p>
+        <p className="m-0 whitespace-pre-wrap break-words text-[13px] leading-[19px] text-(--ad-text-0)">{c.text}</p>
       )}
       <div className="flex items-center gap-3 text-[12px]">
         {c.state === "draft" ? (
           editing ? (
             <>
-              <span className="flex-1 text-neutral-400">
+              <span className="flex-1 text-(--ad-text-4)">
                 <Kbd>↵</Kbd> save · <Kbd>esc</Kbd>
               </span>
               <TextBtn onClick={cancel}>Cancel</TextBtn>
-              <button type="button" onClick={save} className="flex h-[24px] cursor-pointer items-center rounded-lg bg-[#e0e0e0] px-2.5 text-[12px] font-medium text-neutral-900 transition-colors hover:bg-white">
+              <button type="button" onClick={save} className="flex h-[24px] cursor-pointer items-center rounded-lg bg-[#e0e0e0] light:bg-(--ad-primary) px-2.5 text-[12px] font-medium text-(--ad-primary-fg) transition-colors hover:bg-white light:hover:bg-(--ad-primary-hover)">
                 Save
               </button>
             </>
           ) : (
             <>
               <span className="flex-1" />
-              <TextBtn onClick={() => a.open(c.id, true)} className="flex items-center gap-1 font-medium text-neutral-200">
+              <TextBtn onClick={() => a.open(c.id, true)} className="flex items-center gap-1 font-medium text-(--ad-text-2)">
                 <Pencil className="size-3" />
                 Edit
               </TextBtn>
@@ -171,7 +171,7 @@ export const CommentCard = ({ f, id, editing, a, onClose }: { f: Flow; id: numbe
           <>
             {/* Only Completed is said: a sent one's row says Sent. One an
                 outside agent closed has no chat to open: its note says what it did. */}
-            <span className="flex-1 text-neutral-400">
+            <span className="flex-1 text-(--ad-text-4)">
               {c.state === "sent" ? "" : LABEL[c.state]}
               {!s && " by an outside agent"}
             </span>

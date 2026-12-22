@@ -113,14 +113,14 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
       }}
     >
       {/* Header, matching the components panel */}
-      <div className="p-2 border-b border-[#333] flex items-center justify-between">
-        <span className="text-[13px] font-medium text-neutral-200 px-2.5 py-0.5">
+      <div className="p-2 border-b border-(--ad-divider) flex items-center justify-between">
+        <span className="text-[13px] font-medium text-(--ad-text-2) px-2.5 py-0.5">
           Chats
         </span>
         <button
           onClick={handleNewConversation}
           disabled={createConversation.isPending}
-          className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-white/[0.06] text-[12px] text-neutral-400 hover:text-neutral-100 disabled:opacity-50 shrink-0"
+          className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-(--ad-w-06) text-[12px] text-(--ad-text-4) hover:text-(--ad-text-0) disabled:opacity-50 shrink-0"
           title="New conversation"
         >
           <Plus className="w-3 h-3" />
@@ -132,7 +132,7 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
         <Search
           className={cn(
             "w-3.5 h-3.5 shrink-0 transition-colors",
-            search ? "text-neutral-200" : "text-neutral-400"
+            search ? "text-(--ad-text-2)" : "text-(--ad-text-4)"
           )}
         />
         <CommandInput
@@ -140,7 +140,7 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
           placeholder="Search..."
           value={search}
           onValueChange={setSearch}
-          className="placeholder:text-neutral-400"
+          className="placeholder:text-(--ad-text-4)"
         />
         {/* The menu's keys are its own: the list around it takes Enter for the
             chat that's lit, the arrows, and Esc to close. Others (a tool's I,
@@ -169,15 +169,15 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
             className="group w-full flex flex-col items-start gap-0.5 py-2 px-2.5 border-none rounded-md text-left mb-0.5"
           >
             <div className="w-full flex items-center justify-between gap-2">
-              <span className="flex-1 text-[13px] font-medium overflow-hidden text-ellipsis whitespace-nowrap text-neutral-200 group-data-[selected=true]:text-neutral-50">
+              <span className="flex-1 text-[13px] font-medium overflow-hidden text-ellipsis whitespace-nowrap text-(--ad-text-2) group-data-[selected=true]:text-(--ad-text-1)">
                 {title(conv)}
               </span>
-              <span className="text-[11px] tabular-nums text-neutral-400 shrink-0">
+              <span className="text-[11px] tabular-nums text-(--ad-text-4) shrink-0">
                 {formatRelativeTime(new Date(conv.updatedAt))}
               </span>
             </div>
             {conv.summary && (
-              <span className="text-[11px] text-neutral-400 overflow-hidden text-ellipsis whitespace-nowrap w-full">
+              <span className="text-[11px] text-(--ad-text-4) overflow-hidden text-ellipsis whitespace-nowrap w-full">
                 {conv.summary}
               </span>
             )}
@@ -223,20 +223,20 @@ const ConversationView = ({ onShowList }: ConversationViewProps) => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Breadcrumb Header: Chats / <title> */}
-      <div className="p-2 border-b border-[#333] flex items-center gap-1">
+      <div className="p-2 border-b border-(--ad-divider) flex items-center gap-1">
         <nav className="flex-1 flex items-center gap-1 min-w-0 text-[13px] font-medium">
           <button
             onClick={onShowList}
-            className="flex items-center gap-1 h-6 pl-1.5 pr-2 rounded-md hover:bg-white/[0.06] text-neutral-400 hover:text-neutral-100 cursor-pointer shrink-0"
+            className="flex items-center gap-1 h-6 pl-1.5 pr-2 rounded-md hover:bg-(--ad-w-06) text-(--ad-text-4) hover:text-(--ad-text-0) cursor-pointer shrink-0"
             title="All conversations"
           >
             <ArrowLeft className="w-4 h-4" />
             Chats
           </button>
-          <span className="text-neutral-400 shrink-0">/</span>
+          <span className="text-(--ad-text-4) shrink-0">/</span>
           {/* pl-2 mirrors the button's pr-2 so the slash sits centered */}
           <span
-            className="pl-2 text-neutral-200 overflow-hidden text-ellipsis whitespace-nowrap"
+            className="pl-2 text-(--ad-text-2) overflow-hidden text-ellipsis whitespace-nowrap"
             title={activeConversation?.title ?? undefined}
           >
             {activeConversation?.title ?? "Untitled Conversation"}
@@ -245,7 +245,7 @@ const ConversationView = ({ onShowList }: ConversationViewProps) => {
         <button
           onClick={handleNewConversation}
           disabled={createConversation.isPending}
-          className="p-1 rounded-md hover:bg-white/[0.06] text-neutral-400 hover:text-neutral-100 disabled:opacity-50 shrink-0"
+          className="p-1 rounded-md hover:bg-(--ad-w-06) text-(--ad-text-4) hover:text-(--ad-text-0) disabled:opacity-50 shrink-0"
           title="New conversation"
         >
           <Plus className="w-4 h-4" />
@@ -305,7 +305,7 @@ export const SidePanel = ({ className }: SidePanelProps) => {
   // Hidden, not unmounted: the panel keeps its width and the composer its draft.
   return (
     <ResizablePanel
-      className={cn("bg-[#2A2A2A]", !open && "hidden", className)}
+      className={cn("bg-(--ad-chrome)", !open && "hidden", className)}
       defaultWidth={500}
       minWidth={320}
       maxWidth={800}

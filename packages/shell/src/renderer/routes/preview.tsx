@@ -15,9 +15,9 @@ const previewSearch = z.object({
 
 // Still a window to drag and close, with nothing in it to show.
 const PreviewError = () => (
-  <div className="flex h-screen w-full flex-col bg-[#0a0a0a]">
-    <div className="h-[38px] w-full shrink-0 border-b border-[#333] bg-[#2A2A2A] drag-region" />
-    <p className="m-auto text-[13px] text-neutral-400">Nothing to preview here.</p>
+  <div className="flex h-screen w-full flex-col bg-[#0a0a0a] light:bg-white">
+    <div className="h-[38px] w-full shrink-0 border-b border-(--ad-divider) bg-(--ad-chrome) drag-region" />
+    <p className="m-auto text-[13px] text-(--ad-text-4)">Nothing to preview here.</p>
   </div>
 );
 

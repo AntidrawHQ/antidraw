@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   },
   getUpdateStatus: () => ipcRenderer.invoke("update:get-status"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
+  // The theme picked (renderer/lib/theme.ts), for the windows' background.
+  setThemeSource: (source: "system" | "light" | "dark") => ipcRenderer.send("theme:set", source),
   onUpdateDownloaded: (callback: (version: string) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, version: string) =>
       callback(version);

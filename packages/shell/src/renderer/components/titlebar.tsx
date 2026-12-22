@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { McpSetup } from "@/renderer/components/McpSetup";
 import { PublishButton } from "@/renderer/components/PublishButton";
+import { ThemeMenu } from "@/renderer/components/ThemeMenu";
 import { UpdateReminder } from "@/renderer/components/UpdateReminder";
 import { AvatarIcon } from "@/renderer/components/AvatarIcon";
 import { Svg, ic } from "@/renderer/dashboard/kit";
@@ -40,8 +41,9 @@ const Tab = ({
     }}
     style={NO_DRAG}
     className={cn(
-      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] font-medium outline-none focus-visible:bg-[#313131]",
-      on ? "bg-[#373737] text-[#EBEBEB]" : "text-[#B2B2B2] hover:bg-[#313131]",
+      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] font-medium outline-none focus-visible:bg-(--ad-tab-hover) light:focus-visible:ring-1 light:focus-visible:ring-inset light:focus-visible:ring-(--ad-focus)",
+      // In light --ad-tab-on looks the same as the hover fill on the white bar.
+      on ? "bg-(--ad-tab-on) light:bg-[#EBEBEB] text-(--ad-tab-text-on)" : "text-(--ad-tab-text) hover:bg-(--ad-tab-hover)",
       className,
     )}
   >
@@ -58,7 +60,7 @@ const CloseTab = ({ shown, onClose }: { shown: boolean; onClose: () => void }) =
     }}
     aria-label="Close tab"
     className={cn(
-      "grid size-4 shrink-0 place-items-center rounded text-[#B2B2B2] hover:text-[#E9E9E9] focus-visible:opacity-100",
+      "grid size-4 shrink-0 place-items-center rounded text-(--ad-tab-text) hover:text-(--ad-text-hover) focus-visible:opacity-100",
       shown ? "" : "opacity-0 group-hover:opacity-100",
     )}
   >
@@ -107,8 +109,8 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
   return (
     <div
       // pl-[76px] keeps the tabs clear of the traffic lights. The rule is under
-      // either tab: the dashboard is the bar's grey, as the workspace view is.
-      className="relative flex h-[46px] w-full shrink-0 items-center gap-1.5 border-b border-[#333] bg-[#2A2A2A] pr-2 pl-[76px] font-sans antialiased drag-region"
+      // either tab: the dashboard is the bar's colour, as the workspace view is.
+      className="relative flex h-[46px] w-full shrink-0 items-center gap-1.5 border-b border-(--ad-divider) bg-(--ad-chrome) pr-2 pl-[76px] font-sans antialiased drag-region"
     >
       {tabs && (
         // Clipped across, in a window too narrow for them: drawn under the
@@ -165,6 +167,8 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
             />
           </div>
         )}
+        {/* The theme, on the Dashboard tab: the canvas's bar is full. */}
+        {tabs && dashboardShown && <ThemeMenu />}
         {/* A published site's controls (published/PublishedViewer.tsx). */}
         <div ref={setTitlebarSlot} className="contents" />
       </div>

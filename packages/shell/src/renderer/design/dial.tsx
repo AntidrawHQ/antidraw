@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/renderer/lib/utils";
 
-export const SURFACE = "rounded-lg bg-white/[0.05]";
+export const SURFACE = "rounded-lg bg-(--ad-w-05)";
 export const MONO = "dk-mono";
 
 /* ── Small buttons ─────────────────────────────────────────────────────── */
@@ -32,8 +32,8 @@ export const IconButton = ({
     aria-pressed={active}
     onClick={onClick}
     className={cn(
-      "grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-white/10",
-      active ? "bg-white/[0.11] text-white/95" : "text-white/50 hover:text-white/90",
+      "grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-(--ad-w-10)",
+      active ? "bg-(--ad-w-11) text-(--ad-ink-95)" : "text-(--ad-ink-50) hover:text-(--ad-ink-90)",
       className,
     )}
   >

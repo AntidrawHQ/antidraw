@@ -47,8 +47,8 @@ const Search = ({ section, query, onQuery }: Pick<HeaderProps, "section" | "quer
   });
 
   return (
-    <div className="flex h-[32px] w-[260px] shrink-0 items-center gap-2 rounded-[8px] bg-[#313131] pr-2 pl-2.5">
-      <Svg size={14} className="shrink-0 text-[#9B9B9B]">
+    <div className="flex h-[32px] w-[260px] shrink-0 items-center gap-2 rounded-[8px] bg-(--ad-tab-hover) pr-2 pl-2.5">
+      <Svg size={14} className="shrink-0 text-(--ad-text-muted)">
         {ic.search}
       </Svg>
       <input
@@ -69,7 +69,7 @@ const Search = ({ section, query, onQuery }: Pick<HeaderProps, "section" | "quer
         }}
         aria-label={section === "local" ? "Search workspaces" : "Search published"}
         placeholder={section === "local" ? "Search workspaces" : "Search published"}
-        className="w-full min-w-0 bg-transparent text-[13px] text-[#E9E9E9] outline-none placeholder:text-[#9B9B9B]"
+        className="w-full min-w-0 bg-transparent text-[13px] text-(--ad-text-hover) outline-none placeholder:text-(--ad-text-muted)"
       />
       {query ? (
         <button
@@ -78,14 +78,14 @@ const Search = ({ section, query, onQuery }: Pick<HeaderProps, "section" | "quer
             input.current?.focus();
           }}
           aria-label="Clear search"
-          className="grid size-[20px] shrink-0 place-items-center rounded-[5px] text-[#9B9B9B] outline-none hover:bg-[#424242] hover:text-[#E9E9E9] focus-visible:bg-[#424242] focus-visible:text-[#E9E9E9]"
+          className="grid size-[20px] shrink-0 place-items-center rounded-[5px] text-(--ad-text-muted) outline-none hover:bg-[#424242] hover:text-(--ad-text-hover) focus-visible:bg-[#424242] focus-visible:text-(--ad-text-hover) light:hover:bg-[#EBEBEB] light:focus-visible:bg-[#EBEBEB]"
         >
           <Svg size={11} sw={2}>
             {ic.close}
           </Svg>
         </button>
       ) : (
-        <kbd aria-hidden className="shrink-0 rounded-[5px] bg-[#3D3D3D] px-1.5 font-sans text-[11px] leading-[20px] text-[#9B9B9B]">
+        <kbd aria-hidden className="shrink-0 rounded-[5px] bg-[#3D3D3D] px-1.5 font-sans text-[11px] leading-[20px] text-(--ad-text-muted) light:bg-[#EBEBEB]">
           ⌘F
         </kbd>
       )}
@@ -96,7 +96,7 @@ const Search = ({ section, query, onQuery }: Pick<HeaderProps, "section" | "quer
 export const Header = (p: HeaderProps) => (
   <>
     <div className="flex h-[34px] items-center">
-      <h1 className="text-[20px] font-medium tracking-[-0.015em] text-[#EBEBEB]">Workspaces</h1>
+      <h1 className="text-[20px] font-medium tracking-[-0.015em] text-(--ad-tab-text-on)">Workspaces</h1>
       <div className="flex-1" />
       <Btn kind="primary" onClick={p.onNew}>
         <Svg size={15} sw={2}>
@@ -108,7 +108,7 @@ export const Header = (p: HeaderProps) => (
 
     {/* Sort is the row's last, right beside search. Published has the one
         order, so a label says it there. */}
-    <div className="mt-3 mb-5 flex h-[48px] items-center gap-2 border-b border-[#333333]">
+    <div className="mt-3 mb-5 flex h-[48px] items-center gap-2 border-b border-(--ad-divider)">
       <Tabs.List aria-label="Workspaces" className="flex h-full gap-5">
         {p.sections.map((s) => {
           const on = p.section === s;
@@ -119,17 +119,17 @@ export const Header = (p: HeaderProps) => (
               className={cn(
                 // Medium, as the title bar's tabs are, and in both states.
                 "group relative flex items-center text-[13.5px] font-medium outline-none",
-                on ? "text-[#EBEBEB]" : "text-[#9B9B9B] hover:text-[#E9E9E9] focus-visible:text-[#E9E9E9]",
+                on ? "text-(--ad-tab-text-on)" : "text-(--ad-text-muted) hover:text-(--ad-text-hover) focus-visible:text-(--ad-text-hover)",
               )}
             >
               {/* Lit behind the label while the keys are on it. */}
-              <span className="-mx-1.5 flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 group-focus-visible:bg-[#313131]">
+              <span className="-mx-1.5 flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 group-focus-visible:bg-(--ad-tab-hover)">
                 {LABEL[s]}
                 {p.counts[s] !== undefined && (
                   <span
                     className={cn(
                       "min-w-[20px] rounded-[5px] px-1 text-center text-[11.5px] leading-[18px] font-medium tabular-nums",
-                      on ? "bg-[#3D3D3D] text-[#EBEBEB]" : "bg-[#313131] text-[#B2B2B2]",
+                      on ? "bg-[#3D3D3D] text-(--ad-tab-text-on) light:bg-[#EBEBEB]" : "bg-(--ad-tab-hover) text-(--ad-tab-text)",
                     )}
                   >
                     {p.counts[s]}
@@ -137,7 +137,7 @@ export const Header = (p: HeaderProps) => (
                 )}
               </span>
               {/* On the row's rule. */}
-              {on && <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[#EBEBEB]" />}
+              {on && <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-(--ad-tab-text-on)" />}
             </Tabs.Trigger>
           );
         })}
@@ -147,7 +147,7 @@ export const Header = (p: HeaderProps) => (
       {p.section === "local" ? (
         <SortMenu sort={p.sort} onSort={p.onSort} />
       ) : (
-        <span className="flex h-[32px] shrink-0 items-center gap-2 pl-2 text-[13px] whitespace-nowrap text-[#9B9B9B]">
+        <span className="flex h-[32px] shrink-0 items-center gap-2 pl-2 text-[13px] whitespace-nowrap text-(--ad-text-muted)">
           <Svg size={14} className="shrink-0">
             {ic.sort}
           </Svg>
@@ -161,14 +161,14 @@ export const Header = (p: HeaderProps) => (
           value={p.view}
           onValueChange={(to) => to && p.onView?.(to as View)}
           aria-label="View"
-          className="ml-3 flex h-[32px] shrink-0 items-center gap-[2px] rounded-[8px] bg-[#313131] p-[3px]"
+          className="ml-3 flex h-[32px] shrink-0 items-center gap-[2px] rounded-[8px] bg-(--ad-tab-hover) p-[3px]"
         >
           {(["grid", "list"] as const).map((v) => (
             <ToggleGroup.Item
               key={v}
               value={v}
               aria-label={v === "grid" ? "Cards" : "List"}
-              className="grid size-[26px] place-items-center rounded-[6px] text-[#9B9B9B] outline-none hover:text-[#E9E9E9] focus-visible:bg-[#3D3D3D] focus-visible:text-[#E9E9E9] data-[state=on]:bg-[#424242] data-[state=on]:text-[#EBEBEB]"
+              className="grid size-[26px] place-items-center rounded-[6px] text-(--ad-text-muted) outline-none hover:text-(--ad-text-hover) focus-visible:bg-[#3D3D3D] focus-visible:text-(--ad-text-hover) data-[state=on]:bg-[#424242] data-[state=on]:text-(--ad-tab-text-on) light:focus-visible:bg-[#EBEBEB] light:data-[state=on]:bg-white light:data-[state=on]:shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.1)]"
             >
               <Svg size={15}>{v === "grid" ? ic.grid : ic.list}</Svg>
             </ToggleGroup.Item>

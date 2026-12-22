@@ -51,7 +51,8 @@ import { EXIT, SPRING, type PublishState } from "./publish/shared";
    store.
    ──────────────────────────────────────────────────────────── */
 
-const RED = "oklch(0.704 0.191 22.216)";
+// An inline style: light-dark(light, dark), as publish/shared.tsx's C.
+const RED = "light-dark(#cc3110, oklch(0.704 0.191 22.216))";
 
 // How long "Connected" shows before publishing starts.
 const LINKED_BEAT_MS = 500;
@@ -474,22 +475,22 @@ const WorkspacePublishButton = ({
                     onClose={close}
                   />
                 ) : (
-                  <div className="relative flex w-[320px] flex-col items-start rounded-[14px] border border-[#2d2d2d] bg-[#2c2c2c] p-5 text-left antialiased shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)]">
+                  <div className="relative flex w-[320px] flex-col items-start rounded-[14px] border border-[#2d2d2d] bg-(--ad-popover) p-5 text-left antialiased shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] light:border-transparent light:shadow-(--ad-popover-shadow)">
                     <button
                       type="button"
                       aria-label="Close"
                       onClick={close}
-                      className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
+                      className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-md text-(--ad-text-4) transition-colors hover:bg-(--ad-w-06) hover:text-(--ad-text-2)"
                     >
                       <X size={14} />
                     </button>
 
                     <img src={antidrawIcon} alt="Antidraw" className="h-7 w-7" />
 
-                    <h2 id="publish-handshake-title" className="mt-3 text-[14px] font-medium tracking-[-0.01em] text-[#e0e0e0]">
+                    <h2 id="publish-handshake-title" className="mt-3 text-[14px] font-medium tracking-[-0.01em] text-(--ad-text-strong)">
                       Sign in to publish
                     </h2>
-                    <p className="mt-1 text-[12px] leading-[1.45] text-[#9a9a9a]">
+                    <p className="mt-1 text-[12px] leading-[1.45] text-(--ad-text-dim)">
                       {busy
                         ? "Finish signing in with Google in your browser. We'll publish right after."
                         : `Once you're signed in, ${workspaceName} goes live on a link you can share.`}
@@ -517,7 +518,7 @@ const WorkspacePublishButton = ({
                             type="button"
                             onClick={backToSignIn}
                             disabled={linked}
-                            className="text-neutral-400 transition-colors hover:text-neutral-200 disabled:opacity-0"
+                            className="text-(--ad-text-4) transition-colors hover:text-(--ad-text-2) disabled:opacity-0"
                           >
                             Cancel
                           </button>

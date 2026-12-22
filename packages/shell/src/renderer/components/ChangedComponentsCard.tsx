@@ -33,14 +33,14 @@ export type ChangedComponentsCardProps = {
 };
 
 // Chat.tsx's TOOL_GROUP, without the rules that join adjacent tool rows.
-const GROUP = "overflow-hidden rounded-md border border-white/[0.05] divide-y divide-white/[0.06]";
+const GROUP = "overflow-hidden rounded-md border border-(--ad-hair-05) divide-y divide-(--ad-hair-06)";
 
 // tool.tsx's TITLE.
-const TITLE = "min-w-0 flex-1 truncate text-left text-[13px] text-neutral-300";
+const TITLE = "min-w-0 flex-1 truncate text-left text-[13px] text-(--ad-text-3)";
 
 // tool.tsx's View button.
 const VIEW =
-  "flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-l border-white/[0.06] px-2.5 text-[13px] font-medium text-neutral-400 hover:bg-white/[0.025] hover:text-neutral-100 focus-visible:text-neutral-100";
+  "flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-l border-(--ad-hair-06) px-2.5 text-[13px] font-medium text-(--ad-text-4) hover:bg-(--ad-w-025) hover:text-(--ad-text-0) focus-visible:text-(--ad-text-0)";
 
 type RowActions = { onView: (name: string) => void; canView: (name: string) => boolean };
 
@@ -48,7 +48,7 @@ function ComponentRow({ name, onView, canView }: { name: string } & RowActions) 
   return (
     <div className="flex items-stretch">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2">
-        <span className="grid w-4 shrink-0 place-items-center text-neutral-500">
+        <span className="grid w-4 shrink-0 place-items-center text-(--ad-text-5)">
           <Diamond className="size-[15px]" strokeWidth={1.75} />
         </span>
         <span className={TITLE}>{name}</span>
@@ -66,7 +66,7 @@ function ComponentRow({ name, onView, canView }: { name: string } & RowActions) 
 function Section({ title, names, ...actions }: { title: string; names: string[] } & RowActions) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="px-0.5 text-[12px] text-neutral-500">{title}</h3>
+      <h3 className="px-0.5 text-[12px] text-(--ad-text-5)">{title}</h3>
       <div className={GROUP}>
         {names.map((name) => (
           <ComponentRow key={name} name={name} {...actions} />
@@ -94,25 +94,25 @@ export function ChangedComponentsCard({
     .join(" · ");
 
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-white/[0.07]", className)}>
+    <div className={cn("overflow-hidden rounded-lg border border-(--ad-hair-07)", className)}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="group flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 outline-none"
       >
-        <span className="text-[13px] font-medium text-neutral-200">Changes</span>
-        <span className="ml-auto text-[12px] tabular-nums text-neutral-500">{summary}</span>
+        <span className="text-[13px] font-medium text-(--ad-text-2)">Changes</span>
+        <span className="ml-auto text-[12px] tabular-nums text-(--ad-text-5)">{summary}</span>
         <ChevronDown
           className={cn(
-            "size-3.5 shrink-0 text-neutral-500 transition-transform group-hover:text-neutral-300 group-focus-visible:text-neutral-300",
+            "size-3.5 shrink-0 text-(--ad-text-5) transition-transform group-hover:text-(--ad-text-3) group-focus-visible:text-(--ad-text-3)",
             open && "rotate-180",
           )}
         />
       </button>
 
       {open && (
-        <div className="flex flex-col gap-3 border-t border-white/[0.06] px-3 pb-3 pt-2.5">
+        <div className="flex flex-col gap-3 border-t border-(--ad-hair-06) px-3 pb-3 pt-2.5">
           {created.length > 0 && <Section title="New components" names={created} onView={onView} canView={canView} />}
           {updated.length > 0 && <Section title="Updated components" names={updated} onView={onView} canView={canView} />}
         </div>

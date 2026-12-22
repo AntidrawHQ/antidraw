@@ -25,7 +25,7 @@ import { track } from "@/renderer/lib/analytics";
 export const sayNotOnCanvas = (frame: string) =>
   toast(`${frame} isn't on the canvas`, {
     id: "comment-not-on-canvas",
-    className: `${FLOAT} px-3 py-2 text-[13px] text-neutral-200`,
+    className: `${FLOAT} px-3 py-2 text-[13px] text-(--ad-text-2)`,
     style: floatShadow,
   });
 

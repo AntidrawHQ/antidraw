@@ -12,6 +12,7 @@ import {
   CommandList,
 } from "@/renderer/components/ui/command";
 import { cn } from "@/renderer/lib/utils";
+import { useTheme } from "@/renderer/lib/theme";
 import {
   DEFAULT_MODELS,
   matchesModel,
@@ -47,6 +48,7 @@ export default function ModelPicker({
   align = "start",
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
+  const theme = useTheme();
   const commandRef = useRef<HTMLDivElement>(null);
   const [internalValue, setInternalValue] = useState(
     defaultValue ?? models[0]?.value
@@ -69,25 +71,26 @@ export default function ModelPicker({
           // Keeps its own click from bubbling to the composer's focus handler.
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "flex min-w-0 max-w-[200px] items-center gap-2 rounded-lg border-none bg-white/[0.06] px-2.5 py-1 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/[0.10] disabled:pointer-events-none disabled:opacity-50",
+            "flex min-w-0 max-w-[200px] items-center gap-2 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm font-medium text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
             className
           )}
         >
-          <ClaudeIcon size={14} className="shrink-0 text-[#e09076]" />
+          <ClaudeIcon size={14} className="shrink-0 text-[#e09076] light:text-(--ad-claude)" />
           <span className="flex-1 truncate text-left">
             {selected?.resolvedModel ?? selected?.value ?? "Select model"}
           </span>
           {open ? (
-            <ChevronUp className="h-3 w-3 shrink-0 text-neutral-400" />
+            <ChevronUp className="h-3 w-3 shrink-0 text-(--ad-text-4)" />
           ) : (
-            <ChevronDown className="h-3 w-3 shrink-0 text-neutral-400" />
+            <ChevronDown className="h-3 w-3 shrink-0 text-(--ad-text-4)" />
           )}
         </button>
       </PopoverTrigger>
 
-      {/* antidraw's menu surface: #2c2c2c card, #2d2d2d border,
-          rounded-lg, shadow-lg. Scoped `dark` + explicit colors so it holds up
-          once portaled out of the composer's dark wrapper. */}
+      {/* antidraw's menu surface: the popover card (--ad-popover), a #2d2d2d
+          border, rounded-lg, shadow-lg (in light, borderless on the popover
+          shadow). Scoped `dark` in the dark theme + explicit colors so it
+          holds up once portaled out of the composer's dark wrapper. */}
       <PopoverContent
         align={align}
         sideOffset={8}
@@ -102,7 +105,8 @@ export default function ModelPicker({
           // `outline-none` (here and on descendants) suppresses the browser's
           // white focus-visible ring now that focus moves into the menu for
           // keyboard navigation.
-          "dark w-[280px] overflow-hidden rounded-lg border border-[#2d2d2d] bg-[#2c2c2c] p-1.5 shadow-lg outline-none **:outline-none",
+          theme === "dark" && "dark",
+          "w-[280px] overflow-hidden rounded-lg border border-[#2d2d2d] light:border-transparent bg-(--ad-popover) p-1.5 shadow-lg light:shadow-(--ad-popover-shadow) outline-none **:outline-none",
           menuClassName
         )}
       >
@@ -125,18 +129,18 @@ export default function ModelPicker({
                 >
                   <ClaudeIcon
                     size={14}
-                    className="mt-0.5 shrink-0 text-[#d97757]"
+                    className="mt-0.5 shrink-0 text-(--ad-claude)"
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-medium leading-tight text-neutral-200">
+                    <span className="text-sm font-medium leading-tight text-(--ad-text-2)">
                       {model.displayName}
                     </span>
-                    <span className="text-xs leading-snug text-neutral-400 group-data-[selected=true]:text-neutral-300">
+                    <span className="text-xs leading-snug text-(--ad-text-4) group-data-[selected=true]:text-(--ad-text-3)">
                       {model.description}
                     </span>
                   </div>
                   {isActive && (
-                    <Check className="mt-0.5 h-3 w-3 shrink-0 text-neutral-300" />
+                    <Check className="mt-0.5 h-3 w-3 shrink-0 text-(--ad-text-3)" />
                   )}
                 </CommandItem>
               );

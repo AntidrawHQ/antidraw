@@ -117,7 +117,7 @@ const WorkspaceCanvas = ({
         // No frames (a new workspace, or its last one deleted): the
         // onboarding's prompts, each run in the chat. Over the canvas, not in
         // its place, so frames just deleted can still be undone or pasted back.
-        <div className="nodrag nopan nowheel absolute inset-0 z-10 flex overflow-auto bg-[#282828]">
+        <div className="nodrag nopan nowheel absolute inset-0 z-10 flex overflow-auto bg-(--ad-canvas)">
           <OnboardingList className="m-auto" />
         </div>
       ) : (
@@ -143,10 +143,10 @@ type CanvasPlaceholderProps = {
 };
 
 const CanvasPlaceholder = ({ subtitle, className }: CanvasPlaceholderProps) => (
-  <div className={cn("flex-1 flex items-center justify-center bg-[#282828] relative", className)}>
+  <div className={cn("flex-1 flex items-center justify-center bg-(--ad-canvas) relative", className)}>
     <div className="text-center z-10">
-      <div className="text-sm text-neutral-200">Canvas</div>
-      <div className="text-[11px] text-neutral-400">{subtitle}</div>
+      <div className="text-sm text-(--ad-text-2)">Canvas</div>
+      <div className="text-[11px] text-(--ad-text-4)">{subtitle}</div>
     </div>
   </div>
 );

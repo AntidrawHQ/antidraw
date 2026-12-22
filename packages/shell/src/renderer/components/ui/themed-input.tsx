@@ -9,7 +9,7 @@ export const ThemedInput = ({
 }: React.ComponentProps<typeof Input>) => (
   <Input
     className={cn(
-      "h-10 rounded-lg border-white/[0.10] bg-transparent px-3 text-[13px] text-[#e0e0e0] placeholder:text-neutral-400",
+      "h-10 rounded-lg border-(--ad-hair-10) bg-transparent px-3 text-[13px] text-(--ad-text-strong) placeholder:text-(--ad-text-4)",
       className,
     )}
     {...props}

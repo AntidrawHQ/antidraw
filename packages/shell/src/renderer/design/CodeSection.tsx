@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Code, FileWarning } from "lucide-react";
 import { preloadHighlighter } from "@pierre/diffs";
 import { File as DiffsFile } from "@pierre/diffs/react";
+import { useTheme, type Theme } from "@/renderer/lib/theme";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useComponentSource } from "@/renderer/store/userComponents";
 import { cn } from "@/renderer/lib/utils";
@@ -13,15 +14,16 @@ import { CopyDropdown } from "./CopyDropdown";
 import { MONO } from "./dial";
 import { Empty } from "./sections";
 
-const BG = "#2A2A2A";
+const BG = "var(--ad-chrome)";
 
-const THEME = "houston";
+// Houston on dark, GitHub's on Antidraw Light, as lib/highlight's.
+const THEMES: Record<Theme, string> = { dark: "houston", light: "github-light" };
 
 // The viewer mounted before its highlighter has loaded draws nothing and
 // waits on the load, which it doesn't always see through. So the
 // highlighter loads with the app, and the viewer mounts once it has.
 let highlighterReady = false;
-const highlighter = preloadHighlighter({ themes: [THEME], langs: ["tsx"] })
+const highlighter = preloadHighlighter({ themes: Object.values(THEMES), langs: ["tsx"] })
   .catch(() => {})
   .then(() => {
     highlighterReady = true;
@@ -39,12 +41,13 @@ const useHighlighterReady = () => {
   return ready;
 };
 
-const DIFFS_OPTIONS = {
-  theme: THEME,
+const diffsOptions = (theme: Theme) => ({
+  theme: THEMES[theme],
   overflow: "scroll" as const,
   disableFileHeader: true,
   unsafeCSS: `:host, pre,code, [data-file], [data-code] { background-color: ${BG} !important; background: ${BG} !important; }`,
-};
+});
+const DIFFS_OPTIONS = { dark: diffsOptions("dark"), light: diffsOptions("light") };
 
 const DIFFS_STYLE = {
   height: "100%",
@@ -59,6 +62,7 @@ export const CodeSection = () => {
   const componentName = useWorkspaceStore((s) => s.codePanelComponentName);
   const { data, isError } = useComponentSource(componentName);
   const ready = useHighlighterReady();
+  const theme = useTheme();
 
   if (!componentName)
     return (
@@ -81,10 +85,10 @@ export const CodeSection = () => {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#333] py-2 pl-3 pr-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-(--ad-divider) py-2 pl-3 pr-2">
         <span
           title={data.filePath}
-          className={cn(MONO, "min-w-0 truncate text-[12px] text-white/70")}
+          className={cn(MONO, "min-w-0 truncate text-[12px] text-(--ad-ink-70)")}
         >
           {data.fileName}
         </span>
@@ -95,7 +99,7 @@ export const CodeSection = () => {
       <div className="min-h-0 flex-1 overflow-hidden">
         <DiffsFile
           file={{ name: data.fileName, contents: data.source }}
-          options={DIFFS_OPTIONS}
+          options={DIFFS_OPTIONS[theme]}
           style={DIFFS_STYLE}
         />
       </div>

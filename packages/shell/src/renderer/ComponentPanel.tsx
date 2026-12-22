@@ -26,8 +26,8 @@ export const ComponentPanel = () => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="p-2 border-b border-[#333] flex items-center">
-        <span className="text-[13px] font-medium text-neutral-200 px-2.5 py-0.5">
+      <div className="p-2 border-b border-(--ad-divider) flex items-center">
+        <span className="text-[13px] font-medium text-(--ad-text-2) px-2.5 py-0.5">
           Components
         </span>
       </div>
@@ -35,19 +35,19 @@ export const ComponentPanel = () => {
       {/* Content */}
       {isPending ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
+          <div className="text-[12px] text-(--ad-text-4) px-2.5 py-2">
             Loading components...
           </div>
         </div>
       ) : isError || !components ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
+          <div className="text-[12px] text-(--ad-text-4) px-2.5 py-2">
             Failed to load components
           </div>
         </div>
       ) : components.length === 0 ? (
         <div className="px-2 py-2">
-          <div className="text-[12px] text-neutral-400 px-2.5 py-2">
+          <div className="text-[12px] text-(--ad-text-4) px-2.5 py-2">
             No components found
           </div>
         </div>
@@ -58,14 +58,14 @@ export const ComponentPanel = () => {
             <Search
               className={cn(
                 "w-3.5 h-3.5 shrink-0 transition-colors",
-                search ? "text-neutral-200" : "text-neutral-400"
+                search ? "text-(--ad-text-2)" : "text-(--ad-text-4)"
               )}
             />
             <CommandInput
               placeholder="Search..."
               value={search}
               onValueChange={setSearch}
-              className="placeholder:text-neutral-400"
+              className="placeholder:text-(--ad-text-4)"
             />
           </div>
 
@@ -80,8 +80,8 @@ export const ComponentPanel = () => {
                 onSelect={() => setFocusComponentName(component.name, true)}
                 className="group w-full flex items-center gap-2 py-2 px-2.5 border-none rounded-md text-left mb-0.5"
               >
-                <Blocks className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                <span className="text-[13px] text-neutral-200 overflow-hidden text-ellipsis whitespace-nowrap group-data-[selected=true]:text-neutral-50">
+                <Blocks className="w-3.5 h-3.5 text-(--ad-text-4) shrink-0" />
+                <span className="text-[13px] text-(--ad-text-2) overflow-hidden text-ellipsis whitespace-nowrap group-data-[selected=true]:text-(--ad-text-1)">
                   {component.name}
                 </span>
               </CommandItem>

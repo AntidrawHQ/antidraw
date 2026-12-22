@@ -51,7 +51,7 @@ import {
 } from "./kit";
 
 // The hairline between sections.
-const LINE = "#333333";
+const LINE = "var(--ad-divider)";
 
 type Put = (patch: Partial<S>) => void;
 
@@ -298,7 +298,7 @@ const LineHeight = ({ s, set }: { s: S; set: Put }) => {
         className="dk-mono h-full min-w-0 flex-1 bg-transparent tabular-nums outline-none"
         style={{ color: s.lh ? T.text : T.text2 }}
       />
-      <span className="pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-inset ring-transparent group-focus-within/num:ring-[#E8E8E8]" />
+      <span className="pointer-events-none absolute inset-0 rounded-[6px] ring-1 ring-inset ring-transparent group-focus-within/num:ring-(--ad-focus)" />
     </div>
   );
 };
@@ -428,12 +428,12 @@ const EffectsSection = ({ s, set, edited }: EditProps) => {
 export const Empty = ({ icon: Icon, title, body, children }: { icon: typeof MousePointer2; title: string; body: string; children?: ReactNode }) => (
   <div className="flex flex-col gap-4 px-3 pt-5">
     <div className="flex flex-col items-start gap-3 px-1">
-      <span className={cn("grid size-9 place-items-center text-white/60", SURFACE)}>
+      <span className={cn("grid size-9 place-items-center text-(--ad-ink-60)", SURFACE)}>
         <Icon className="size-4" strokeWidth={1.75} />
       </span>
       <div className="flex flex-col gap-1">
-        <span className="text-[13px] font-semibold text-white/85">{title}</span>
-        <p className="m-0 text-[12.5px] leading-[18px] text-white/55">{body}</p>
+        <span className="text-[13px] font-semibold text-(--ad-ink-85)">{title}</span>
+        <p className="m-0 text-[12.5px] leading-[18px] text-(--ad-ink-55)">{body}</p>
       </div>
     </div>
     {children}

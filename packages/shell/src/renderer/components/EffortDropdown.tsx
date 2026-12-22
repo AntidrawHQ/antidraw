@@ -11,6 +11,7 @@ import {
   CommandList,
 } from "@/renderer/components/ui/command";
 import { cn } from "@/renderer/lib/utils";
+import { useTheme } from "@/renderer/lib/theme";
 import {
   clampEffort,
   DEFAULT_EFFORT,
@@ -42,7 +43,7 @@ const MiniBars = ({ level }: { level: EffortLevel }) => {
           style={{ height: `${4 + i * 2.4}px` }}
           className={cn(
             "w-[3px] rounded-[1px]",
-            i <= rank ? "bg-neutral-200" : "bg-white/20"
+            i <= rank ? "bg-(--ad-text-2)" : "bg-(--ad-w-20)"
           )}
         />
       ))}
@@ -65,6 +66,7 @@ export default function EffortDropdown({
   className,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const theme = useTheme();
   const commandRef = useRef<HTMLDivElement>(null);
   const ordered = orderEfforts(levels);
   const [internal, setInternal] = useState(
@@ -87,16 +89,16 @@ export default function EffortDropdown({
           type="button"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "flex items-center gap-1.5 rounded-lg border-none bg-white/[0.06] px-2.5 py-1 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/[0.10] disabled:pointer-events-none disabled:opacity-50",
+            "flex items-center gap-1.5 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm font-medium text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
             className
           )}
         >
-          <Gauge className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+          <Gauge className="h-3.5 w-3.5 shrink-0 text-(--ad-text-4)" />
           <span className="truncate">{EFFORT_META[selected].label}</span>
           {open ? (
-            <ChevronUp className="h-3 w-3 shrink-0 text-neutral-400" />
+            <ChevronUp className="h-3 w-3 shrink-0 text-(--ad-text-4)" />
           ) : (
-            <ChevronDown className="h-3 w-3 shrink-0 text-neutral-400" />
+            <ChevronDown className="h-3 w-3 shrink-0 text-(--ad-text-4)" />
           )}
         </button>
       </PopoverTrigger>
@@ -113,7 +115,10 @@ export default function EffortDropdown({
         // `outline-none` (here and on descendants) suppresses the browser's
         // white focus-visible ring now that focus moves into the menu for
         // keyboard navigation.
-        className="dark w-[240px] overflow-hidden rounded-lg border border-[#2d2d2d] bg-[#2c2c2c] p-1.5 shadow-lg outline-none **:outline-none"
+        className={cn(
+          theme === "dark" && "dark",
+          "w-[240px] overflow-hidden rounded-lg border border-[#2d2d2d] light:border-transparent bg-(--ad-popover) p-1.5 shadow-lg light:shadow-(--ad-popover-shadow) outline-none **:outline-none"
+        )}
       >
         <Command
           ref={commandRef}
@@ -134,15 +139,15 @@ export default function EffortDropdown({
                 >
                   <MiniBars level={level} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-medium leading-tight text-neutral-200">
+                    <span className="text-sm font-medium leading-tight text-(--ad-text-2)">
                       {EFFORT_META[level].label}
                     </span>
-                    <span className="text-xs leading-snug text-neutral-400 group-data-[selected=true]:text-neutral-300">
+                    <span className="text-xs leading-snug text-(--ad-text-4) group-data-[selected=true]:text-(--ad-text-3)">
                       {EFFORT_META[level].description}
                     </span>
                   </div>
                   {active && (
-                    <Check className="h-3 w-3 shrink-0 text-neutral-300" />
+                    <Check className="h-3 w-3 shrink-0 text-(--ad-text-3)" />
                   )}
                 </CommandItem>
               );

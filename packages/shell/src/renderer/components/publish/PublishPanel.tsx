@@ -48,8 +48,8 @@ const LinkField = ({ url, onCopy }: { url: string; onCopy?: () => void }) => {
     return () => clearTimeout(t);
   }, [copied]);
   return (
-    <div className="flex h-10 items-center gap-1 rounded-[10px] border border-white/[0.1] bg-black/[0.18] pl-3 pr-1">
-      <Globe size={13} className="shrink-0 text-neutral-500" />
+    <div className="flex h-10 items-center gap-1 rounded-[10px] border border-(--ad-hair-10) bg-black/[0.18] pl-3 pr-1 light:border-transparent light:bg-[#F5F5F5]">
+      <Globe size={13} className="shrink-0 text-(--ad-text-5)" />
       <span className="ml-1.5 min-w-0 flex-1 truncate font-mono text-[12px]" style={{ color: C.text }}>
         {url.replace(/^https?:\/\//, "")}
       </span>
@@ -60,9 +60,9 @@ const LinkField = ({ url, onCopy }: { url: string; onCopy?: () => void }) => {
           onCopy?.();
           setCopied(true);
         }}
-        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] bg-white/[0.08] px-2.5 text-[12px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
+        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] bg-(--ad-w-08) px-2.5 text-[12px] font-medium text-(--ad-text-2) transition-colors hover:bg-(--ad-w-12) light:border light:border-[#E6E6E6] light:bg-white light:shadow-[0_1px_2px_rgba(0,0,0,0.04)] light:hover:bg-black/[0.02]"
       >
-        {copied ? <Check size={12} strokeWidth={2.5} className="text-neutral-400" /> : <Copy size={12} />}
+        {copied ? <Check size={12} strokeWidth={2.5} className="text-(--ad-text-4)" /> : <Copy size={12} />}
         {copied ? "Copied" : "Copy"}
       </button>
       <a
@@ -70,7 +70,7 @@ const LinkField = ({ url, onCopy }: { url: string; onCopy?: () => void }) => {
         target="_blank"
         rel="noreferrer"
         aria-label="Open site"
-        className="flex h-8 w-8 items-center justify-center rounded-[7px] text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-200"
+        className="flex h-8 w-8 items-center justify-center rounded-[7px] text-(--ad-text-4) transition-colors hover:bg-(--ad-w-08) hover:text-(--ad-text-2)"
       >
         <ExternalLink size={13} />
       </a>
@@ -92,7 +92,7 @@ const Header = ({ state, closable, onClose }: { state: PublishState; closable?: 
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="-mr-1.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
+            className="-mr-1.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-(--ad-text-4) transition-colors hover:bg-(--ad-w-06) hover:text-(--ad-text-2)"
           >
             <X size={14} />
           </button>
@@ -137,7 +137,7 @@ const Confirm = ({
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="-mr-1.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
+          className="-mr-1.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-(--ad-text-4) transition-colors hover:bg-(--ad-w-06) hover:text-(--ad-text-2)"
         >
           <X size={14} />
         </button>
@@ -159,7 +159,7 @@ const Confirm = ({
         type="button"
         onClick={onPublish}
         data-autofocus
-        className="mt-5 flex h-9 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#e0e0e0] text-[13px] font-medium text-neutral-900 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+        className="mt-5 flex h-9 w-full cursor-pointer items-center justify-center rounded-[10px] bg-(--ad-publish) text-[13px] font-medium text-(--ad-publish-fg) transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 light:hover:bg-[#2B77C3] light:focus-visible:outline-(--ad-focus)"
       >
         {republish ? "Publish changes" : "Publish"}
       </button>
@@ -192,7 +192,7 @@ const Live = ({
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="-mr-1.5 -mt-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
+          className="-mr-1.5 -mt-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-(--ad-text-4) transition-colors hover:bg-(--ad-w-06) hover:text-(--ad-text-2)"
         >
           <X size={14} />
         </button>
@@ -227,7 +227,7 @@ export default function PublishPanel({
   return (
     <div
       className={cx(
-        "w-[340px] rounded-[14px] border p-5 text-left antialiased shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)]",
+        "w-[340px] rounded-[14px] border p-5 text-left antialiased shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] light:shadow-(--ad-popover-shadow)",
         className,
       )}
       style={{ background: C.panel, borderColor: C.panelBorder }}

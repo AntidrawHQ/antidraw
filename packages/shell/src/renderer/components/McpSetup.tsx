@@ -29,8 +29,8 @@ export const McpSetup = () => {
           className={cx(
             "flex h-[26px] shrink-0 items-center rounded-lg text-[13px] font-medium transition-colors",
             open
-              ? "bg-white/[0.12] text-neutral-100"
-              : "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.1] hover:text-neutral-100",
+              ? "bg-(--ad-w-12) text-(--ad-text-0)"
+              : "bg-(--ad-w-06) text-(--ad-text-3) hover:bg-(--ad-w-10) hover:text-(--ad-text-0)",
             "gap-1.5 whitespace-nowrap px-2.5",
           )}
           style={NO_DRAG}
@@ -50,7 +50,7 @@ export const McpSetup = () => {
           e.preventDefault();
           (e.currentTarget as HTMLElement | null)?.focus();
         }}
-        className="max-h-[min(calc(100vh-60px),var(--radix-popover-content-available-height))] w-[min(392px,calc(100vw-16px))] overflow-y-auto rounded-[14px] border border-[#2d2d2d] bg-[#2c2c2c] p-0 text-left font-[450] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] [color-scheme:dark] data-[state=open]:animate-[onb-pop_0.18s_cubic-bezier(0.23,1,0.32,1)]"
+        className="max-h-[min(calc(100vh-60px),var(--radix-popover-content-available-height))] w-[min(392px,calc(100vw-16px))] overflow-y-auto rounded-[14px] border border-[#2d2d2d] bg-(--ad-popover) p-0 text-left font-[450] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] [color-scheme:dark] data-[state=open]:animate-[onb-pop_0.18s_cubic-bezier(0.23,1,0.32,1)] light:border-transparent light:shadow-(--ad-popover-shadow) light:[color-scheme:light]"
         style={NO_DRAG}
       >
         <McpRows bare compact source="titlebar" />

@@ -62,7 +62,7 @@ export const Terminal = ({ lines, failed, height = 96 }: { lines: string[]; fail
       ref={ref}
       className={cx(
         "overflow-y-auto rounded-md border px-3 py-2 transition-colors duration-300 [scrollbar-width:none]",
-        failed ? "border-[#d9605c]/25" : "border-white/[0.07]",
+        failed ? "border-(--ad-danger-strong)/25" : "border-(--ad-hair-07)",
       )}
       style={{ height }}
     >
@@ -86,7 +86,7 @@ const UploadBar = ({ upload, failed }: { upload: NonNullable<PublishState["uploa
     <div
       className={cx(
         "rounded-md border px-3 py-2.5 transition-colors duration-300",
-        failed ? "border-[#d9605c]/25" : "border-white/[0.07]",
+        failed ? "border-(--ad-danger-strong)/25" : "border-(--ad-hair-07)",
       )}
     >
       <div className="flex items-baseline justify-between gap-3 text-[11px]">
@@ -103,7 +103,7 @@ const UploadBar = ({ upload, failed }: { upload: NonNullable<PublishState["uploa
           {upload.done}/{upload.total}
         </span>
       </div>
-      <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-(--ad-w-06)">
         <div
           className="h-full rounded-full transition-[width] duration-200 ease-out"
           style={{ width: `${pct}%`, background: failed ? C.error : C.active }}

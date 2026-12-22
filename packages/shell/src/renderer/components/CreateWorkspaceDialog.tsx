@@ -71,7 +71,7 @@ export const CreateWorkspaceDialog = ({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={!isCreating}
-        className="bg-[#2c2c2c] border-[#2d2d2d] text-[#e0e0e0] font-sans antialiased"
+        className="bg-(--ad-popover) border-[#2d2d2d] text-(--ad-text-strong) font-sans antialiased light:border-transparent light:shadow-(--ad-popover-shadow)"
         onEscapeKeyDown={(e) => {
           if (isCreating) e.preventDefault();
         }}
@@ -80,10 +80,10 @@ export const CreateWorkspaceDialog = ({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="text-base font-medium text-[#e0e0e0] tracking-[-0.01em]">
+          <DialogTitle className="text-base font-medium text-(--ad-text-strong) tracking-[-0.01em]">
             Create workspace
           </DialogTitle>
-          <DialogDescription className="text-[13px] text-[#9a9a9a] leading-[1.6]">
+          <DialogDescription className="text-[13px] text-(--ad-text-dim) leading-[1.6]">
             Give your new workspace a name. We'll scaffold the project and
             install dependencies.
           </DialogDescription>
@@ -104,14 +104,14 @@ export const CreateWorkspaceDialog = ({
                 type="button"
                 variant="outline"
                 onClick={() => handleOpenChange(false)}
-                className="border-white/[0.12] bg-transparent text-[#ccc] hover:bg-white/[0.06] hover:text-[#e0e0e0]"
+                className="border-(--ad-hair-12) bg-transparent text-[#ccc] hover:bg-(--ad-w-06) hover:text-(--ad-text-strong) light:text-[#3D3D3D]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={!canSubmit}
-                className="border border-white/[0.12] bg-white/[0.08] text-[#e0e0e0] hover:bg-white/[0.12]"
+                className="border border-(--ad-hair-12) bg-(--ad-w-08) text-(--ad-text-strong) hover:bg-(--ad-w-12) light:border-transparent light:bg-(--ad-primary) light:text-(--ad-primary-fg) light:hover:bg-(--ad-primary-hover)"
               >
                 Create
               </Button>

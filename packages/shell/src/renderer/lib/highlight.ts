@@ -5,7 +5,9 @@ import {
   type Lang,
   type ThemedToken,
 } from "@pierre/highlights";
+import githubLight from "@pierre/highlights/themes/github-light";
 import houston from "@pierre/highlights/themes/houston";
+import type { Theme } from "./theme";
 
 export type { Lang, ThemedToken };
 
@@ -38,20 +40,24 @@ export const langForPath = (filePath: string): Lang | null => {
   return isSupportedLanguage(ext) ? (ext as Lang) : null;
 };
 
-const OPTIONS = { theme: houston, tokenizeMaxLineLength: 1000 } as const;
+// Houston on dark, GitHub's on Antidraw Light (lib/theme.ts).
+const THEMES = { dark: houston, light: githubLight } as const;
+const options = (theme: Theme) => ({ theme: THEMES[theme], tokenizeMaxLineLength: 1000 }) as const;
 
-// houston's foreground, which a token keeps when nothing colours it.
-let foreground: string | undefined | null = null;
-const themeForeground = () =>
-  (foreground ??= codeToTokens("x", {
-    lang: "plain",
-    ...OPTIONS,
-  }).fg?.toLowerCase());
+// A theme's foreground, which a token keeps when nothing colours it.
+const foregrounds: Partial<Record<Theme, string | undefined>> = {};
+const themeForeground = (theme: Theme) =>
+  theme in foregrounds
+    ? foregrounds[theme]
+    : (foregrounds[theme] = codeToTokens("x", {
+        lang: "plain",
+        ...options(theme),
+      }).fg?.toLowerCase());
 
 // Runs that keep the theme's default colour come back without one, so they
-// inherit the surrounding text colour instead of houston's foreground.
-const inheritForeground = (line: ThemedToken[]): ThemedToken[] => {
-  const fg = themeForeground();
+// inherit the surrounding text colour instead of the theme's foreground.
+const inheritForeground = (line: ThemedToken[], theme: Theme): ThemedToken[] => {
+  const fg = themeForeground(theme);
   for (const token of line) {
     if (token.color?.toLowerCase() === fg) token.color = undefined;
   }
@@ -75,14 +81,15 @@ export const highlight = (
   code: string,
   lang: Lang | null,
   prefix = "",
+  theme: Theme = "dark",
 ): ThemedToken[][] | null => {
   if (!canHighlight(code, lang)) return null;
   const { tokens } = codeToTokens(withPrefix(code, prefix), {
     lang,
-    ...OPTIONS,
+    ...options(theme),
   });
   const lines = prefix ? tokens.slice(1) : tokens;
-  lines.forEach(inheritForeground);
+  for (const line of lines) inheritForeground(line, theme);
   return lines;
 };
 
@@ -107,6 +114,7 @@ export type HighlightedLines = {
   code: string;
   lang: Lang | null;
   prefix: string;
+  theme: Theme;
   /** The code's lines, split at "\n". */
   lines: string[];
   /** One token array per line, or null to render the lines plain. */
@@ -125,13 +133,14 @@ export class LineHighlighter {
   #current: HighlightedLines | null = null;
   #live: LiveTokenizer | null = null;
 
-  update(code: string, lang: Lang | null, prefix = ""): HighlightedLines {
+  update(code: string, lang: Lang | null, prefix = "", theme: Theme = "dark"): HighlightedLines {
     const prev = this.#current;
     if (
       prev &&
       prev.code === code &&
       prev.lang === lang &&
-      prev.prefix === prefix
+      prev.prefix === prefix &&
+      prev.theme === theme
     ) {
       return prev;
     }
@@ -140,13 +149,14 @@ export class LineHighlighter {
       prev.code !== "" &&
       prev.lang === lang &&
       prev.prefix === prefix &&
+      prev.theme === theme &&
       code.startsWith(prev.code) &&
       (prev.tokens !== null) === canHighlight(code, lang) &&
       // The live tokenizer breaks lines at a lone \r too; split doesn't.
       !code.includes("\r");
     this.#current = appended
       ? this.#append(prev, code)
-      : this.#reset(code, lang, prefix);
+      : this.#reset(code, lang, prefix, theme);
     return this.#current;
   }
 
@@ -156,19 +166,20 @@ export class LineHighlighter {
     this.#live = null;
   }
 
-  #reset(code: string, lang: Lang | null, prefix: string): HighlightedLines {
+  #reset(code: string, lang: Lang | null, prefix: string, theme: Theme): HighlightedLines {
     this.dispose();
     return {
       code,
       lang,
       prefix,
+      theme,
       lines: code.split("\n"),
-      tokens: highlight(code, lang, prefix),
+      tokens: highlight(code, lang, prefix, theme),
     };
   }
 
   #append(prev: HighlightedLines, code: string): HighlightedLines {
-    const { lang, prefix } = prev;
+    const { lang, prefix, theme } = prev;
     // The last line may have grown; every line before it is as it was.
     const keep = prev.lines.length - 1;
     const tailStart = prev.code.length - prev.lines[keep]!.length;
@@ -176,12 +187,12 @@ export class LineHighlighter {
       .slice(0, keep)
       .concat(detach(code.slice(tailStart)).split("\n"));
     if (!prev.tokens || !lang)
-      return { code, lang, prefix, lines, tokens: null };
+      return { code, lang, prefix, theme, lines, tokens: null };
 
     const tokens = prev.tokens.slice(0, keep);
     const offset = prefix ? 1 : 0;
     const lineTokens = (i: number) =>
-      inheritForeground(this.#live!.getLineTokens(i + offset).tokens);
+      inheritForeground(this.#live!.getLineTokens(i + offset).tokens, theme);
     if (this.#live) {
       const last = this.#live.lineCount - 1;
       const end = { line: last, character: this.#live.getLineLength(last) };
@@ -203,7 +214,7 @@ export class LineHighlighter {
       // once, and keeps the old arrays of lines that came out the same.
       this.#live = new LiveTokenizer({
         lang,
-        ...OPTIONS,
+        ...options(theme),
         code: withPrefix(code, prefix),
       });
       for (let i = 0; i < keep; i++) {
@@ -212,7 +223,7 @@ export class LineHighlighter {
       }
     }
     for (let i = keep; i < lines.length; i++) tokens[i] = lineTokens(i);
-    return { code, lang, prefix, lines, tokens };
+    return { code, lang, prefix, theme, lines, tokens };
   }
 }
 
