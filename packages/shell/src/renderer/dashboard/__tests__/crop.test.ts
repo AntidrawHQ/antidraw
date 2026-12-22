@@ -70,17 +70,18 @@ it("shows the frames with a margin, in the tile's shape, about their middle", ()
 });
 
 // A capture as read, 160 pixels wide, of a canvas `width` × `height` CSS pixels: its grey, and white where `rects`
-// (in CSS pixels) are.
+// (in CSS pixels) are, or the grey a rect gives.
 const READ = 160;
-type Rect = [x: number, y: number, width: number, height: number];
+type Rect = [x: number, y: number, width: number, height: number, grey?: number];
 const capture = (width: number, height: number, rects: Rect[], grey = 40) => {
   const css = READ / width;
   const h = Math.round(height * css);
   const data = new Uint8ClampedArray(READ * h * 4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < READ; x++) {
-      const on = rects.some(([rx, ry, rw, rh]) => x >= rx * css && x < (rx + rw) * css && y >= ry * css && y < (ry + rh) * css);
-      data.set(on ? [255, 255, 255, 255] : [grey, grey, grey, 255], (y * READ + x) * 4);
+      const on = rects.find(([rx, ry, rw, rh]) => x >= rx * css && x < (rx + rw) * css && y >= ry * css && y < (ry + rh) * css);
+      const c = on ? (on[4] ?? 255) : grey;
+      data.set([c, c, c, 255], (y * READ + x) * 4);
     }
   return { data, h, css };
 };
@@ -159,8 +160,29 @@ it("finds a white frame that covers most of the canvas, in both themes", () => {
   `);
 });
 
+it("finds a frame that's the other theme's canvas grey, and covers more than the canvas does", () => {
+  const frame = (grey: number): Rect[] => [[40, 60, 560, 400, grey]];
+  const white = found(640, 500, frame(255), 40);
+  expect({ dark: found(640, 500, frame(250), 40), light: found(640, 500, frame(40), 250) }).toEqual({ dark: white, light: white });
+});
+
+it("finds a frame a little darker than the dark canvas", () => {
+  const frame = (grey: number): Rect[] => [[200, 150, 240, 200, grey]];
+  expect(found(640, 500, frame(34), 40)).toEqual(found(640, 500, frame(255), 40));
+});
+
+// The JPEG spreads the blue of the tools and of the minimap's selected frame past them, 4 to 6 off the light canvas.
+it("doesn't take the colour that spreads from a control for a frame", () => {
+  const [width, height] = [1731, 1364];
+  const spread: Rect[] = [
+    [75, 20, 40, 60, 245],
+    [width - 250, height - 120, 35, 80, 245],
+  ];
+  expect(found(width, height, spread, 250)).toBeNull();
+});
+
 it("reads the canvas's grey, for the tile around a capture from the other theme", () => {
-  const greys = [40, 250].map((grey) => greyOf(capture(640, 500, [[200, 150, 240, 200]], grey).data));
+  const greys = [40, 250].map((grey) => greyOf(capture(640, 500, [[200, 150, 240, 200]], grey).data, READ));
   expect(greys).toEqual([
     [40, 40, 40],
     [250, 250, 250],

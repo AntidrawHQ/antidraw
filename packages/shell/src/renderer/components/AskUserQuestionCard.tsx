@@ -106,7 +106,8 @@ const BOX = "relative flex flex-col gap-0.5 rounded-md border border-(--ad-hair-
 const CHIP = "shrink-0 rounded-sm bg-(--ad-w-06) px-1.5 py-px text-[11px] text-(--ad-text-4)";
 
 // The beam's colour. Grey all but disappears on Antidraw Light's white cards,
-// so there it's the app's blue, as strong against its card as dark's is.
+// so there it's blue: 2:1 on its card at its strongest, about 1.5:1 at its
+// weakest, as the package draws one side of it fainter.
 const BEAM = {
   dark: { colorVariant: "mono", brightness: 1.6, hue: "19deg" },
   light: { colorVariant: "ocean", brightness: 0.5, hue: "-15deg" },

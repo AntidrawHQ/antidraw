@@ -17,8 +17,9 @@ export type Box = { x: number; y: number; width: number; height: number };
 // The capture is read at this width: enough to find the frames, and it averages the JPEG's noise away.
 const READ_WIDTH = 160;
 // How far from the canvas's grey, per channel, counts as something on it. On
-// Antidraw Light's canvas (#FAFAFA) a white frame is only 5 away.
-const THRESHOLD = 7;
+// Antidraw Light's canvas (#FAFAFA) a white frame is only 5 away; on the dark
+// one (#282828) a #222222 frame is 6.
+const THRESHOLD = 5;
 const LIGHT_THRESHOLD = 3;
 // The canvas's grey in each theme (theme.css --ad-canvas).
 const CANVASES = [40, 250];
@@ -89,34 +90,42 @@ export const canvasWidthOf = async (source: Blob | string) => {
 // the tools top left (React Flow's 15px panel margin, three 32px tools), the panel toggle top right
 // (right-4 top-4 size-8), the minimap bottom right (180×120, at the panel margin).
 const SHADOW = 20;
+// And in the pixels read, one of the JPEG's 16px colour blocks: a control's blue spreads that far past it.
+const BLEED = (16 * READ_WIDTH) / CAPTURE_WIDTH;
 const TOOLS = { right: 15 + 40 + SHADOW, bottom: 15 + 108 + SHADOW };
 const TOGGLE = { left: 16 + 32 + SHADOW, bottom: 16 + 32 + SHADOW };
 const MINIMAP = { left: 15 + 180 + SHADOW, top: 15 + 120 + SHADOW };
 
 /**
- * The canvas's grey in a capture's pixels: the theme's canvas there's most of, as a large white frame can cover more
- * than the canvas does. With neither there, the colour there's most of.
+ * The canvas's grey in a capture's pixels, `w` wide: the theme's canvas there's most of along the capture's edge. Not
+ * in all of it: a frame can cover more than the canvas does, and be the other theme's grey. With neither at the edge,
+ * the colour there's most of.
  */
-export const greyOf = (data: Uint8ClampedArray): [number, number, number] => {
-  const [dark, light] = CANVASES.map((canvas) => {
-    let n = 0;
-    for (let i = 0; i < data.length; i += 4)
-      if ([0, 1, 2].every((c) => Math.abs(data[i + c]! - canvas) <= 1)) n++;
-    return n;
-  });
-  // A few pixels of it are a frame's own.
-  if (Math.max(dark!, light!) > data.length / 4 / 50) {
-    const canvas = CANVASES[dark! >= light! ? 0 : 1]!;
-    return [canvas, canvas, canvas];
-  }
+export const greyOf = (data: Uint8ClampedArray, w: number): [number, number, number] => {
+  const h = data.length / 4 / w;
+  const near = CANVASES.map(() => 0);
   const counts = new Map<number, number>();
   let grey = 0;
   let most = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const key = (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
-    const n = (counts.get(key) ?? 0) + 1;
-    counts.set(key, n);
-    if (n > most) [grey, most] = [key, n];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1)
+        CANVASES.forEach((canvas, c) => {
+          if (Math.max(Math.abs(r - canvas), Math.abs(g - canvas), Math.abs(b - canvas)) <= 1) near[c]!++;
+        });
+      const key = (r << 16) | (g << 8) | b;
+      const n = (counts.get(key) ?? 0) + 1;
+      counts.set(key, n);
+      if (n > most) [grey, most] = [key, n];
+    }
+  }
+  const [dark, light] = near as [number, number];
+  // A few pixels of it are a frame's own.
+  if (Math.max(dark, light) > (2 * (w + h)) / 50) {
+    const canvas = CANVASES[dark >= light ? 0 : 1]!;
+    return [canvas, canvas, canvas];
   }
   return [grey >> 16, (grey >> 8) & 255, grey & 255];
 };
@@ -126,15 +135,15 @@ export const greyOf = (data: Uint8ClampedArray): [number, number, number] => {
  * isn't the canvas's grey, outside its controls. Null: nothing on its canvas.
  */
 export const framesIn = (data: Uint8ClampedArray, w: number, h: number, canvasWidth: number): Box | null => {
-  const [r, g, b] = greyOf(data);
+  const [r, g, b] = greyOf(data, w);
   const threshold = Math.min(r, g, b) > 240 ? LIGHT_THRESHOLD : THRESHOLD;
 
   // A CSS pixel, in the pixels read.
   const css = w / canvasWidth;
   const control = (x: number, y: number) =>
-    (x < TOOLS.right * css && y < TOOLS.bottom * css) ||
-    (x > w - TOGGLE.left * css && y < TOGGLE.bottom * css) ||
-    (x > w - MINIMAP.left * css && y > h - MINIMAP.top * css);
+    (x < TOOLS.right * css + BLEED && y < TOOLS.bottom * css + BLEED) ||
+    (x > w - TOGGLE.left * css - BLEED && y < TOGGLE.bottom * css + BLEED) ||
+    (x > w - MINIMAP.left * css - BLEED && y > h - MINIMAP.top * css - BLEED);
 
   let [left, top, right, bottom] = [w, h, -1, -1];
   for (let y = 0; y < h; y++) {
@@ -166,7 +175,7 @@ const read = async (source: Blob | string): Promise<Capture> => {
   context.drawImage(image, 0, 0, w, h);
   if ("close" in image) image.close();
   const { data } = context.getImageData(0, 0, w, h);
-  return { ratio, frames: framesIn(data, w, h, canvasWidth), grey: `rgb(${greyOf(data).join(" ")})` };
+  return { ratio, frames: framesIn(data, w, h, canvasWidth), grey: `rgb(${greyOf(data, w).join(" ")})` };
 };
 
 /**

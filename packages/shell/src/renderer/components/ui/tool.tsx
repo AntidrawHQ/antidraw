@@ -160,6 +160,16 @@ const EDIT_DIFF_STYLE = {
   whiteSpace: "normal",
 } as React.CSSProperties;
 
+// The lines' tints on Antidraw Light: GitHub's plain red and green. The
+// high-contrast theme's own are darker, and its comments fade into them.
+const EDIT_DIFF_STYLE_LIGHT = {
+  ...EDIT_DIFF_STYLE,
+  "--diffs-bg-addition-override": "#28a745",
+  "--diffs-bg-deletion-override": "#d73a49",
+  "--diffs-bg-addition-emphasis-override": "rgb(40 167 69 / .15)",
+  "--diffs-bg-deletion-emphasis-override": "rgb(215 58 73 / .15)",
+} as React.CSSProperties;
+
 // The strings are snippets, so a missing final newline isn't worth the diff's
 // "No newline at end of file" row.
 const asFile = (s: string) => (s === "" || s.endsWith("\n") ? s : `${s}\n`);
@@ -190,7 +200,7 @@ const EditDiff = ({
       oldFile={oldFile}
       newFile={newFile}
       options={theme === "light" ? EDIT_DIFF_OPTIONS_LIGHT : EDIT_DIFF_OPTIONS}
-      style={EDIT_DIFF_STYLE}
+      style={theme === "light" ? EDIT_DIFF_STYLE_LIGHT : EDIT_DIFF_STYLE}
     />
   );
 };
