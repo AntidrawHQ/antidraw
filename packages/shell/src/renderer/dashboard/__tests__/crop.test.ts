@@ -166,6 +166,14 @@ it("finds a frame that's the other theme's canvas grey, and covers more than the
   expect({ dark: found(640, 500, frame(250), 40), light: found(640, 500, frame(40), 250) }).toEqual({ dark: white, light: white });
 });
 
+it("reads the canvas's grey from a narrow gap between two frames that cover the rest", () => {
+  const frames: Rect[] = [
+    [0, 0, 835, 1364],
+    [896, 0, 835, 1364],
+  ];
+  expect(greyOf(capture(1731, 1364, frames, 40).data, READ)).toEqual([40, 40, 40]);
+});
+
 it("finds a frame a little darker than the dark canvas", () => {
   const frame = (grey: number): Rect[] => [[200, 150, 240, 200, grey]];
   expect(found(640, 500, frame(34), 40)).toEqual(found(640, 500, frame(255), 40));
@@ -177,6 +185,7 @@ it("doesn't take the colour that spreads from a control for a frame", () => {
   const spread: Rect[] = [
     [75, 20, 40, 60, 245],
     [width - 250, height - 120, 35, 80, 245],
+    [width - 150, height - 190, 80, 35, 245],
   ];
   expect(found(width, height, spread, 250)).toBeNull();
 });

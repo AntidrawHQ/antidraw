@@ -122,8 +122,8 @@ export const greyOf = (data: Uint8ClampedArray, w: number): [number, number, num
     }
   }
   const [dark, light] = near as [number, number];
-  // A few pixels of it are a frame's own.
-  if (Math.max(dark, light) > (2 * (w + h)) / 50) {
+  // A few pixels of it are a frame's own. A gap between two frames meets the edge in only two short runs.
+  if (Math.max(dark, light) > (2 * (w + h)) / 100) {
     const canvas = CANVASES[dark >= light ? 0 : 1]!;
     return [canvas, canvas, canvas];
   }
