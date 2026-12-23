@@ -133,7 +133,8 @@ const ShellCommand = ({ command }: { command: string }) => {
   );
 };
 
-// Houston on dark, GitHub's on Antidraw Light, as lib/highlight colours code.
+// Houston on dark, GitHub's high-contrast one on Antidraw Light, as
+// lib/highlight colours code: its plain one is 3:1 on the lines' tints.
 const EDIT_DIFF_OPTIONS = {
   theme: "houston",
   diffStyle: "unified",
@@ -149,7 +150,7 @@ const EDIT_DIFF_OPTIONS = {
   // with the chat's instead.
   unsafeCSS: `pre { --diffs-bg: var(--ad-chrome) !important; } :host, pre, code, [data-file], [data-code] { background: transparent !important; }`,
 } as const;
-const EDIT_DIFF_OPTIONS_LIGHT = { ...EDIT_DIFF_OPTIONS, theme: "github-light" } as const;
+const EDIT_DIFF_OPTIONS_LIGHT = { ...EDIT_DIFF_OPTIONS, theme: "github-light-high-contrast" } as const;
 
 // The same type as the rest of the body.
 const EDIT_DIFF_STYLE = {
@@ -157,6 +158,16 @@ const EDIT_DIFF_STYLE = {
   "--diffs-font-size": "11px",
   "--diffs-line-height": "1.6",
   whiteSpace: "normal",
+} as React.CSSProperties;
+
+// The lines' tints on Antidraw Light: GitHub's plain red and green. The
+// high-contrast theme's own are darker, and its comments fade into them.
+const EDIT_DIFF_STYLE_LIGHT = {
+  ...EDIT_DIFF_STYLE,
+  "--diffs-bg-addition-override": "#28a745",
+  "--diffs-bg-deletion-override": "#d73a49",
+  "--diffs-bg-addition-emphasis-override": "rgb(40 167 69 / .15)",
+  "--diffs-bg-deletion-emphasis-override": "rgb(215 58 73 / .15)",
 } as React.CSSProperties;
 
 // The strings are snippets, so a missing final newline isn't worth the diff's
@@ -189,7 +200,7 @@ const EditDiff = ({
       oldFile={oldFile}
       newFile={newFile}
       options={theme === "light" ? EDIT_DIFF_OPTIONS_LIGHT : EDIT_DIFF_OPTIONS}
-      style={EDIT_DIFF_STYLE}
+      style={theme === "light" ? EDIT_DIFF_STYLE_LIGHT : EDIT_DIFF_STYLE}
     />
   );
 };

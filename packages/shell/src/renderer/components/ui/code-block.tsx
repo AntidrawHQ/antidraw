@@ -39,7 +39,7 @@ function CodeBlockCode({
   ...props
 }: CodeBlockCodeProps) {
   const appTheme = useTheme()
-  const theme = themeProp ?? (appTheme === "light" ? "github-light" : "houston")
+  const theme = themeProp ?? (appTheme === "light" ? "github-light-high-contrast" : "houston")
   const [highlightedHtml, setHighlightedHtml] = useState<string | null>(null)
 
   useEffect(() => {

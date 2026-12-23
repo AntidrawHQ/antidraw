@@ -5,7 +5,7 @@ import {
   type Lang,
   type ThemedToken,
 } from "@pierre/highlights";
-import githubLight from "@pierre/highlights/themes/github-light";
+import githubLight from "@pierre/highlights/themes/github-light-high-contrast";
 import houston from "@pierre/highlights/themes/houston";
 import type { Theme } from "./theme";
 

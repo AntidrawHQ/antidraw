@@ -105,23 +105,32 @@ const deniedAs = (errorText = ""): Phase => {
 const BOX = "relative flex flex-col gap-0.5 rounded-md border border-(--ad-hair-05) p-1.5 outline-none";
 const CHIP = "shrink-0 rounded-sm bg-(--ad-w-06) px-1.5 py-px text-[11px] text-(--ad-text-4)";
 
+// The beam's colour. Grey all but disappears on Antidraw Light's white cards,
+// so there it's blue: 2:1 on its card at its strongest, about 1.5:1 at its
+// weakest, as the package draws one side of it fainter.
+const BEAM = {
+  dark: { colorVariant: "mono", brightness: 1.6, hue: "19deg" },
+  light: { colorVariant: "ocean", brightness: 0.5, hue: "-15deg" },
+} as const;
+
 // Also the canvas comments' list (comments/CommentFlow), at its own radius.
 export const Beam = ({ active, radius = 6, children }: { active: boolean; radius?: number; children: ReactNode }) => {
   const theme = useTheme();
+  const { colorVariant, brightness, hue } = BEAM[theme];
   return (
     <BorderBeam
       size="sm"
-      colorVariant="mono"
+      colorVariant={colorVariant}
       theme={theme}
       borderRadius={radius}
       duration={3}
       strength={1}
       glowSize={0.7}
-      brightness={1.6}
+      brightness={brightness}
       saturation={3}
       hueRange={10}
       active={active}
-      style={{ "--beam-hue-base": "19deg" } as CSSProperties}
+      style={{ "--beam-hue-base": hue } as CSSProperties}
     >
       {children}
     </BorderBeam>
