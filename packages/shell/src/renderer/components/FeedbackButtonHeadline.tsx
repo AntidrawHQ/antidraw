@@ -17,7 +17,7 @@ import type { FeedbackProps } from "./feedback/use-feedback";
 const FIELD =
   "rounded-[10px] bg-(--ad-w-05) px-3 ring-1 ring-(--ad-hair-15) ring-inset transition-shadow light:bg-[#F5F5F5] light:ring-transparent";
 
-/** Leads with a question, set like the Publish panel. Send is the one button; X is the quiet way. */
+/** A hello, then the ask, set like the Publish panel. Send is the one button; X is the quiet way. */
 export function FeedbackButtonHeadline(props: FeedbackProps) {
   const feedback = useFeedback(props);
 
@@ -27,12 +27,17 @@ export function FeedbackButtonHeadline(props: FeedbackProps) {
       {/* The same size as the text under it: weight and color set it apart. */}
       <h2 className="text-[13px] leading-[1.6] font-medium text-(--ad-text-strong)">
         Hey, Akash here.
-        <br />
-        What should I fix / add next?
       </h2>
       <p className="mt-1 text-[13px] leading-[1.6] text-pretty text-(--ad-text-4)">
-        Thank you for using Antidraw, it means a lot to me. Tell me what’s broken, what you wish it
-        did, or anything else you’d like me to know.
+        Thank you for using Antidraw. I want to make it the best place to do real-world design and
+        prototyping using agents. I know we’re a long way from there, but we’ll get there, and I’ll
+        need your help.
+      </p>
+      <p className="mt-3 text-[13px] leading-[1.6] font-medium text-(--ad-text-strong)">
+        What should I fix / add next?
+      </p>
+      <p className="mt-1 text-[13px] leading-[1.6] text-pretty text-(--ad-text-4)">
+        Tell me what’s broken, what you wish it did, or anything else you’d like me to know.
       </p>
 
       {feedback.status === "sent" ? (
