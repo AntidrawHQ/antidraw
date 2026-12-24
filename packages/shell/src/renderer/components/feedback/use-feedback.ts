@@ -5,7 +5,7 @@ export const X_HANDLE = "buriedstupidity";
 export const X_URL = `https://x.com/${X_HANDLE}`;
 
 export const FOCUS =
-  "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 light:focus-visible:outline-(--ad-focus)";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 light:focus-visible:outline-(--ad-focus)";
 
 export interface FeedbackProps {
   /**
