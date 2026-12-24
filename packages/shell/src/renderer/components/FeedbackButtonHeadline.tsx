@@ -31,7 +31,8 @@ export function FeedbackButtonHeadline(props: FeedbackProps) {
         What should I fix / add next?
       </h2>
       <p className="mt-1 text-[13px] leading-[1.6] text-pretty text-(--ad-text-4)">
-        Tell me what’s broken, what you wish it did, or anything else you’d like me to know.
+        Thank you for using Antidraw, it means a lot to me. Tell me what’s broken, what you wish it
+        did, or anything else you’d like me to know.
       </p>
 
       {feedback.status === "sent" ? (
