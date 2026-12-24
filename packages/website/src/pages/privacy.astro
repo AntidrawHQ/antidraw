@@ -5,7 +5,7 @@ import Legal from "@/layouts/Legal.astro"
 <Legal
   title="Privacy Policy"
   description="What Antidraw collects when you use the app, sign in with Google and publish, and what we do with it."
-  updated="November 4, 2026"
+  updated="December 25, 2026"
 >
   <p>
     This policy covers Antidraw: the desktop app, this website at antidraw.com, the Antidraw account you create by signing in
@@ -35,6 +35,13 @@ import Legal from "@/layouts/Legal.astro"
     you're signed into, that account's organization, subscription type and API provider, plus the app version and your
     operating system. <strong>It never includes your messages, code or files.</strong> We use these events to understand how
     many people use Antidraw and how much they use it.
+  </p>
+  <p>
+    <strong>Feedback.</strong> When you send us a message from the app's Feedback panel, we receive what you wrote, your email
+    address if you add one for a reply, the app version and your operating system. It's sent to PostHog and linked to your
+    installation of the app, which may already be linked to the email address of your Claude account through the usage events
+    above. We use it to improve Antidraw and to reply to you. Nothing is sent until you press Send, and we don't attach your
+    workspaces, chats, code or files.
   </p>
   <p>
     <strong>Updates.</strong> The app checks GitHub for new releases and downloads updates from there, so GitHub sees your IP
@@ -97,7 +104,7 @@ import Legal from "@/layouts/Legal.astro"
   <ul>
     <li><strong>Cloudflare</strong>: hosts the website, the API, our database and published sites, and provides website analytics.</li>
     <li><strong>Google</strong>: provides sign-in.</li>
-    <li><strong>PostHog</strong> (US): stores the desktop app's usage events.</li>
+    <li><strong>PostHog</strong> (US): stores the desktop app's usage events and the feedback you send from it.</li>
     <li><strong>GitHub</strong>: hosts app downloads and updates.</li>
   </ul>
   <p>
@@ -110,6 +117,7 @@ import Legal from "@/layouts/Legal.astro"
     <li>Account and session information: for as long as your account exists.</li>
     <li>Published sites, their files and their source: until you ask us to remove them or delete your account.</li>
     <li>Usage events: for as long as they are useful for understanding usage, and at most as long as PostHog keeps them.</li>
+    <li>Feedback: for as long as it's useful for improving Antidraw and replying to you, or until you ask us to delete it.</li>
   </ul>
   <p>
     When you delete your account, we delete your account and session records, your published sites, their files and their
