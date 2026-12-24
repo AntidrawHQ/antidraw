@@ -33,6 +33,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // doesn't know.
   track: (event: string, properties?: Record<string, unknown>) =>
     ipcRenderer.send("analytics:track", event, properties),
+  // What was written in the Feedback panel. Rejects when it didn't send.
+  sendFeedback: (message: string, email?: string): Promise<void> =>
+    ipcRenderer.invoke("feedback:send", message, email),
   // For agents outside the app (main/mcp): the main window's canvas as it
   // is now, and their asks of it.
   mirrorCanvas: (state: unknown) => ipcRenderer.send("canvas:mirror", state),

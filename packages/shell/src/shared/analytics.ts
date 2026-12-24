@@ -1,6 +1,8 @@
 // Product analytics, content-free: event names, and properties that are
 // counts, enums, ids and durations. Never a prompt, a comment's text, a
-// workspace's or component's name, or a file path.
+// workspace's or component's name, or a file path. The exception is
+// feedback_sent, what someone wrote to us in the Feedback panel
+// (sendFeedback in main/lib/posthog.ts).
 
 // What a renderer may report (preload's `track`). Main checks each event
 // against this list; main's own events need no list.

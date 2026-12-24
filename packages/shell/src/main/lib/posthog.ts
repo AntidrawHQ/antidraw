@@ -123,6 +123,32 @@ export const track = (
   }
 };
 
+/**
+ * Sends what someone wrote in the Feedback panel, with the email they left
+ * for a reply, if any. The one event with content, and only what they typed
+ * there to send. Posted to the capture API rather than through the client,
+ * which swallows a failed send: this throws, so the panel can say it didn't
+ * send and keep the message. Also throws where analytics is off (development).
+ */
+export const sendFeedback = async (message: string, email?: string): Promise<void> => {
+  if (!isEnabled()) {
+    throw new Error("Feedback isn't sent from development. Set ANTIDRAW_ANALYTICS=1 to send it.");
+  }
+  const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      api_key: POSTHOG_KEY,
+      event: "feedback_sent",
+      distinct_id: getIdentity().installId,
+      timestamp: new Date().toISOString(),
+      properties: { ...appProperties(), message, ...(email && { reply_email: email }) },
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`PostHog answered ${response.status}`);
+};
+
 // Joins this install to the first account's person, once. A later account
 // (a switch on the same machine) is not aliased: the install id already
 // belongs to the first person, so a second alias would pull the new account

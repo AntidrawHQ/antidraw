@@ -26,7 +26,7 @@ import {
 import { installNodeShim } from "./lib/node-shim";
 import { installThemeIpc, windowBackground } from "./lib/theme";
 import { runMigrations } from "./db/migrate";
-import { isNewInstall, shutdownPostHog, track } from "./lib/posthog";
+import { isNewInstall, sendFeedback, shutdownPostHog, track } from "./lib/posthog";
 import { isRendererEvent, toAnalyticsProperties } from "@/shared/analytics";
 import { listWorkspaces } from "./api/services/workspace.service";
 import { setGlobalPreference } from "./api/services/preference.service";
@@ -230,6 +230,13 @@ app.whenReady().then(async () => {
     if (event.sender !== mainWindow?.webContents && !previewWindows.has(event.sender)) return;
     if (!isRendererEvent(name)) return;
     track(name, toAnalyticsProperties(properties));
+  });
+
+  // The Feedback panel's message. Rejects when it didn't send.
+  ipcMain.handle("feedback:send", async (event, message: unknown, email: unknown) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error("Not the main window");
+    if (typeof message !== "string" || !message.trim()) throw new Error("No message");
+    await sendFeedback(message, typeof email === "string" ? email : undefined);
   });
 
   ipcMain.handle("open-preview-window", (_event, url: string, workspaceId?: unknown) => {

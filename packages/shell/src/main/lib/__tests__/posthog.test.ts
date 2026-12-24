@@ -115,3 +115,38 @@ describe("trackAgentError", () => {
     expect(event.properties.error_code).toBe("authentication_failed");
   });
 });
+
+describe("sendFeedback", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    fetchMock.mockReset().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const sent = () => JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+
+  it("sends the message and the reply email under the install id", async () => {
+    const { sendFeedback } = await load();
+    await sendFeedback("More frames", "ada@example.com");
+    expect(sent()).toMatchObject({
+      event: "feedback_sent",
+      distinct_id: installId(),
+      properties: { message: "More frames", reply_email: "ada@example.com", app_version: "9.9.9-test" },
+    });
+  });
+
+  it("leaves the email out when there is none", async () => {
+    const { sendFeedback } = await load();
+    await sendFeedback("Hi");
+    expect(sent().properties).not.toHaveProperty("reply_email");
+  });
+
+  it("rejects when PostHog can't be reached or refuses it", async () => {
+    const { sendFeedback } = await load();
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(sendFeedback("Hi")).rejects.toThrow("offline");
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await expect(sendFeedback("Hi")).rejects.toThrow("503");
+  });
+});

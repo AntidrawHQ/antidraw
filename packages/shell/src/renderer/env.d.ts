@@ -12,6 +12,7 @@ declare global {
       captureThumbnail: (workspaceId: string, rect: { x: number; y: number; width: number; height: number }) => Promise<void>;
       /** A content-free analytics event; see renderer/lib/analytics.ts. */
       track: (event: string, properties?: Record<string, unknown>) => void;
+      sendFeedback: (message: string, email?: string) => Promise<void>;
       /** In the main window: its canvas as it is now, for agents outside the app (main/mcp). */
       mirrorCanvas: (state: import("@/shared/canvas-mirror").CanvasMirror) => void;
       /** In the main window: an outside agent's open_workspace. */
