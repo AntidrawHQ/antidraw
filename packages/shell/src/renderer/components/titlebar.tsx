@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { FeedbackButtonHeadline } from "@/renderer/components/FeedbackButtonHeadline";
 import { McpSetup } from "@/renderer/components/McpSetup";
 import { PublishButton } from "@/renderer/components/PublishButton";
 import { ThemeMenu } from "@/renderer/components/ThemeMenu";
@@ -16,6 +17,9 @@ import { setTitlebarSlot } from "@/renderer/published/titlebar-slot";
 export const TITLEBAR_HEIGHT = 46;
 
 const NO_DRAG = { WebkitAppRegion: "no-drag" } as CSSProperties;
+
+// To PostHog, through main. Rejects when it didn't send, which the panel shows.
+const sendFeedback = (message: string, email?: string) => window.electronAPI.sendFeedback(message, email);
 
 // One of the window's tabs. Not a <button>: the workspace's holds its close
 // button. Its label is medium, as the rest of the bar's text is (the MCP
@@ -157,6 +161,7 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
             closed: a publish under way keeps its place. */}
         {lastWorkspace && (
           <div className={cn("flex items-center gap-2", (dashboardShown || !activeWorkspace) && "hidden")}>
+            <FeedbackButtonHeadline onSend={sendFeedback} />
             <McpSetup />
             <PublishButton
               workspaceId={lastWorkspace.id}

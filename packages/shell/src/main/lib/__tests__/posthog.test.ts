@@ -6,12 +6,14 @@ import type { Query } from "@anthropic-ai/claude-agent-sdk";
 
 // A packaged app, so analytics is on, with its userData in a temp dir.
 let userData = "";
+const netFetch = vi.hoisted(() => vi.fn<typeof fetch>());
 vi.mock("electron", () => ({
   app: {
     isPackaged: true,
     getVersion: () => "9.9.9-test",
     getPath: () => userData,
   },
+  net: { fetch: netFetch },
 }));
 
 const capture = vi.fn();
@@ -113,5 +115,37 @@ describe("trackAgentError", () => {
     expect(event.event).toBe("agent_error");
     expect(event.distinctId).toBe(installId());
     expect(event.properties.error_code).toBe("authentication_failed");
+  });
+});
+
+describe("sendFeedback", () => {
+  beforeEach(() => {
+    netFetch.mockReset().mockResolvedValue(new Response("{}"));
+  });
+
+  const sent = () => JSON.parse(String(netFetch.mock.calls[0]?.[1]?.body));
+
+  it("sends the message and the reply email under the install id", async () => {
+    const { sendFeedback } = await load();
+    await sendFeedback("More frames", "ada@example.com");
+    expect(sent()).toMatchObject({
+      event: "feedback_sent",
+      distinct_id: installId(),
+      properties: { message: "More frames", reply_email: "ada@example.com", app_version: "9.9.9-test", $geoip_disable: true },
+    });
+  });
+
+  it("leaves the email out when there is none", async () => {
+    const { sendFeedback } = await load();
+    await sendFeedback("Hi");
+    expect(sent().properties).not.toHaveProperty("reply_email");
+  });
+
+  it("rejects when PostHog can't be reached or refuses it", async () => {
+    const { sendFeedback } = await load();
+    netFetch.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(sendFeedback("Hi")).rejects.toThrow("offline");
+    netFetch.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await expect(sendFeedback("Hi")).rejects.toThrow("503");
   });
 });
