@@ -103,3 +103,68 @@ it("closes on Escape or a press outside, and keeps the draft", async () => {
   });
   expect(panel()).toBeNull();
 });
+
+it("keeps the focus in the panel when Send is what sent it", async () => {
+  let reject = (_: Error) => {};
+  onSend.mockReturnValueOnce(new Promise<void>((_, no) => (reject = no)));
+  await click(trigger());
+  await type(field(), "Hi");
+  send().focus();
+  await click(send());
+  expect(send().textContent).toBe("Sending…");
+  expect(document.activeElement).toBe(field());
+  await act(async () => reject(new Error("offline")));
+  expect(document.activeElement).toBe(field());
+  await press(field(), { key: "Escape" });
+  expect(panel()).toBeNull();
+});
+
+it("moves the focus to the panel once sent, as soon as the field is gone", async () => {
+  await click(trigger());
+  await type(field(), "Hi");
+  await act(async () => send().click());
+  expect(document.activeElement).toBe(panel());
+});
+
+it("leaves the focus alone if it left the panel while sending", async () => {
+  let resolve = () => {};
+  onSend.mockReturnValueOnce(new Promise<void>((yes) => (resolve = yes)));
+  const find = document.body.appendChild(document.createElement("input"));
+  await click(trigger());
+  await type(field(), "Hi");
+  await click(send());
+  find.focus();
+  await act(async () => resolve());
+  await settle();
+  expect(host.querySelector('[role="status"]')).not.toBeNull();
+  expect(document.activeElement).toBe(find);
+  find.remove();
+});
+
+it("closes on a press whose event is stopped, as React Flow's Shift+press on a frame is", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  node.addEventListener("pointerdown", (e) => e.stopPropagation());
+  await click(trigger());
+  await act(async () => {
+    node.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  });
+  expect(panel()).toBeNull();
+  node.remove();
+});
+
+it("closes on a press into a frame, but not when the app loses the focus", async () => {
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  await click(trigger());
+  await act(async () => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  await settle();
+  expect(panel()).not.toBeNull();
+  frame.focus();
+  await act(async () => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  await settle();
+  expect(panel()).toBeNull();
+  frame.remove();
+});

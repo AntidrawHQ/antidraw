@@ -6,12 +6,14 @@ import type { Query } from "@anthropic-ai/claude-agent-sdk";
 
 // A packaged app, so analytics is on, with its userData in a temp dir.
 let userData = "";
+const netFetch = vi.hoisted(() => vi.fn<typeof fetch>());
 vi.mock("electron", () => ({
   app: {
     isPackaged: true,
     getVersion: () => "9.9.9-test",
     getPath: () => userData,
   },
+  net: { fetch: netFetch },
 }));
 
 const capture = vi.fn();
@@ -117,14 +119,11 @@ describe("trackAgentError", () => {
 });
 
 describe("sendFeedback", () => {
-  const fetchMock = vi.fn<typeof fetch>();
   beforeEach(() => {
-    fetchMock.mockReset().mockResolvedValue(new Response("{}"));
-    vi.stubGlobal("fetch", fetchMock);
+    netFetch.mockReset().mockResolvedValue(new Response("{}"));
   });
-  afterEach(() => vi.unstubAllGlobals());
 
-  const sent = () => JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+  const sent = () => JSON.parse(String(netFetch.mock.calls[0]?.[1]?.body));
 
   it("sends the message and the reply email under the install id", async () => {
     const { sendFeedback } = await load();
@@ -132,7 +131,7 @@ describe("sendFeedback", () => {
     expect(sent()).toMatchObject({
       event: "feedback_sent",
       distinct_id: installId(),
-      properties: { message: "More frames", reply_email: "ada@example.com", app_version: "9.9.9-test" },
+      properties: { message: "More frames", reply_email: "ada@example.com", app_version: "9.9.9-test", $geoip_disable: true },
     });
   });
 
@@ -144,9 +143,9 @@ describe("sendFeedback", () => {
 
   it("rejects when PostHog can't be reached or refuses it", async () => {
     const { sendFeedback } = await load();
-    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    netFetch.mockRejectedValueOnce(new TypeError("offline"));
     await expect(sendFeedback("Hi")).rejects.toThrow("offline");
-    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    netFetch.mockResolvedValueOnce(new Response("", { status: 503 }));
     await expect(sendFeedback("Hi")).rejects.toThrow("503");
   });
 });
