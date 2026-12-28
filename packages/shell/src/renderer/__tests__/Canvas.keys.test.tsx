@@ -48,7 +48,7 @@ vi.mock("@/renderer/lib/thumbnail", () => ({ useCanvasThumbnail: () => () => {},
 vi.mock("@/renderer/components/CanvasToolbar", () => ({ CanvasToolbar: () => null }));
 vi.mock("@/renderer/design/EditBar", () => ({ EditBar: () => null }));
 vi.mock("@/renderer/design/use-design", () => ({ DesignSync: () => null }));
-vi.mock("@/renderer/lib/page-ops", () => ({ usePages: () => ({ data: [{ id: "p1", name: "Page 1" }], isPending: false }) }));
+vi.mock("@/renderer/lib/page-ops", async (original) => ({ ...(await original<object>()), usePages: () => ({ data: [{ id: "p1", name: "Page 1" }], isPending: false }) }));
 vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => {}, clearSelection: () => {} }));
 vi.mock("@/renderer/lib/analytics", () => ({ track: () => {} }));
 

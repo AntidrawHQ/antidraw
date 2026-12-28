@@ -1,8 +1,9 @@
-import { startTransition, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ContextMenu, DropdownMenu } from "radix-ui";
+import { startTransition, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { DropdownMenu } from "radix-ui";
 import type { WorkspaceWithThumbnail } from "@/main/api";
 import { cn } from "@/renderer/lib/utils";
-import { MENU, Svg, WorkspaceThumb, ic, menuItem } from "./kit";
+import { MENU, Svg, WorkspaceThumb, ic } from "./kit";
+import { ITEM, More, RightClickMenu, type Action } from "./RowMenu";
 
 // The workspaces on this Mac, as rows. A click selects one; a
 // double click or Enter opens it; a right click, or the row's ⋯, is its menu.
@@ -49,10 +50,6 @@ const date = (t: number) => {
 };
 
 /* ── Menus ────────────────────────────────────────────────────────────── */
-
-// A row of a Radix menu: lit by the pointer or the arrow keys alike.
-const ITEM = cn(menuItem, "cursor-default text-(--ad-text-hover) outline-none select-none data-[highlighted]:bg-(--ad-tab-on)");
-const DANGER = "text-(--ad-danger)";
 
 export const SortMenu = ({
   sort,
@@ -137,14 +134,6 @@ export const rowKeys = (e: KeyboardEvent<HTMLElement>) => {
   rows[Math.max(0, Math.min(to, rows.length - 1))]?.focus();
 };
 
-// A menu is drawn in a portal, but its events still come up through the row
-// it belongs to: a click in it isn't a click on the row.
-const NOT_THE_ROWS = {
-  onClick: (e: React.MouseEvent) => e.stopPropagation(),
-  onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
-  onContextMenu: (e: React.MouseEvent) => e.stopPropagation(),
-};
-
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_40px]";
 // The name carries the row: medium, a step brighter and larger than what's beside it.
 export const NAME = "truncate text-[14px] font-medium text-(--ad-text-hover)";
@@ -154,69 +143,11 @@ export const META = "truncate text-[13px] text-(--ad-tab-text) tabular-nums";
 export const THUMB = "h-[60px] w-[96px] shrink-0 rounded-[6px] ring-1 ring-(--ad-line)";
 export const HEADINGS = "sticky top-0 z-10 -mx-2 grid gap-4 bg-(--ad-chrome) px-2 pb-3 text-[12px] text-(--ad-text-muted)";
 
-type Action = { label: string; run: () => void; danger?: boolean };
-
 // What a workspace's menu holds, for either of the two it's in: the right click's and the ⋯'s.
 const actionsFor = (w: WorkspaceWithThumbnail, { onOpen, onDelete }: Pick<ItemProps, "onOpen" | "onDelete">): Action[] => [
   { label: "Open", run: () => onOpen(w) },
   ...(onDelete ? [{ label: "Delete", run: () => onDelete(w), danger: true }] : []),
 ];
-
-// A row's, or a card's, ⋯ and the menu under it. There with the pointer, the keys, or while it's the selected one.
-const More = ({ actions, stop, className }: { actions: Action[]; stop: boolean; className?: string }) => (
-  <DropdownMenu.Root>
-    <DropdownMenu.Trigger
-      aria-label="More"
-      tabIndex={stop ? 0 : -1}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-[6px] text-(--ad-text-muted) opacity-0 outline-none group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-selected:opacity-100 hover:bg-[#3D3D3D] hover:text-(--ad-text-hover) focus-visible:bg-[#3D3D3D] focus-visible:text-(--ad-text-hover) focus-visible:opacity-100 data-[state=open]:bg-[#3D3D3D] data-[state=open]:opacity-100 light:hover:bg-[#EBEBEB] light:focus-visible:bg-[#EBEBEB] light:data-[state=open]:bg-[#EBEBEB]",
-        className,
-      )}
-    >
-      <Svg size={15}>{ic.more}</Svg>
-    </DropdownMenu.Trigger>
-    <DropdownMenu.Portal>
-      <DropdownMenu.Content
-        align="end"
-        sideOffset={4}
-        collisionPadding={8}
-        className={cn("z-50 w-52 font-sans antialiased", MENU)}
-        {...NOT_THE_ROWS}
-      >
-        {actions.map((a) => (
-          <div key={a.label}>
-            {a.danger && <DropdownMenu.Separator className="my-1 h-px bg-[#373737] light:bg-[#EEEEEE]" />}
-            <DropdownMenu.Item onSelect={a.run} className={cn(ITEM, a.danger && DANGER)}>
-              {a.label}
-            </DropdownMenu.Item>
-          </div>
-        ))}
-      </DropdownMenu.Content>
-    </DropdownMenu.Portal>
-  </DropdownMenu.Root>
-);
-
-// Around a row or a card: the menu a right click on it opens.
-const RightClickMenu = ({ actions, children }: { actions: Action[]; children: ReactNode }) => (
-  <ContextMenu.Root>
-    <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-    <ContextMenu.Portal>
-      {/* Kept in the window: a right click can land at its edge. */}
-      <ContextMenu.Content collisionPadding={8} className={cn("z-50 w-52 font-sans antialiased", MENU)}>
-        {actions.map((a) => (
-          <div key={a.label}>
-            {a.danger && <ContextMenu.Separator className="my-1 h-px bg-[#373737] light:bg-[#EEEEEE]" />}
-            <ContextMenu.Item onSelect={a.run} className={cn(ITEM, a.danger && DANGER)}>
-              {a.label}
-            </ContextMenu.Item>
-          </div>
-        ))}
-      </ContextMenu.Content>
-    </ContextMenu.Portal>
-  </ContextMenu.Root>
-);
 
 type OneProps = {
   w: WorkspaceWithThumbnail;

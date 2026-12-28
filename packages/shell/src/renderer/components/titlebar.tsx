@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { FeedbackButtonHeadline } from "@/renderer/components/FeedbackButtonHeadline";
 import { McpSetup } from "@/renderer/components/McpSetup";
+import { PanelLayoutButtons } from "@/renderer/components/PanelLayoutButtons";
 import { PublishButton } from "@/renderer/components/PublishButton";
 import { ThemeMenu } from "@/renderer/components/ThemeMenu";
 import { UpdateReminder } from "@/renderer/components/UpdateReminder";
@@ -161,6 +162,7 @@ export const Titlebar = ({ tabs = true }: { tabs?: boolean }) => {
             closed: a publish under way keeps its place. */}
         {lastWorkspace && (
           <div className={cn("flex items-center gap-2", (dashboardShown || !activeWorkspace) && "hidden")}>
+            <PanelLayoutButtons />
             <FeedbackButtonHeadline onSend={sendFeedback} />
             <McpSetup />
             <PublishButton

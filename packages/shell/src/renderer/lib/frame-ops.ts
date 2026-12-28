@@ -1,11 +1,13 @@
 import { useCallback, useEffect } from "react";
-import { queryOptions, useQuery, useQueryClient, skipToken, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, skipToken, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { queryKeys } from "./query-keys";
 import type { FrameLayout } from "@/renderer/canvas/Canvas";
 import type { Frame, NewFrame } from "@/main/api";
 import { FLOAT, floatShadow } from "@/renderer/comments/pieces";
-import { createFrames as writeFrames, deleteFrames as trashFrames, listFrames, placeFrames as savePlaces } from "./api";
+import { track } from "./analytics";
+import { createFrames as writeFrames, deleteFrames as trashFrames, listFrames, moveFramesToPage, placeFrames as savePlaces } from "./api";
+import { unwrap } from "./unwrap";
 
 // A workspace's frames and where each is, kept by main and read from there as
 // one list. The window's own changes land in the cache at once. A move is
@@ -229,4 +231,28 @@ export const deleteFrames = async (
     if (gone.size > 0) await setFrames(queryClient, workspaceId, (list) => list.filter((f) => !gone.has(f.name)));
   }
   return result;
+};
+
+/* ── To another page ───────────────────────────────────────────────────── */
+
+type FramesMove = { page: string; names: string[] };
+
+export const moveFrames = async (workspaceId: string, { page, names }: FramesMove) => {
+  // Where they were just put, first: main takes no place on a page a frame
+  // has left.
+  while (unsaved.get(workspaceId)?.writing) await unsaved.get(workspaceId)?.writing;
+  await save(workspaceId);
+  return unwrap(moveFramesToPage(workspaceId, page, names));
+};
+
+// Main finds them room there, so the list isn't changed before it has: a
+// frame drawn on the page is drawn where the list first has it.
+export const useMoveFrames = (workspaceId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (move: FramesMove) => moveFrames(workspaceId, move),
+    onError: (error) => void toast(error.message),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: framesQuery(workspaceId).queryKey }),
+    onSuccess: (_, { names }) => track("pages_edited", { action: "move_frames", count: names.length }),
+  });
 };

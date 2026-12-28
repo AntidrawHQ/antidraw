@@ -1,6 +1,6 @@
 import { AppCanvas } from "./Canvas";
 import { IconStrip } from "./IconStrip";
-import { SidePanel } from "./SidePanel";
+import { SidePanels } from "./SidePanel";
 import { useAutoSelectWorkspace } from "@/renderer/lib/workspace-ops";
 import { useConversationSubscription } from "@/renderer/lib/claude-code-ops";
 import { useOutsideAgent } from "@/renderer/lib/outside-agent";
@@ -38,7 +38,7 @@ const App = () => {
         <div className="isolate flex h-full overflow-hidden" inert={dashboardShown}>
           <WorkspaceKeys />
           <IconStrip />
-          <SidePanel />
+          <SidePanels />
           <AppCanvas className="flex-1 border-l border-(--ad-divider)" />
         </div>
       )}

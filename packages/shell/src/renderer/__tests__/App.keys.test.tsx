@@ -11,7 +11,7 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 
 vi.mock("@/renderer/Canvas", () => ({ AppCanvas: () => <div role="menu" tabIndex={-1} id="menu" /> }));
 vi.mock("@/renderer/IconStrip", () => ({ IconStrip: () => null }));
-vi.mock("@/renderer/SidePanel", () => ({ SidePanel: () => <textarea id="composer" /> }));
+vi.mock("@/renderer/SidePanel", () => ({ SidePanels: () => <textarea id="composer" /> }));
 vi.mock("@/renderer/dashboard/Dashboard", () => ({ Dashboard: () => null }));
 vi.mock("@/renderer/published/PublishedViewer", () => ({ PublishedViewer: () => null }));
 vi.mock("@/renderer/lib/workspace-ops", () => ({ useAutoSelectWorkspace: () => {} }));
@@ -28,7 +28,7 @@ beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   resetKeys("windows");
   uninstall = installKeys();
-  useWorkspaceStore.setState({ sidePanelOpen: true, uiHidden: false, dashboardShown: false, publishedSite: null });
+  useWorkspaceStore.setState({ sidePanels: { chat: true, pages: true }, uiHidden: false, dashboardShown: false, publishedSite: null });
   document.body.innerHTML = `<div id="root"></div>`;
   root = createRoot(document.getElementById("root")!);
   await act(async () => root.render(<App />));
@@ -37,22 +37,22 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   uninstall();
-  useWorkspaceStore.setState({ sidePanelOpen: true, uiHidden: false, dashboardShown: false, publishedSite: null });
+  useWorkspaceStore.setState({ sidePanels: { chat: true, pages: true }, uiHidden: false, dashboardShown: false, publishedSite: null });
 });
 
-// Ctrl+B pressed where the focus is (on `id`, if given): whether the side panel flipped.
+// Ctrl+B pressed where the focus is (on `id`, if given): whether the chat flipped.
 const ctrlB = (id?: string) => {
   if (id) document.getElementById(id)!.focus();
-  const before = useWorkspaceStore.getState().sidePanelOpen;
+  const before = useWorkspaceStore.getState().sidePanels;
   (document.activeElement ?? document.body).dispatchEvent(
     new KeyboardEvent("keydown", { key: "b", ctrlKey: true, bubbles: true, cancelable: true }),
   );
-  const flipped = useWorkspaceStore.getState().sidePanelOpen !== before;
-  if (flipped) useWorkspaceStore.setState({ sidePanelOpen: before });
+  const flipped = useWorkspaceStore.getState().sidePanels.chat !== before.chat;
+  if (flipped) useWorkspaceStore.setState({ sidePanels: before });
   return flipped;
 };
 
-it("folds the side panel from anywhere in the workspace: nothing focused, the chat's draft, a menu", () => {
+it("folds the chat from anywhere in the workspace: nothing focused, the chat's draft, a menu", () => {
   expect([ctrlB(), ctrlB("composer"), ctrlB("menu")]).toEqual([true, true, true]);
 });
 

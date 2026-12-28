@@ -208,7 +208,7 @@ test("with no workspace on screen, nothing of the workspace's acts: only the das
 test("the panels' and find's keys work anywhere in the workspace: typing, in a menu, on a control", () => {
   install();
   const anywhere = fc.constantFrom<[Key, CommandId]>(
-    [{ key: "b", metaKey: true }, "panels.toggleSide"],
+    [{ key: "b", metaKey: true }, "panels.toggleChat"],
     [{ key: "∫", code: "KeyB", metaKey: true, altKey: true }, "panels.toggleRight"],
     [{ key: "\\", code: "Backslash", metaKey: true }, "panels.toggleAll"],
     [{ key: "f", metaKey: true }, "canvas.find"],

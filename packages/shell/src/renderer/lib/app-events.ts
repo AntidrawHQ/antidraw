@@ -20,13 +20,18 @@ const reload = async (queryClient: QueryClient, queries: QueryFilters) => {
 const reloadEdits = (queryClient: QueryClient, queryKey: QueryKey) =>
   reload(queryClient, { queryKey, predicate: (query) => !editsOnTheirWay(query.queryKey[1] as string) });
 
+// The pages, by the same rule: their changes from here (lib/page-ops) have the
+// list's key.
+const reloadPages = (queryClient: QueryClient, queryKey: QueryKey) =>
+  reload(queryClient, { queryKey, predicate: (query) => queryClient.isMutating({ mutationKey: query.queryKey }) === 0 });
+
 // What each piece of main's news reloads. A query nothing shows is only
 // marked stale, and reloads when it's next shown.
 export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
   switch (event.type) {
     case "stream.ready": {
       void reload(queryClient, { queryKey: queryKeys.frames.all });
-      void reload(queryClient, { queryKey: queryKeys.pages.all });
+      void reloadPages(queryClient, queryKeys.pages.all);
       void reload(queryClient, { queryKey: queryKeys.userComponents.all });
       void reload(queryClient, { queryKey: queryKeys.comments.all });
       void reloadEdits(queryClient, queryKeys.edits.all);
@@ -40,7 +45,7 @@ export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
       requestThumbnail(event.workspaceId);
       return;
     case "pages.changed":
-      void reload(queryClient, { queryKey: queryKeys.pages.byWorkspace(event.workspaceId) });
+      void reloadPages(queryClient, queryKeys.pages.byWorkspace(event.workspaceId));
       return;
     case "source.changed":
       requestThumbnail(event.workspaceId);

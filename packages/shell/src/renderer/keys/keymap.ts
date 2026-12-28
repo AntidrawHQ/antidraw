@@ -10,7 +10,8 @@ import type { KeyContext } from "./context";
 // that control's own onKeyDown, and aren't here.
 
 export const COMMANDS = {
-  "panels.toggleSide": { label: "Show or hide the side panel", group: "Panels" },
+  "panels.toggleChat": { label: "Show or hide the chat", group: "Panels" },
+  "panels.togglePages": { label: "Show or hide the pages", group: "Panels" },
   "panels.toggleRight": { label: "Show or hide the right panel", group: "Panels" },
   "panels.toggleAll": { label: "Show or hide the UI around the canvas", group: "Panels" },
 
@@ -76,7 +77,8 @@ const using = (tool: KeyContext["tool"]) => (c: KeyContext) => c.workspaceVisibl
 // (./dispatcher's pushLayer: a Design popover, the published viewer's card) come before all of these.
 export const KEYMAP: readonly Binding[] = [
   // Panels: anywhere in the workspace, typing or not (nothing types with Mod+B).
-  { key: "Mod+B", command: "panels.toggleSide", when: workspace, whileTyping: true },
+  { key: "Mod+B", command: "panels.toggleChat", when: workspace, whileTyping: true },
+  { key: "Mod+Shift+B", command: "panels.togglePages", when: workspace, whileTyping: true },
   { key: "Mod+Alt+B", command: "panels.toggleRight", when: workspace, whileTyping: true },
   // By the key, not the character: on some layouts \ is typed with AltGr.
   { key: "Mod+[Backslash]", command: "panels.toggleAll", when: workspace, whileTyping: true },

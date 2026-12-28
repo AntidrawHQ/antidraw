@@ -20,7 +20,7 @@ vi.mock("../lib/claude-code-ops", () => ({
   useCreateConversation: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock("../Chat", () => ({ AppChat: () => null }));
-vi.mock("../ComponentPanel", () => ({ ComponentPanel: () => null }));
+vi.mock("../PagesPanel", () => ({ PagesPanel: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => {

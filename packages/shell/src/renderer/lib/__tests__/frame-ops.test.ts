@@ -64,6 +64,10 @@ vi.mock("../api", () => ({
     if (fails) return failed;
     return ok({ deleted: gone.map((name) => ({ name, source: "" })), failed: [], missing: names.filter((n) => !gone.includes(n)) });
   },
+  moveFramesToPage: async (_ws: string, page: string, names: string[]) => {
+    for (const name of names) main.pages.set(name, page);
+    return ok({ ok: true });
+  },
 }));
 const toasts = vi.hoisted(() => ({ shown: null as null | { action: { onClick: () => void } } }));
 vi.mock("sonner", () => ({
@@ -73,7 +77,7 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/renderer/comments/pieces", () => ({ FLOAT: "", floatShadow: {} }));
 
-const { createFrames, deleteFrames, framesQuery, placeFrames, savePlacesNow } = await import("../frame-ops");
+const { createFrames, deleteFrames, framesQuery, moveFrames, placeFrames, savePlacesNow } = await import("../frame-ops");
 
 let queryClient: QueryClient;
 let workspace = 0;
@@ -305,6 +309,24 @@ it("leaves a frame where main has it when it's put on another page before its la
   expect(shown()).toEqual({ Card: 950, Menu: 5 });
   await pass(500);
   expect(saved()).toEqual({ Card: 950, Menu: 5 });
+});
+
+it("saves where a frame was just put before moving it to another page, after any save on its way", async () => {
+  await read();
+  answers = [{ before: 100 }];
+  place(at("Card", 1));
+  await pass(500);
+  place(at("Card", 2), at("Menu", 2));
+  const moving = moveFrames(ws, { page: "p2", names: ["Card"] });
+  await pass(100);
+  await moving;
+  expect({ saves, page: pageOf("Card"), saved: saved() }).toEqual({
+    saves: [[`${ws} Card 1`], [`${ws} Card 2`, `${ws} Menu 2`]],
+    page: "p2",
+    saved: { Card: 2, Menu: 2 },
+  });
+  await pass(1000);
+  expect(saves).toHaveLength(2);
 });
 
 it("shows a place as main has it: the page it was put on isn't part of it", async () => {

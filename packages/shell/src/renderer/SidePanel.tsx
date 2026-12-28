@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ComponentType } from "react";
+import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
 import { useWorkspaceStore } from "./store/workspace";
-import type { SidePanel as SidePanelId } from "./store/workspace";
 import {
   useWorkspaceConversations,
   useCreateConversation,
 } from "./lib/claude-code-ops";
 import { formatRelativeTime } from "./lib/time-utils";
 import { AppChat } from "./Chat";
-import { ComponentPanel } from "./ComponentPanel";
+import { PagesPanel } from "./PagesPanel";
 import { SortMenu, type Sort } from "./dashboard/LocalList";
+import { MENU_KEYS } from "./dashboard/RowMenu";
 import {
   Command,
   CommandInput,
@@ -52,8 +53,6 @@ const ordered = (conversations: Conversations, sort: Sort, search: string) => {
 type ConversationListProps = {
   onClose: () => void;
 };
-
-const MENU_KEYS = new Set(["Enter", " ", "Escape", "ArrowUp", "ArrowDown", "Home", "End"]);
 
 export const ConversationList = ({ onClose }: ConversationListProps) => {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
@@ -112,7 +111,7 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
         onClose();
       }}
     >
-      {/* Header, matching the components panel */}
+      {/* Header, matching the pages panel */}
       <div className="p-2 border-b border-(--ad-divider) flex items-center justify-between">
         <span className="text-[13px] font-medium text-(--ad-text-2) px-2.5 py-0.5">
           Chats
@@ -286,31 +285,46 @@ const ChatPanel = () => {
   return <ConversationView onShowList={() => setShowList(true)} />;
 };
 
-// --- Side Panel (resizable shell + panel map) ---
+// --- Side Panels (the chat, then the pages, each opened on its own) ---
 
-const panelMap = {
-  chat: ChatPanel,
-  components: ComponentPanel,
-} satisfies Record<SidePanelId, ComponentType>;
-
-type SidePanelProps = {
-  className?: string;
+// Opens and closes to its panel's width. Closed, the panel is still there: it
+// keeps its width, and the composer its draft.
+const Collapse = ({ open, children }: { open: boolean; children: ReactNode }) => {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      initial={false}
+      animate={{ width: open ? "auto" : 0 }}
+      transition={{ duration: reduce ? 0 : 0.22, ease: [0.32, 0.72, 0, 1] }}
+      inert={!open}
+      className="flex shrink-0 overflow-hidden"
+    >
+      {children}
+    </motion.div>
+  );
 };
 
-export const SidePanel = ({ className }: SidePanelProps) => {
-  const activeSidePanel = useWorkspaceStore((s) => s.activeSidePanel);
-  const open = useWorkspaceStore((s) => s.sidePanelOpen && !s.uiHidden);
-  const ActivePanel = panelMap[activeSidePanel];
+export const SidePanels = () => {
+  const { chat, pages } = useWorkspaceStore((s) => s.sidePanels);
+  const uiHidden = useWorkspaceStore((s) => s.uiHidden);
 
-  // Hidden, not unmounted: the panel keeps its width and the composer its draft.
   return (
-    <ResizablePanel
-      className={cn("bg-(--ad-chrome)", !open && "hidden", className)}
-      defaultWidth={500}
-      minWidth={320}
-      maxWidth={800}
-    >
-      <ActivePanel />
-    </ResizablePanel>
+    <div className={uiHidden ? "hidden" : "contents"}>
+      <Collapse open={chat}>
+        <ResizablePanel className="bg-(--ad-chrome)" defaultWidth={420} minWidth={320} maxWidth={700}>
+          <ChatPanel />
+        </ResizablePanel>
+      </Collapse>
+      <Collapse open={pages}>
+        <ResizablePanel
+          className={cn("bg-(--ad-chrome)", chat && "border-l border-(--ad-divider)")}
+          defaultWidth={264}
+          minWidth={220}
+          maxWidth={420}
+        >
+          <PagesPanel />
+        </ResizablePanel>
+      </Collapse>
+    </div>
   );
 };

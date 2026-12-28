@@ -1,10 +1,10 @@
 import { skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
-import type { Result } from "neverthrow";
 import type { ElementRef } from "@/agent/protocol";
 import { same } from "@/shared/design";
 import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import { listEdits, putEdit, releaseApplied, removeEdits } from "./api";
 import { queryKeys } from "./query-keys";
+import { unwrap } from "./unwrap";
 
 // The Design panel's edits, kept by the app's API in memory (GET
 // /workspaces/:id/edits) and read from there by whatever shows them. Each
@@ -13,12 +13,6 @@ import { queryKeys } from "./query-keys";
 // the last one's done.
 
 export type EditInput = Omit<EditedElement, "id">;
-
-const unwrap = async <T>(result: Promise<Result<T, { message: string }>>) => {
-  const r = await result;
-  if (r.isErr()) throw new Error(r.error.message);
-  return r.value;
-};
 
 export const useEdits = (workspaceId: string | null) =>
   useQuery({

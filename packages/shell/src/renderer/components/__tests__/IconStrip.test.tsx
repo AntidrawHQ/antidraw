@@ -3,13 +3,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { TooltipProvider } from "@/renderer/components/ui/tooltip";
-import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { useWorkspaceStore, type PanelLayout } from "@/renderer/store/workspace";
 import { IconStrip } from "../../IconStrip";
 import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
 
 useAppKeys();
 
-// Mod+B folds the side panel and unfolds it, and picking a panel unfolds it.
+// Mod+B is the chat, Mod+Shift+B the pages, and each has its button.
 // jsdom's user agent isn't a Mac's, so Mod is Ctrl here.
 
 let root: Root;
@@ -31,12 +31,12 @@ beforeEach(async () => {
 
 afterEach(() => {
   act(() => root.unmount());
-  useWorkspaceStore.setState({ activeSidePanel: "chat", sidePanelOpen: true, uiHidden: false });
+  useWorkspaceStore.setState({ sidePanels: { chat: true, pages: true }, panelLayout: "both", uiHidden: false });
 });
 
 const state = () => {
-  const s = useWorkspaceStore.getState();
-  return s.sidePanelOpen ? `${s.activeSidePanel} open` : "folded";
+  const { chat, pages } = useWorkspaceStore.getState().sidePanels;
+  return [chat && "chat", pages && "pages"].filter(Boolean).join(" + ") || "none";
 };
 
 const press = (init: KeyboardEventInit, target: Element = document.body) => {
@@ -50,32 +50,88 @@ const pick = (index: number) => {
   return `pick tab ${index}: ${state()}`;
 };
 
-it("folds and unfolds the side panel", () => {
+const lay = (panelLayout: PanelLayout) => {
+  act(() => useWorkspaceStore.getState().setPanelLayout(panelLayout));
+  return `${panelLayout}: ${state()}`;
+};
+
+it("opens and closes each panel on its own, by its keys and its button", () => {
   expect([
-    press({ key: "b", ctrlKey: true }),
     press({ key: "b", ctrlKey: true }),
     press({ key: "b", ctrlKey: true }, document.querySelector("textarea")!),
     press({ key: "b" }),
     press({ key: "b", metaKey: true }),
     press({ key: "B", ctrlKey: true, shiftKey: true }),
+    press({ key: "B", ctrlKey: true, shiftKey: true }, document.querySelector("textarea")!),
+    pick(0),
+    pick(1),
+    pick(0),
     pick(1),
   ]).toMatchInlineSnapshot(`
     [
-      "Ctrl+b: folded",
-      "Ctrl+b: chat open",
-      "Ctrl+b in a text box: folded",
-      "b: folded",
-      "Cmd+b: folded",
-      "Ctrl+Shift+B: folded",
-      "pick tab 1: components open",
+      "Ctrl+b: pages",
+      "Ctrl+b in a text box: chat + pages",
+      "b: chat + pages",
+      "Cmd+b: chat + pages",
+      "Ctrl+Shift+B: chat",
+      "Ctrl+Shift+B in a text box: chat + pages",
+      "pick tab 0: pages",
+      "pick tab 1: none",
+      "pick tab 0: chat",
+      "pick tab 1: chat + pages",
     ]
   `);
+});
+
+it("one at a time: opening one closes the other, and going back to both opens both", () => {
+  expect([
+    lay("one"),
+    pick(1),
+    pick(1),
+    press({ key: "b", ctrlKey: true }),
+    press({ key: "B", ctrlKey: true, shiftKey: true }),
+    lay("one"),
+    lay("both"),
+    pick(0),
+    // The pages were what was open.
+    lay("one"),
+    pick(1),
+    lay("both"),
+    pick(0),
+    pick(1),
+    lay("one"),
+  ]).toMatchInlineSnapshot(`
+    [
+      "one: chat",
+      "pick tab 1: pages",
+      "pick tab 1: none",
+      "Ctrl+b: chat",
+      "Ctrl+Shift+B: pages",
+      "one: pages",
+      "both: chat + pages",
+      "pick tab 0: pages",
+      "one: pages",
+      "pick tab 1: none",
+      "both: chat + pages",
+      "pick tab 0: pages",
+      "pick tab 1: none",
+      "one: none",
+    ]
+  `);
+});
+
+it("shows a conversation in the chat, in the pages' place when it's one at a time", () => {
+  lay("one");
+  pick(1);
+  act(() => useWorkspaceStore.getState().setUiHidden(true));
+  act(() => useWorkspaceStore.getState().showConversation("c"));
+  expect([state(), useWorkspaceStore.getState().uiHidden]).toEqual(["chat", false]);
 });
 
 const chrome = () => {
   const s = useWorkspaceStore.getState();
   const strip = host.firstElementChild!.classList.contains("hidden") ? "strip hidden" : "strip shown";
-  return `${s.uiHidden ? "UI hidden" : "UI shown"}, ${strip}, side ${s.sidePanelOpen ? "open" : "folded"}`;
+  return `${s.uiHidden ? "UI hidden" : "UI shown"}, ${strip}, ${state()}`;
 };
 
 const key = (init: KeyboardEventInit, target: Element = document.body) => {
@@ -96,19 +152,19 @@ it("hides all the chrome with Mod+\\ and shows it again as it was, and Mod+B bri
     key(backslash),
     // Typing too.
     key(backslash, document.querySelector("textarea")!),
-    // Mod+B, with it hidden: back, with the side panel open.
+    // Mod+B, with it hidden: back, with the chat open.
     key(b),
     key({ ...backslash, shiftKey: true }),
   ]).toMatchInlineSnapshot(`
     [
-      "Ctrl+Backslash: UI hidden, strip hidden, side open",
-      "Ctrl+Backslash: UI shown, strip shown, side open",
-      "Ctrl+KeyB: UI shown, strip shown, side folded",
-      "Ctrl+Backslash: UI hidden, strip hidden, side folded",
-      "Ctrl+Backslash: UI shown, strip shown, side folded",
-      "Ctrl+Backslash in a text box: UI hidden, strip hidden, side folded",
-      "Ctrl+KeyB: UI shown, strip shown, side open",
-      "Ctrl+Shift+Backslash: UI shown, strip shown, side open",
+      "Ctrl+Backslash: UI hidden, strip hidden, chat + pages",
+      "Ctrl+Backslash: UI shown, strip shown, chat + pages",
+      "Ctrl+KeyB: UI shown, strip shown, pages",
+      "Ctrl+Backslash: UI hidden, strip hidden, pages",
+      "Ctrl+Backslash: UI shown, strip shown, pages",
+      "Ctrl+Backslash in a text box: UI hidden, strip hidden, pages",
+      "Ctrl+KeyB: UI shown, strip shown, chat + pages",
+      "Ctrl+Shift+Backslash: UI shown, strip shown, chat + pages",
     ]
   `);
 });
@@ -117,9 +173,9 @@ it("toggles the chrome once for Mod+\\ held down, not again on each repeat", () 
   const backslash = { key: "\\", code: "Backslash", ctrlKey: true };
   expect([key(backslash), key({ ...backslash, repeat: true }), key({ ...backslash, repeat: true })]).toMatchInlineSnapshot(`
     [
-      "Ctrl+Backslash: UI hidden, strip hidden, side open",
-      "Ctrl+Backslash: UI hidden, strip hidden, side open",
-      "Ctrl+Backslash: UI hidden, strip hidden, side open",
+      "Ctrl+Backslash: UI hidden, strip hidden, chat + pages",
+      "Ctrl+Backslash: UI hidden, strip hidden, chat + pages",
+      "Ctrl+Backslash: UI hidden, strip hidden, chat + pages",
     ]
   `);
 });
