@@ -3,20 +3,23 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import type { CanvasMirror } from "@/shared/canvas-mirror";
+import { usePagesStore } from "@/renderer/store/pages";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useOutsideAgent } from "../outside-agent";
 
 // What the main window does with an agent's focus_component (main/mcp),
 // which main checks against the canvas mirror: one sent before the tab was
-// closed can let it through.
+// closed can let it through. And what it tells main of the view.
 
 vi.mock("@/renderer/lib/api", () => ({ stopDevServer: vi.fn() }));
 
 let focus: (name: string) => void = () => {};
+const mirrored: CanvasMirror[] = [];
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   (window as unknown as { electronAPI: unknown }).electronAPI = {
-    mirrorCanvas: () => {},
+    mirrorCanvas: (state: CanvasMirror) => void mirrored.push(state),
     onOpenWorkspace: () => () => {},
     onFocusComponent: (callback: (name: string) => void) => {
       focus = callback;
@@ -77,4 +80,12 @@ it("shows the component from under the dashboard, and does nothing once the tab 
       },
     }
   `);
+});
+
+it("tells main the page that's open as it's opened: a frame that appears next goes there", () => {
+  mount();
+  mirrored.length = 0;
+  act(() => usePagesStore.getState().openPage("w-a", "p2"));
+  act(() => usePagesStore.getState().openPage("w-b", "p7"));
+  expect(mirrored.map((m) => m.pickedPages)).toEqual([{ "w-a": "p2" }, { "w-a": "p2", "w-b": "p7" }]);
 });

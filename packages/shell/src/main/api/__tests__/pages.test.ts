@@ -14,10 +14,12 @@ import { framePages, pages } from "@/main/api/models/page.model";
 import { workspaces } from "@/main/api/models/workspace.model";
 import { setTrashItemForTests } from "@/main/api/services/component.service";
 import { getFrameLayouts } from "@/main/api/services/frame-layout.service";
-import { listFrames, type Frame } from "@/main/api/services/frames.service";
+import { describePages, listFrames, type Frame } from "@/main/api/services/frames.service";
 import { listPages, type Page } from "@/main/api/services/pages.service";
 import { db } from "@/main/db";
 import { appEvents } from "@/main/lib/app-events";
+import { clearMirror, setMirror } from "@/main/mcp/canvas-mirror";
+import { moveToPage } from "@/main/api/tools/pages";
 import type { AppEvent } from "@/shared/app-events";
 import { connectWindow } from "./window-connection";
 import { withAppKey } from "./with-app-key";
@@ -35,7 +37,14 @@ beforeAll(async () => {
 
 const news: AppEvent[] = [];
 appEvents.on("event", (event) => news.push(event));
-beforeEach(() => void (news.length = 0));
+beforeEach(() => {
+  news.length = 0;
+  clearMirror();
+});
+// The window opens a page.
+const open = (picked: Record<string, string>) =>
+  expect(setMirror({ activeWorkspaceId: null, pickedPages: picked, selection: null, tags: [] })).toBe(true);
+
 
 const newWorkspace = async () => {
   const id = crypto.randomUUID();
@@ -61,6 +70,11 @@ const create = (ws: string, at: Record<string, number>, page?: string) =>
     frames: Object.entries(at).map(([name, x]) => ({ name, source: "", layout: { ...size, x } })),
     page,
   });
+// A frame from before there were pages: placed, and on none by name.
+const fromBefore = async (ws: string, name: string) => {
+  await send("PATCH", `${ws}/frames`, { layouts: [{ ...size, componentName: name, x: 3 }] });
+  write(ws, name);
+};
 const add = (ws: string, name?: string) => send("POST", `${ws}/pages`, { name }) as Promise<Page>;
 const remove = (ws: string, page: string) => send("DELETE", `${ws}/pages/${page}`);
 const trash = (ws: string, ...names: string[]) => send("POST", `${ws}/frames/delete`, { names });
@@ -103,8 +117,8 @@ test("pages are made, named and put in order", async () => {
   await add(ws, "Last");
   expect((await pageList(ws)).map((p) => p.name)).toEqual(["Landing", "Page 1", "Page 4", "Last"]);
   // First in the list or not, Page 1 is the oldest.
-  write(ws, "Agents");
-  expect(await frames(ws)).toEqual({ Agents: "Page 1: undefined" });
+  await fromBefore(ws, "Old");
+  expect(await frames(ws)).toEqual({ Old: "Page 1: 3" });
   expect(new Set(news.map((e) => JSON.stringify(e)))).toEqual(
     new Set([JSON.stringify({ type: "pages.changed", workspaceId: ws })]),
   );
@@ -121,8 +135,8 @@ test("the first page made is the oldest, whatever the clock says", async () => {
       vi.setSystemTime(1_800_000_000_000 + later);
       const more = [two, await add(ws), await add(ws)];
       for (const page of more) await order(ws, page.id, (await pageList(ws))[0]!.id);
-      write(ws, "Agents");
-      expect(await frames(ws)).toEqual({ Agents: "Page 1: undefined" });
+      await fromBefore(ws, "Old");
+      expect(await frames(ws)).toEqual({ Old: "Page 1: 3" });
     }
   } finally {
     vi.useRealTimers();
@@ -159,7 +173,7 @@ test("only an empty page is deleted, and never the last", async () => {
   expect(await remove(ws, one!.id)).toBe("LAST_PAGE");
   const two = await add(ws);
   await create(ws, { Card: 1 }, two.id);
-  // One an agent wrote, which main hasn't been told the page of.
+  // One an agent wrote, which main hasn't put on a page yet.
   write(ws, "Agents");
   expect([await remove(ws, one!.id), await remove(ws, two.id)]).toEqual(["PAGE_NOT_EMPTY", "PAGE_NOT_EMPTY"]);
 
@@ -237,6 +251,132 @@ test("the window's pages follow main's, whoever changes them", async () => {
   stop.forEach((f) => f());
 });
 
+test("a new frame goes on the page the window has open, and stays there", async () => {
+  const [ws, other] = [await newWorkspace(), await newWorkspace()];
+  const [two, three] = [await add(ws), await add(ws)];
+  await fromBefore(ws, "Old");
+  open({ [ws]: two.id, [other]: three.id });
+  write(ws, "Agents");
+  expect(await frames(ws)).toEqual({ Agents: "Page 2: undefined", Old: "Page 1: 3" });
+  // Another page is opened, and the file written again.
+  open({ [ws]: three.id });
+  await trash(ws, "Agents");
+  expect(await frames(ws)).toEqual({ Old: "Page 1: 3" });
+  write(ws, "Agents");
+  write(ws, "More");
+  expect(await frames(ws)).toEqual({ Agents: "Page 2: undefined", More: "Page 3: undefined", Old: "Page 1: 3" });
+
+  // The page that was open is gone, or none was picked: the first is open.
+  await moveTo(ws, two.id, "More");
+  await remove(ws, three.id);
+  await order(ws, two.id, (await pageList(ws))[0]!.id);
+  write(ws, "Last");
+  clearMirror();
+  expect(await frames(ws)).toMatchObject({ Last: "Page 2: undefined" });
+  write(ws, "Unpicked");
+  expect(await frames(ws)).toMatchObject({ Unpicked: "Page 2: undefined" });
+});
+
+test("agents are told the pages as the window has them open, with what's on each", async () => {
+  const ws = await newWorkspace();
+  const [one] = await pageList(ws);
+  const two = await add(ws);
+  await create(ws, { Card: 1 });
+  open({ [ws]: two.id });
+  write(ws, "Agents");
+  expect((await describePages(ws))._unsafeUnwrap()).toEqual([
+    { id: one!.id, name: "Page 1", open: false, components: ["Card"] },
+    { id: two.id, name: "Page 2", open: true, components: ["Agents"] },
+  ]);
+});
+
+test("an agent names a new page's components before it writes them, and they're there from the start", async () => {
+  const ws = await newWorkspace();
+  const [one] = await pageList(ws);
+  const two = await add(ws, "Checkout");
+  await create(ws, { Card: 1 });
+  open({ [ws]: one!.id });
+  news.length = 0;
+  expect((await moveToPage(ws, two.id, ["Cart", "Cart", "Pay"]))._unsafeUnwrap()).toMatchObject({
+    page: two.id,
+    notWrittenYet: ["Cart", "Cart", "Pay"],
+  });
+  // Nothing on the canvas is different yet.
+  expect(news).toEqual([]);
+  write(ws, "Cart");
+  write(ws, "Pay");
+  expect(await frames(ws)).toEqual({ Card: "Page 1: 1", Cart: "Checkout: undefined", Pay: "Checkout: undefined" });
+  // One just written, moved before anything has read it, to the oldest page.
+  open({ [ws]: two.id });
+  write(ws, "Quick");
+  await moveToPage(ws, one!.id, ["Quick"]);
+  expect(await frames(ws)).toMatchObject({ Quick: "Page 1: undefined" });
+  await moveToPage(ws, two.id, ["Card"]);
+  expect(news).toEqual([{ type: "frames.changed", workspaceId: ws }]);
+  expect((await moveToPage(ws, crypto.randomUUID(), ["Card"]))._unsafeUnwrapErr().code).toBe("PAGE_NOT_FOUND");
+});
+
+// Against a model: a frame's page is settled as it appears, or as an agent
+// names it, and from then only a move, or its page's deletion, changes it.
+test("a new frame lands on the open page, and only a move takes it off", async () => {
+  const name = fc.constantFrom("A", "B", "C", "D");
+  const nth = fc.nat(4);
+  const command = fc.oneof(
+    fc.record({ do: fc.constant("add" as const) }),
+    fc.record({ do: fc.constant("remove" as const), nth }),
+    fc.record({ do: fc.constant("order" as const), nth, before: nth }),
+    fc.record({ do: fc.constant("open" as const), nth }),
+    fc.record({ do: fc.constant("move" as const), nth, names: fc.uniqueArray(name, { minLength: 1 }) }),
+    fc.record({ do: fc.constant("write" as const), name }),
+    fc.record({ do: fc.constant("trash" as const), name }),
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.array(command, { maxLength: 14 }), async (commands) => {
+      const ws = await newWorkspace();
+      clearMirror();
+      let list = (await pageList(ws)).map((p) => p.id);
+      let picked: string | undefined;
+      const on = new Map<string, string>();
+      const files = new Set<string>();
+      const isOpen = () => (picked && list.includes(picked) ? picked : list[0]!);
+      for (const c of commands) {
+        const id = "nth" in c ? list[c.nth % list.length]! : "";
+        if (c.do === "add") list = [...list, (await add(ws)).id];
+        if (c.do === "remove") {
+          const kept = list.length === 1 || [...files].some((f) => on.get(f) === id);
+          expect(await remove(ws, id)).toEqual(kept ? expect.any(String) : { ok: true });
+          if (!kept) {
+            list = list.filter((p) => p !== id);
+            for (const [f, page] of on) if (page === id) on.delete(f);
+          }
+        }
+        if (c.do === "order") {
+          const before = list[c.before % list.length]!;
+          await order(ws, id, before);
+          if (before !== id) list = list.filter((p) => p !== id).flatMap((p) => (p === before ? [id, p] : [p]));
+        }
+        if (c.do === "open") open({ [ws]: (picked = id) });
+        if (c.do === "move") {
+          await moveToPage(ws, id, c.names);
+          for (const f of c.names) on.set(f, id);
+        }
+        if (c.do === "write") {
+          write(ws, c.name);
+          files.add(c.name);
+          if (!on.has(c.name)) on.set(c.name, isOpen());
+        }
+        if (c.do === "trash") {
+          await trash(ws, c.name);
+          files.delete(c.name);
+        }
+        const got = Object.fromEntries((await listFrames(ws))._unsafeUnwrap().map((f) => [f.name, f.page]));
+        expect(got).toEqual(Object.fromEntries([...files].map((f) => [f, on.get(f)])));
+      }
+    }),
+    { numRuns: Number(process.env.RUNS ?? 100) },
+  );
+});
+
 // Whatever is asked for, all at once, in any order: every frame is on one
 // page that's there, and none covers another.
 test("any commands at once leave every frame on a page, and none on top of another", async () => {
@@ -248,6 +388,7 @@ test("any commands at once leave every frame on a page, and none on top of anoth
     fc.record({ do: fc.constant("order" as const), nth, before: fc.option(nth) }),
     fc.record({ do: fc.constant("move" as const), nth, names: fc.uniqueArray(name, { minLength: 1 }) }),
     fc.record({ do: fc.constant("trash" as const), name }),
+    fc.record({ do: fc.constant("write" as const), name: fc.constantFrom("E", "F") }),
     fc.record({ do: fc.constant("create" as const), name, nth: fc.option(nth, { nil: undefined }) }),
   );
   await fc.assert(
@@ -266,6 +407,7 @@ test("any commands at once leave every frame on a page, and none on top of anoth
             if (c.do === "order") return order(ws, id(c.nth), c.before === null ? null : id(c.before));
             if (c.do === "move") return moveTo(ws, id(c.nth), ...c.names);
             if (c.do === "trash") return trash(ws, c.name);
+            if (c.do === "write") return write(ws, c.name);
             return create(ws, { [c.name]: (next -= 200) }, c.nth === undefined ? undefined : id(c.nth));
           }),
         );
@@ -278,7 +420,7 @@ test("any commands at once leave every frame on a page, and none on top of anoth
         for (const f of list) expect(there.map((p) => p.id)).toContain(f.page);
         for (const a of list) {
           for (const b of list) {
-            if (a !== b && a.page === b.page) expect(Math.abs(a.layout!.x - b.layout!.x)).toBeGreaterThanOrEqual(100);
+            if (a !== b && a.page === b.page && a.layout && b.layout) expect(Math.abs(a.layout!.x - b.layout!.x)).toBeGreaterThanOrEqual(100);
           }
         }
       }

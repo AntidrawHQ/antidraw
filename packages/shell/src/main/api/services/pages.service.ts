@@ -46,6 +46,8 @@ export const readPages = async (workspaceId: string) => {
     return ok({
       list: found.map(({ id, name }): Page => ({ id, name })),
       pageOf: (name: string) => byName.get(name) ?? oldest,
+      // Whether it was put on one, by name: not on the oldest for want of it.
+      wasPut: (name: string) => byName.has(name),
       // For the next page: after them all, in the list and in age, though the
       // clock hasn't moved on or was set back.
       next: {
@@ -186,22 +188,27 @@ const clearOf = (moving: FramePlace[], there: FramePlace[]) => {
   return moving.map((m) => ({ ...m, x: m.x + by }));
 };
 
-// Moves frames to a page: all of them or none.
-export const moveFramesToPage = (workspaceId: string, page: string, names: string[]) =>
+// Moves frames to a page: all of them or none. An agent may name ones it has
+// yet to write (`ahead`), which are there from the start once it does; without
+// it a name that isn't on the canvas is refused. Answers which weren't.
+export const moveFramesToPage = (workspaceId: string, page: string, names: string[], { ahead = false } = {}) =>
   inTurn(workspaceId, async () => {
     const read = await readPages(workspaceId);
     if (read.isErr()) return err(read.error);
-    const { list, pageOf } = read.value;
+    const { list, pageOf, wasPut } = read.value;
     if (!list.some((p) => p.id === page)) return notFound;
     const frames = await listComponents(workspaceId);
     if (frames.isErr()) return err(frames.error);
     const all = new Set(frames.value.map((f) => f.name));
-    const missing = names.find((name) => !all.has(name));
-    if (missing !== undefined) {
-      return err({ status: 404 as const, code: "FRAME_NOT_FOUND", message: `${missing} isn't on the canvas` });
+    const missing = names.filter((name) => !all.has(name));
+    if (missing.length > 0 && !ahead) {
+      return err({ status: 404 as const, code: "FRAME_NOT_FOUND", message: `${missing[0]} isn't on the canvas` });
     }
-    const moving = new Set(names.filter((name) => pageOf(name) !== page));
-    if (moving.size === 0) return ok(true);
+    // One on the oldest page only for want of another is put there by name
+    // too, or, new, it would still go to the page that's open (listFrames).
+    const putting = [...new Set(names)].filter((name) => pageOf(name) !== page || !wasPut(name));
+    if (putting.length === 0) return ok({ missing });
+    const moving = new Set(putting.filter((name) => pageOf(name) !== page));
 
     const layouts = await getFrameLayouts(workspaceId);
     if (layouts.isErr()) return err(layouts.error);
@@ -212,7 +219,7 @@ export const moveFramesToPage = (workspaceId: string, page: string, names: strin
     );
     try {
       await db.batch([
-        onPage(workspaceId, page, [...moving]),
+        onPage(workspaceId, page, putting),
         ...places.map(({ componentName, x }) =>
           db
             .update(frameLayouts)
@@ -220,8 +227,8 @@ export const moveFramesToPage = (workspaceId: string, page: string, names: strin
             .where(and(eq(frameLayouts.workspaceId, workspaceId), eq(frameLayouts.componentName, componentName))),
         ),
       ]);
-      announce({ type: "frames.changed", workspaceId });
-      return ok(true);
+      if ([...moving].some((name) => all.has(name))) announce({ type: "frames.changed", workspaceId });
+      return ok({ missing });
     } catch (_e) {
       return failed("Failed to move frames to the page");
     }

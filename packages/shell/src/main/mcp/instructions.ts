@@ -5,6 +5,8 @@ export const INSTRUCTIONS = `Antidraw is a design canvas where every frame is a 
 
 Call get_active_workspace first. Work in its sourcePath with your own file tools. One frame = one .tsx file with a default-exported component in src/components/user-components/; the file's name is the frame's. A new file is a new frame, and frames update live on save.
 
+The canvas has pages. A new frame goes on the page the user has open; move_to_page puts it on another, create_page makes one.
+
 What the user wants is on the canvas:
 - get_comments: notes pinned on frames, each with the element under its pin and where that's written.
 - get_design_edits: style changes made in the Design panel, previewed on the frames but not in the code yet.

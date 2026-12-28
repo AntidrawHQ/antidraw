@@ -26,7 +26,8 @@ export const pages = sqliteTable(
 );
 
 // The page each frame is on. A frame that isn't here is on its workspace's
-// oldest page: one from before there were pages, or one an agent just wrote.
+// oldest page: one from before there were pages. (One an agent just wrote is
+// put on a page as it's first read, or before: frames.service.)
 // Not a column of frame_layouts: a frame is on a page before the canvas has
 // put it anywhere.
 export const framePages = sqliteTable(

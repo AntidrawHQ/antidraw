@@ -2,6 +2,7 @@ import { queryOptions, skipToken, useMutation, useQuery, useQueryClient, type Qu
 import { toast } from "sonner";
 import type { Page } from "@/main/api";
 import { usePagesStore } from "@/renderer/store/pages";
+import { openPageOf } from "@/shared/utils/pages";
 import { track } from "./analytics";
 import { createPage, deletePage, listPages, movePage, renamePage } from "./api";
 import { queryKeys } from "./query-keys";
@@ -17,9 +18,11 @@ export const pagesQuery = (workspaceId: string | null) =>
 
 export const usePages = (workspaceId: string | null) => useQuery(pagesQuery(workspaceId));
 
-// The page that's open: the one picked, or, with none picked or that one
-// deleted, the first.
-export const openPageOf = (pages: Page[], picked: string | undefined) => pages.find((p) => p.id === picked) ?? pages[0]!;
+export const useOpenPage = (workspaceId: string | null) => {
+  const { data: pages } = usePages(workspaceId);
+  const picked = usePagesStore((s) => (workspaceId ? s.picked[workspaceId] : undefined));
+  return pages && openPageOf(pages, picked);
+};
 
 /* ── Changes made here ─────────────────────────────────────────────────── */
 
