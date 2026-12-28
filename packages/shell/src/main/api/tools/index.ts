@@ -21,4 +21,6 @@ export {
   createCommentsMcpServer,
 } from "@/main/api/tools/comments";
 
+export { PAGES_MCP_SERVER_NAME, createPagesMcpServer } from "@/main/api/tools/pages";
+
 export { createChangesMcpServer } from "@/main/api/tools/changes";

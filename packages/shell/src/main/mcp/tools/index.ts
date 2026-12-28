@@ -4,6 +4,7 @@ import type { ToolDeps } from "../types";
 import { registerCommentTools } from "./comments";
 import { registerEditTools } from "./edits";
 import { registerOrientationTools } from "./orientation";
+import { registerPageTools } from "./pages";
 import { registerViewTools } from "./view";
 
 // Where a tool registers: the server, or the server with each call counted.
@@ -39,5 +40,6 @@ export const registerTools = (server: ToolRegistry, deps: ToolDeps) => {
   registerOrientationTools(server, deps);
   registerCommentTools(server, deps);
   registerEditTools(server, deps);
+  registerPageTools(server, deps);
   registerViewTools(server, deps);
 };

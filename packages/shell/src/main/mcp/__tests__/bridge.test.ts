@@ -37,6 +37,10 @@ const host: WorkspaceHost = {
   getWorkspace: async (id) => ok({ id, name: "Pricing" }),
   sourcePath: (id) => `/somewhere/${id}/source`,
   listComponents: async () => ok(["Card"]),
+  listPages: async () => ok([]),
+  createPage: async () => ok({ id: "p-1", name: "Page 1" }),
+  renamePage: async (_, id, name) => ok({ id, name }),
+  moveToPage: async (_, page, components) => ok({ page, components, notWrittenYet: [] }),
   devServer: () => ({ running: false, logPath: null }),
 };
 const deps: ToolDeps = { host, canvas: { view: () => EMPTY_MIRROR } as unknown as CanvasState };
@@ -108,7 +112,7 @@ describe("antidraw mcp, with the app open", () => {
     expect(await send({ jsonrpc: "2.0", method: "notifications/initialized" })).toEqual([]);
 
     const [listed] = await send(listTools(2));
-    expect(listed!.result.tools).toHaveLength(11);
+    expect(listed!.result.tools).toHaveLength(14);
 
     const [called] = await send(callTool(3, "list_workspaces"));
     expect(JSON.parse(called!.result.content![0]!.text)).toEqual({
@@ -343,7 +347,7 @@ describe("what the app leaves for antidraw mcp", () => {
   });
 
   test("the tool list, as the server gives it", () => {
-    expect(cache.tools).toHaveLength(11);
+    expect(cache.tools).toHaveLength(14);
     expect(cache.serverInfo).toMatchObject({ name: "antidraw" });
     expect(cache.instructions).toMatch(/^Antidraw is a design canvas/);
     expect(cache.protocolVersions).toContain(cache.latestProtocolVersion);

@@ -18,6 +18,10 @@ const host: WorkspaceHost = {
   getWorkspace: async (id) => ok({ id, name: "Secret Workspace" }),
   sourcePath: (id) => `/Users/someone/secret/${id}`,
   listComponents: async () => ok(["SecretFrame"]),
+  listPages: async () => ok([]),
+  createPage: async () => ok({ id: "p-1", name: "Page 1" }),
+  renamePage: async (_, id, name) => ok({ id, name }),
+  moveToPage: async (_, page, components) => ok({ page, components, notWrittenYet: [] }),
   devServer: () => ({ running: false, logPath: null }),
 };
 let view: () => CanvasMirror = () => EMPTY_MIRROR;

@@ -109,11 +109,12 @@ beforeEach(async () => {
 afterEach(() => clearMirror());
 
 describe("the server", () => {
-  test("lists the eleven tools, the reads marked read-only, with instructions and descriptions a client keeps whole", async () => {
+  test("lists the fourteen tools, the reads marked read-only, with instructions and descriptions a client keeps whole", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         "complete_comment",
+        "create_page",
         "dismiss_comment",
         "focus_component",
         "get_active_workspace",
@@ -123,7 +124,9 @@ describe("the server", () => {
         "get_selection",
         "list_workspaces",
         "mark_design_edits_applied",
+        "move_to_page",
         "open_workspace",
+        "rename_page",
       ].sort(),
     );
     const reads = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
@@ -183,6 +186,7 @@ describe("orientation", () => {
         { name: "Card", file: "src/components/user-components/Card.tsx", previewUrl: "https://localhost:5199/preview?componentName=Card" },
         { name: "Hero", file: "src/components/user-components/Hero.tsx", previewUrl: "https://localhost:5199/preview?componentName=Hero" },
       ],
+      pages: [{ id: expect.any(String), name: "Page 1", open: true, components: ["Card", "Hero"] }],
       devServer: { running: true, url: "https://localhost:5199", logPath: null },
     });
 
@@ -201,6 +205,46 @@ describe("orientation", () => {
       url: "https://localhost:5199",
       logPath: null,
     });
+  });
+
+  test("pages: made, filled, and seen as the window has them open; the user's view stays", async () => {
+    view(ws);
+    const pagesNow = async () => (await call("get_active_workspace")).pages as { id: string; name: string; open: boolean; components: string[] }[];
+    const [one] = await pagesNow();
+    const checkout = await call("create_page", { name: "  Checkout " });
+    expect(checkout).toEqual({ id: expect.any(String), name: "Checkout" });
+    expect(await call("move_to_page", { page: checkout.id, components: ["Hero", "Pay"] })).toEqual({
+      page: checkout.id,
+      components: ["Hero", "Pay"],
+      notWrittenYet: ["Pay"],
+    });
+    expect(await pagesNow()).toEqual([
+      { id: one!.id, name: "Page 1", open: true, components: ["Card"] },
+      { id: checkout.id, name: "Checkout", open: false, components: ["Hero"] },
+    ]);
+    setMirror({ activeWorkspaceId: ws, pickedPages: { [ws]: checkout.id }, selection: null, tags: [] });
+    expect((await pagesNow()).map((p) => p.open)).toEqual([false, true]);
+
+    const news: AppEvent[] = [];
+    const listen = (event: AppEvent) => void news.push(event);
+    appEvents.on("event", listen);
+    expect(await call("rename_page", { page: checkout.id, name: " Pay " })).toEqual({ id: checkout.id, name: "Pay" });
+    expect((await pagesNow()).map((p) => p.name)).toEqual(["Page 1", "Pay"]);
+    appEvents.off("event", listen);
+    expect(news).toEqual([{ type: "pages.changed", workspaceId: ws }]);
+    expect((await call("rename_page", { page: checkout.id, name: " " })).error).toBeTruthy();
+    expect((await call("rename_page", { page: crypto.randomUUID(), name: "x" })).error).toMatch(/isn't there/);
+    expect((await call("rename_page", { workspaceId: other, page: checkout.id, name: "x" })).error).toMatch(/isn't there/);
+    expect((await pagesNow()).map((p) => p.name)).toEqual(["Page 1", "Pay"]);
+
+    // Another workspace's, by its id, though it isn't open.
+    expect((await call("create_page", { workspaceId: other })).name).toBe("Page 2");
+    expect((await call("move_to_page", { workspaceId: other, page: checkout.id, components: ["Hero"] })).error).toMatch(/isn't there/);
+    expect((await call("move_to_page", { page: checkout.id, components: ["../Hero"] })).error).toMatch(/not a component's name/);
+    view(null);
+    expect((await call("create_page")).error).toMatch(/No workspace is open/);
+    expect(sent).toEqual([]);
+    await call("move_to_page", { workspaceId: ws, page: one!.id, components: ["Hero"] });
   });
 
   test("list_workspaces: each with its source", async () => {

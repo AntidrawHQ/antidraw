@@ -48,7 +48,9 @@ export const registerOrientationTools = (server: ToolRegistry, deps: ToolDeps) =
       description:
         "The workspace open in Antidraw: its id and name; sourcePath, the project's directory on this machine (work there, " +
         "with your own file tools); componentsFolder, relative to it, where each frame's component is; the components, each " +
-        "with its file and previewUrl (null while the dev server isn't running); and the dev server's state. Call it first.",
+        "with its file and previewUrl (null while the dev server isn't running); the canvas's pages, each with the components " +
+        "whose frames are on it, and which is open (the frames of new components go there); and the dev server's state. " +
+        "Call it first.",
       annotations: { readOnlyHint: true },
     },
     async () => {
@@ -58,6 +60,8 @@ export const registerOrientationTools = (server: ToolRegistry, deps: ToolDeps) =
       if (ws.isErr()) return fail(ws.error);
       const names = await host.listComponents(id);
       if (names.isErr()) return fail(names.error.message);
+      const pages = await host.listPages(id);
+      if (pages.isErr()) return fail(pages.error.message);
       const dev = host.devServer(id);
       return json({
         id,
@@ -65,6 +69,7 @@ export const registerOrientationTools = (server: ToolRegistry, deps: ToolDeps) =
         sourcePath: host.sourcePath(id),
         componentsFolder: COMPONENTS_FOLDER,
         components: names.value.map((name) => ({ name, file: componentFile(name), previewUrl: previewUrl(dev, name) })),
+        pages: pages.value,
         devServer: { running: dev.running, url: dev.running && "url" in dev ? dev.url : null, logPath: dev.logPath },
       });
     },

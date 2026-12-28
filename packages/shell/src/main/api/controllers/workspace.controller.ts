@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { pageName } from "@/shared/utils/pages";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { isComponentName } from "@/shared/utils/component-name";
@@ -412,7 +413,6 @@ workspaceController.patch(
 
 // Page endpoints
 
-const pageName = z.string().trim().min(1).max(100);
 const pageParamSchema = workspaceIdParamSchema.extend({ pageId: z.uuid() });
 
 workspaceController.get(

@@ -1,4 +1,6 @@
 import { err, ok } from "neverthrow";
+import { getMirror } from "@/main/mcp/canvas-mirror";
+import { openPageOf } from "@/shared/utils/pages";
 import {
   createComponents,
   deleteComponents,
@@ -8,17 +10,25 @@ import {
 } from "./component.service";
 import { getFrameLayouts, saveFrameLayouts, type FramePlace } from "./frame-layout.service";
 import { inTurn } from "./in-turn";
-import { putOnPage, readPages } from "./pages.service";
+import { listPages, putOnPage, readPages, type Page } from "./pages.service";
 
 // A workspace's frames: each its file (component.service), its page
 // (pages.service) and where it is on that page's canvas (frame-layout.service),
 // read and changed together here.
 
-// `layout` is null until the canvas has put the frame somewhere: one the
+// `layout` is null until the canvas has put the frame somewhere: one an
 // agent wrote is lined up after the rest, and saved there.
 export type Frame = { name: string; page: string; layout: FramePlace | null };
 export type NewFrame = NewComponent & { layout: Omit<FramePlace, "componentName"> };
 
+// The page the window has open there, or would on going to it.
+const openPageIn = (workspaceId: string, pages: Page[]) => openPageOf(pages, getMirror().pickedPages?.[workspaceId]).id;
+
+// A new frame goes on the page that's open as it appears, whoever wrote its
+// file and however. That's decided here, as it's first read: whatever says a
+// file came, this is how anyone hears of it, so none has it on another page
+// first. New is never put on a page, nor placed on a canvas: a file written
+// again keeps its page.
 export const listFrames = (workspaceId: string) =>
   inTurn(workspaceId, async () => {
     const [components, layouts, pages] = await Promise.all([
@@ -30,12 +40,36 @@ export const listFrames = (workspaceId: string) =>
     if (layouts.isErr()) return err(layouts.error);
     if (pages.isErr()) return err(pages.error);
     const byName = new Map(layouts.value.map((l) => [l.componentName, l]));
+    const { list, pageOf, wasPut } = pages.value;
+    const fresh = new Set(components.value.map((c) => c.name).filter((name) => !wasPut(name) && !byName.has(name)));
+    const freshPage = openPageIn(workspaceId, list);
+    const put = await putOnPage(workspaceId, freshPage, [...fresh]);
+    if (put.isErr()) return err(put.error);
     return ok(
       components.value.map(
-        ({ name }): Frame => ({ name, page: pages.value.pageOf(name), layout: byName.get(name) ?? null }),
+        ({ name }): Frame => ({
+          name,
+          page: fresh.has(name) ? freshPage : pageOf(name),
+          layout: byName.get(name) ?? null,
+        }),
       ),
     );
   });
+
+// The pages as agents are told of them.
+export const describePages = async (workspaceId: string) => {
+  const frames = await listFrames(workspaceId);
+  if (frames.isErr()) return err(frames.error);
+  return (await listPages(workspaceId)).map((pages) => {
+    const open = openPageIn(workspaceId, pages);
+    return pages.map(({ id, name }) => ({
+      id,
+      name,
+      open: id === open,
+      components: frames.value.filter((f) => f.page === id).map((f) => f.name),
+    }));
+  });
+};
 
 // New frames from the canvas (a paste, a duplicate, an undone delete), each
 // where it's given: all of them or none. On `page`, or without it on the one a

@@ -12,6 +12,10 @@ export type HostError = { message: string };
 
 export type WorkspaceSummary = { id: string; name: string };
 
+// `open`: the one the user has open there, or would on going to it, which is
+// where new frames go.
+export type PageSummary = { id: string; name: string; open: boolean; components: string[] };
+
 // The workspaces and what's on their disk and dev servers.
 export type WorkspaceHost = {
   listWorkspaces: () => Promise<Result<WorkspaceSummary[], HostError>>;
@@ -20,6 +24,16 @@ export type WorkspaceHost = {
   sourcePath: (id: string) => string;
   // Its frames' component names.
   listComponents: (id: string) => Promise<Result<string[], HostError>>;
+  // Its canvas's pages, in the user's order, each with the frames on it.
+  listPages: (id: string) => Promise<Result<PageSummary[], HostError>>;
+  createPage: (id: string, name?: string) => Promise<Result<{ id: string; name: string }, HostError>>;
+  renamePage: (id: string, page: string, name: string) => Promise<Result<{ id: string; name: string }, HostError>>;
+  // `notWrittenYet`: those with no file, on the page once they have one.
+  moveToPage: (
+    id: string,
+    page: string,
+    components: string[],
+  ) => Promise<Result<{ page: string; components: string[]; notWrittenYet: string[] }, HostError>>;
   devServer: (id: string) => DevServerToolInfo;
 };
 
