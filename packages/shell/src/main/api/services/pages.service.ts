@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ok, err } from "neverthrow";
 import { frameLayouts } from "@/main/api/models/frame-layout.model";
 import { framePages, pages } from "@/main/api/models/page.model";
@@ -13,43 +13,52 @@ import { inTurn } from "./in-turn";
 // and agents outside the app all change them with the commands here, and the
 // window hears of it as news (shared/app-events).
 
-export type Page = { id: number; name: string };
+export type Page = { id: string; name: string };
 
 const failed = (message: string) => err({ status: 500 as const, code: "DB_ERROR", message });
 const notFound = err({ status: 404 as const, code: "PAGE_NOT_FOUND", message: "That page isn't there any more" });
 
 const inWorkspace = (workspaceId: string) =>
   db
-    .select({ id: pages.id, name: pages.name })
+    .select({ id: pages.id, name: pages.name, position: pages.position, createdAt: pages.createdAt })
     .from(pages)
     .where(eq(pages.workspaceId, workspaceId))
-    .orderBy(asc(pages.position), asc(pages.id));
+    .orderBy(asc(pages.position));
 
 // The pages in order, and the one a frame is on. A workspace that has none
 // yet, new or from before there were pages, gets its first here, so nothing
 // that makes a workspace has to. For within a turn.
 export const readPages = async (workspaceId: string) => {
   try {
-    let list: Page[] = await inWorkspace(workspaceId);
-    if (list.length === 0) {
+    let found = await inWorkspace(workspaceId);
+    if (found.length === 0) {
       const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId));
       if (!workspace) return err({ status: 404 as const, code: "NOT_FOUND", message: "Workspace not found" });
-      await db.insert(pages).values({ workspaceId, name: "Page 1", position: 0 });
-      list = await inWorkspace(workspaceId);
+      await db.insert(pages).values({ workspaceId, name: "Page 1", position: 0, createdAt: new Date() });
+      found = await inWorkspace(workspaceId);
     }
     const rows = await db
       .select({ name: framePages.componentName, page: framePages.pageId })
       .from(framePages)
       .where(eq(framePages.workspaceId, workspaceId));
     const byName = new Map(rows.map((r) => [r.name, r.page]));
-    const oldest = Math.min(...list.map((p) => p.id));
-    return ok({ list, pageOf: (name: string) => byName.get(name) ?? oldest });
+    const oldest = found.reduce((a, b) => (b.createdAt < a.createdAt ? b : a)).id;
+    return ok({
+      list: found.map(({ id, name }): Page => ({ id, name })),
+      pageOf: (name: string) => byName.get(name) ?? oldest,
+      // For the next page: after them all, in the list and in age, though the
+      // clock hasn't moved on or was set back.
+      next: {
+        position: Math.max(...found.map((p) => p.position)) + 1,
+        createdAt: new Date(Math.max(Date.now(), ...found.map((p) => p.createdAt.getTime() + 1))),
+      },
+    });
   } catch (_e) {
     return failed("Failed to get pages");
   }
 };
 
-const onPage = (workspaceId: string, page: number, names: string[]) =>
+const onPage = (workspaceId: string, page: string, names: string[]) =>
   db
     .insert(framePages)
     .values(names.map((componentName) => ({ workspaceId, componentName, pageId: page })))
@@ -59,7 +68,7 @@ const onPage = (workspaceId: string, page: number, names: string[]) =>
     });
 
 // Puts these frames on a page readPages has. For within a turn.
-export const putOnPage = async (workspaceId: string, page: number, names: string[]) => {
+export const putOnPage = async (workspaceId: string, page: string, names: string[]) => {
   try {
     if (names.length > 0) await onPage(workspaceId, page, names);
     return ok(true);
@@ -76,14 +85,14 @@ export const createPage = (workspaceId: string, name?: string) =>
   inTurn(workspaceId, async () => {
     const read = await readPages(workspaceId);
     if (read.isErr()) return err(read.error);
-    const taken = new Set(read.value.list.map((p) => p.name));
-    let n = read.value.list.length + 1;
+    const { list, next } = read.value;
+    const taken = new Set(list.map((p) => p.name));
+    let n = list.length + 1;
     while (taken.has(`Page ${n}`)) n++;
     try {
-      const [last] = await db.select({ at: max(pages.position) }).from(pages).where(eq(pages.workspaceId, workspaceId));
       const [page] = await db
         .insert(pages)
-        .values({ workspaceId, name: name ?? `Page ${n}`, position: (last?.at ?? 0) + 1 })
+        .values({ workspaceId, name: name ?? `Page ${n}`, ...next })
         .returning({ id: pages.id, name: pages.name });
       announce({ type: "pages.changed", workspaceId });
       return ok(page!);
@@ -92,7 +101,7 @@ export const createPage = (workspaceId: string, name?: string) =>
     }
   });
 
-export const renamePage = (workspaceId: string, page: number, name: string) =>
+export const renamePage = (workspaceId: string, page: string, name: string) =>
   inTurn(workspaceId, async () => {
     try {
       const renamed = await db
@@ -111,7 +120,7 @@ export const renamePage = (workspaceId: string, page: number, name: string) =>
 // Moves one page in the list to just before another, or to the end (null).
 // Not the whole order: that would be refused, or undo it, when a page came or
 // went meanwhile.
-export const movePage = (workspaceId: string, page: number, before: number | null) =>
+export const movePage = (workspaceId: string, page: string, before: string | null) =>
   inTurn(workspaceId, async () => {
     const read = await readPages(workspaceId);
     if (read.isErr()) return err(read.error);
@@ -133,7 +142,7 @@ export const movePage = (workspaceId: string, page: number, before: number | nul
 // Only an empty page, and never the last one: its frames are moved or deleted
 // first. Where its deleted frames were goes with it: one written again is
 // lined up on the page it lands on, not dropped on what's there.
-export const deletePage = (workspaceId: string, page: number) =>
+export const deletePage = (workspaceId: string, page: string) =>
   inTurn(workspaceId, async () => {
     const read = await readPages(workspaceId);
     if (read.isErr()) return err(read.error);
@@ -178,7 +187,7 @@ const clearOf = (moving: FramePlace[], there: FramePlace[]) => {
 };
 
 // Moves frames to a page: all of them or none.
-export const moveFramesToPage = (workspaceId: string, page: number, names: string[]) =>
+export const moveFramesToPage = (workspaceId: string, page: string, names: string[]) =>
   inTurn(workspaceId, async () => {
     const read = await readPages(workspaceId);
     if (read.isErr()) return err(read.error);

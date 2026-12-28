@@ -71,7 +71,7 @@ describe("POST /:workspaceId/frames", () => {
     expect(res.status).toBe(200);
     // As main lists them.
     expect((await res.json()).created).toEqual(
-      ["CardCopy", "Hero Card"].map((name) => ({ name, page: expect.any(Number), layout: { ...layout, componentName: name } })),
+      ["CardCopy", "Hero Card"].map((name) => ({ name, page: expect.any(String), layout: { ...layout, componentName: name } })),
     );
     expect(readFileSync(file("CardCopy"), "utf-8")).toBe("// one\n");
     expect(readFileSync(file("Hero Card"), "utf-8")).toBe("// two\n");

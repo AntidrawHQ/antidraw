@@ -37,7 +37,7 @@ vi.mock("../api", () => ({
   listFrames: async () => {
     const { before, after, fails } = answers.shift() ?? {};
     await wait(before);
-    const read = [...main.files].map((name) => ({ name, page: 1, layout: main.places.get(name) ?? null }));
+    const read = [...main.files].map((name) => ({ name, page: "p1", layout: main.places.get(name) ?? null }));
     await wait(after);
     return fails ? failed : ok(read);
   },
@@ -53,7 +53,7 @@ vi.mock("../api", () => ({
       }
     }
     await wait(after);
-    return refused ? failed : ok(frames.map(({ name, layout }) => ({ name, page: 1, layout: { ...layout, componentName: name } })));
+    return refused ? failed : ok(frames.map(({ name, layout }) => ({ name, page: "p1", layout: { ...layout, componentName: name } })));
   },
   deleteFrames: async (_ws: string, names: string[]) => {
     const { before, after, fails } = answers.shift() ?? {};

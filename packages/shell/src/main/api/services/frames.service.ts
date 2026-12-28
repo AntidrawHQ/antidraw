@@ -16,7 +16,7 @@ import { putOnPage, readPages } from "./pages.service";
 
 // `layout` is null until the canvas has put the frame somewhere: one the
 // agent wrote is lined up after the rest, and saved there.
-export type Frame = { name: string; page: number; layout: FramePlace | null };
+export type Frame = { name: string; page: string; layout: FramePlace | null };
 export type NewFrame = NewComponent & { layout: Omit<FramePlace, "componentName"> };
 
 export const listFrames = (workspaceId: string) =>
@@ -41,7 +41,7 @@ export const listFrames = (workspaceId: string) =>
 // where it's given: all of them or none. On `page`, or without it on the one a
 // frame of its name was last on. The files first: a name that's taken is
 // refused there, and the frame that has it keeps its place.
-export const createFrames = (workspaceId: string, frames: NewFrame[], page?: number) =>
+export const createFrames = (workspaceId: string, frames: NewFrame[], page?: string) =>
   inTurn(workspaceId, async () => {
     const pages = await readPages(workspaceId);
     if (pages.isErr()) return err(pages.error);
