@@ -233,7 +233,6 @@ export const useFrameEdits = (workspaceId: string) => {
       const gone = [...deleted.map((d) => d.name), ...missing];
       if (gone.length === 0) throw new Error(`Couldn't move ${refused.join(", ")} to the trash`);
       if (refused.length > 0) toast(`Couldn't move ${refused.join(", ")} to the trash`);
-      setPlaces(gone);
       await setListed((list) => list.filter((c) => !gone.includes(c.name)));
       await shown(gone, false);
       return deleted.map(

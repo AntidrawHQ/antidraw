@@ -11,6 +11,7 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 // the real ones; what's around them stands in.
 
 const listComponents = vi.hoisted(() => vi.fn());
+const places = vi.hoisted(() => ({ current: [] as [] | undefined }));
 vi.mock("@/renderer/lib/api", () => ({ listComponents, getComponentSource: vi.fn(), watchAppEvents: vi.fn() }));
 vi.mock("@/renderer/canvas/Canvas", () => ({
   Canvas: ({ components }: { components: { name: string }[] }) => components.map((c) => <iframe key={c.name} title={c.name} />),
@@ -22,8 +23,8 @@ vi.mock("@/renderer/lib/workspace-ops", () => ({
   useAutoStartDevServer: () => {},
 }));
 vi.mock("@/renderer/lib/frame-layout-ops", () => ({
-  useFrameLayouts: () => ({ data: [], isPending: false }),
-  useSaveFrameLayouts: () => () => {},
+  useFrameLayouts: () => ({ data: places.current, isPending: false }),
+  usePlaceFrames: () => () => {},
 }));
 vi.mock("@/renderer/lib/thumbnail", () => ({
   useCanvasThumbnail: () => () => {},
@@ -63,6 +64,7 @@ const frames = () => [...document.querySelectorAll("iframe")];
 
 beforeEach(() => {
   listComponents.mockReset();
+  places.current = [];
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   useWorkspaceStore.setState({ activeWorkspaceId: "w" });
   document.body.innerHTML = `<div id="root"></div>`;
@@ -96,4 +98,27 @@ it("says so when there's no list to show", async () => {
   listComponents.mockResolvedValue(failed);
   await render();
   expect(document.body.textContent).toContain("Error loading components");
+});
+
+it("puts up no canvas without the frames' places, which it would save over", async () => {
+  listComponents.mockResolvedValue(ok([{ name: "Card" }]));
+  places.current = undefined;
+  await render();
+  expect(frames()).toEqual([]);
+  expect(document.body.textContent).toContain("Error loading where the frames are");
+});
+
+it("has a canvas for each workspace: a frame isn't another's of the same name", async () => {
+  listComponents.mockResolvedValue(ok([{ name: "Card" }]));
+  const open = async (activeWorkspaceId: string) => {
+    await act(async () => useWorkspaceStore.setState({ activeWorkspaceId }));
+    await loaded();
+    return frames();
+  };
+  await render();
+  const [others] = await open("other");
+  // Its list is there from before: nothing's loading in between.
+  const back = await open("w");
+  expect(back).toHaveLength(1);
+  expect(back[0]).not.toBe(others);
 });

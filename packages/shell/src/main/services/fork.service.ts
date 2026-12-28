@@ -1,7 +1,7 @@
 import { net } from "electron";
 import { getWorkspacePath, getWorkspaceSourcePath } from "@/main/api/init";
 import { workspaces, type Workspace } from "@/main/api/models/workspace.model";
-import { saveFrameLayouts } from "@/main/api/services/frame-layout.service";
+import { placeFrames } from "@/main/api/services/frame-layout.service";
 import { db } from "@/main/db";
 import { npmInstall } from "@/main/lib/package-manager";
 import { cloudFetch } from "@/main/services/account.service";
@@ -40,7 +40,7 @@ export async function* forkPublishedSite(siteId: string, signal?: AbortSignal): 
         .values({ id, name, forkedFromSiteId: siteId, forkedFromVersion: version })
         .returning();
       // Without them the canvas lays the frames out itself.
-      await saveFrameLayouts(id, layouts);
+      await placeFrames(id, layouts);
       return workspace!;
     },
   });

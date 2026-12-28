@@ -657,6 +657,15 @@ export const frameLayoutOf = (n: IframeReactFlowNode): FrameLayout => ({
   ...(n.data.autoHeight && { autoHeight: true }),
 });
 
+const sameLayout = (a: FrameLayout | undefined, b: FrameLayout) =>
+  a !== undefined &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.width === b.width &&
+  a.height === b.height &&
+  a.sized === b.sized &&
+  a.autoHeight === b.autoHeight;
+
 // A frame where it was saved.
 const placedFrame = (
   component: CanvasComponent,
@@ -730,8 +739,9 @@ type CanvasProps = {
   savedLayouts: FrameLayout[] | undefined;
   // The URL a frame loads to preview the component.
   frameUrl: (componentName: string) => string;
-  // Called (debounced) after frames are moved or resized. Without it, changes
-  // last only as long as the page.
+  // The frames that moved, were resized or were given a place, where they are
+  // now: called on every change (each step of a drag), so a host that saves
+  // them waits for a pause. Without it, changes last only as long as the page.
   onLayoutsChange?: (layouts: FrameLayout[]) => void;
   // A frame loaded or reported its size, for a host that waits for the
   // frames to settle (the shell's thumbnail).
@@ -821,25 +831,26 @@ export const Canvas = ({
   // to keep them from covering each other.
   const settlingRef = useRef(initial.settling);
 
-  // Ref to always hold latest nodes for debounced save
+  // The nodes as last rendered.
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
-
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const onLayoutsChangeRef = useRef(onLayoutsChange);
   onLayoutsChangeRef.current = onLayoutsChange;
 
-  const scheduleSave = useCallback(() => {
-    // The callback as of the change, not as of the save: a host that swaps it
-    // (the shell, for another workspace) must not get the old one's layout.
-    const onLayoutsChange = onLayoutsChangeRef.current;
-    if (!onLayoutsChange) return;
-    clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      onLayoutsChange(nodesRef.current.map(frameLayoutOf));
-    }, 500);
-  }, []);
+  // Where the host has each frame: those it gave a place, at first.
+  const toldRef = useRef<Map<string, FrameLayout>>(undefined);
+  toldRef.current ??= new Map(
+    initial.nodes.filter((n) => !initial.settling.includes(n.id)).map((n) => [n.id, frameLayoutOf(n)]),
+  );
+  // However a frame came to be where it is, the host is told.
+  useEffect(() => {
+    const told = toldRef.current!;
+    const now = new Map(nodes.map((n) => [n.id, frameLayoutOf(n)]));
+    toldRef.current = now;
+    const changed = [...now].filter(([id, layout]) => !sameLayout(told.get(id), layout)).map(([, layout]) => layout);
+    if (changed.length > 0) onLayoutsChangeRef.current?.(changed);
+  }, [nodes]);
 
   // The user's moves (a drag, or the arrow keys on a focused frame), each
   // told to the host once, when it ends, from where its frames were before it.
@@ -872,7 +883,6 @@ export const Canvas = ({
   // Cleanup timeout on unmount
   useEffect(() => {
     return () => {
-      clearTimeout(saveTimeoutRef.current);
       clearTimeout(moveTimerRef.current);
     };
   }, []);
@@ -955,15 +965,8 @@ export const Canvas = ({
       if (changes.some((c) => c.type === "position" || (c.type === "select" && c.selected))) {
         settlingRef.current = [];
       }
-
-      const hasLayoutChange = changes.some(
-        (c) => c.type === "position" || c.type === "dimensions",
-      );
-      if (hasLayoutChange) {
-        scheduleSave();
-      }
     },
-    [onNodesChange, setNodes, scheduleSave, trackMoves],
+    [onNodesChange, setNodes, trackMoves],
   );
 
   // The size menu's change to a frame's size. Its size is the one set from
@@ -985,9 +988,8 @@ export const Canvas = ({
           return { ...n, width: clampSize(next.w), height, data: { ...n.data, sized: true, autoHeight } };
         }),
       );
-      scheduleSave();
     },
-    [setNodes, scheduleSave],
+    [setNodes],
   );
 
   const controls = useMemo<CanvasControls>(
@@ -1001,7 +1003,6 @@ export const Canvas = ({
         if (changes.length === 0) return;
         settlingRef.current = [];
         onNodesChange(changes);
-        scheduleSave();
       },
       flushMoves,
       onFramesMoved: (listener) => {
@@ -1009,7 +1010,7 @@ export const Canvas = ({
         return () => moveListenersRef.current.delete(listener);
       },
     }),
-    [flushMoves, onNodesChange, scheduleSave],
+    [flushMoves, onNodesChange],
   );
 
   const handleNodesChangeRef = useRef(handleNodesChange);
@@ -1042,7 +1043,6 @@ export const Canvas = ({
             setNodes((nodes) =>
               nodes.map((n) => (n.id === node.id ? { ...n, data: { ...n.data, autoHeight: false } } : n)),
             );
-            scheduleSave();
           }
           return;
         }
@@ -1142,12 +1142,10 @@ export const Canvas = ({
       );
     });
 
-    // A placed frame's layout is saved even if its component never sizes it.
-    if (arriving.some((c) => layoutMap.has(c.name))) scheduleSave();
     // The first frames of an empty canvas: brought into view, as the frames
     // the canvas opens with are.
     if (shown.size === 0 && arriving.length > 0) void reactFlow.fitView();
-  }, [components, frameUrl, setNodes, scheduleSave, reactFlow]);
+  }, [components, frameUrl, setNodes, reactFlow]);
 
   // After a box selection xyflow keeps a selection rect on top of the selected
   // nodes, and it swallows the double click that enters interaction mode. Around

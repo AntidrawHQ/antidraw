@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useUserComponents } from "./store/userComponents";
 import { useWorkspaceStore } from "./store/workspace";
 import { useDevServerStatus, useAutoStartDevServer } from "./lib/workspace-ops";
-import { useFrameLayouts, useSaveFrameLayouts } from "./lib/frame-layout-ops";
+import { useFrameLayouts, usePlaceFrames } from "./lib/frame-layout-ops";
 import type { FrameLayoutData } from "./lib/api";
 import { cn } from "./lib/utils";
 import { Canvas, useFocusComponent, type FrameLayer } from "./canvas/Canvas";
@@ -91,7 +91,7 @@ const WorkspaceCanvas = ({
   // A deleted component's frame leaves the canvas, and its selection with it.
   useEffect(() => keepSelectionIn(new Set(userComponents.map((c) => c.name))), [userComponents]);
 
-  const saveLayouts = useSaveFrameLayouts(workspaceId);
+  const placeFrames = usePlaceFrames(workspaceId);
 
   const empty = userComponents.length === 0;
 
@@ -100,7 +100,7 @@ const WorkspaceCanvas = ({
       components={userComponents}
       savedLayouts={savedLayouts}
       frameUrl={frameUrl}
-      onLayoutsChange={saveLayouts}
+      onLayoutsChange={placeFrames}
       onFrameActivity={onFrameActivity}
       onFullscreen={openFullscreen}
       onSeeCode={seeCode}
@@ -193,9 +193,16 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
     return <CanvasPlaceholder subtitle="Error loading components" className={className} />;
   }
 
-  // The right panel (Design, Comments) beside the frames.
+  // Not a canvas with nowhere to put its frames: it would line them all up,
+  // and save that over where they are.
+  if (!frameLayouts) {
+    return <CanvasPlaceholder subtitle="Error loading where the frames are" className={className} />;
+  }
+
+  // The right panel (Design, Comments) beside the frames. A canvas for each
+  // workspace: a frame of the last one's isn't this one's of the same name.
   return (
-    <ReactFlowProvider>
+    <ReactFlowProvider key={activeWorkspaceId}>
       {/* A press here takes the focus from the side panel (keys/react): the
           chat's draft doesn't keep the canvas's keys after a Shift+click. */}
       <div {...pressTakesFocus} className={cn("flex min-w-0", className)}>
