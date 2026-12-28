@@ -161,7 +161,8 @@ Signed-in users publish a workspace's built components and its `canvas.json`,
 served at `<slug>.antidraw.app` by a separate Worker (`@antidraw/site-worker`).
 People visit the site's share page, `antidraw.com/s/<slug>` (the `url`
 `POST /api/sites` returns): the canvas, which reads `canvas.json` from the site
-and shows each component in an iframe of its `/preview`. The site's own `/`
+and shows each component in an iframe of its `/preview`, one page of the
+workspace at a time (`?p=<page id>` opens another). The site's own `/`
 redirects there. `GET /api/sites` lists the user's sites that have a version
 live, with each one's share page, where its files are (`filesUrl`, from
 `SITE_URL_PATTERN`), its version and when that went live: the app's dashboard
@@ -211,10 +212,10 @@ share page (`og:image`) and the app's dashboard
 a queue (`antidraw-site-previews`); this Worker is its consumer too, and
 `PREVIEW_DELAY_SECONDS` later it has [Browser Run](https://developers.cloudflare.com/browser-run/)
 take a screenshot of the share page's picture view,
-`antidraw.com/s/<slug>?shot=1`: the canvas alone, on the part of it worth
-showing, which marks itself `[data-frames-ready]` once its frames have
-rendered (`@antidraw/share-page`'s `src/shot.ts`). The picture, 1200×630 at
-2x, is stored with the publish (`SiteStore.putPreview`), and the site Worker
+`antidraw.com/s/<slug>?shot=1`: the canvas of the first page with something on
+it, alone, on the part of it worth showing, which marks itself
+`[data-frames-ready]` once its frames have rendered (`@antidraw/share-page`'s
+`src/shot.ts`). The picture, 1200×630 at 2x, is stored with the publish (`SiteStore.putPreview`), and the site Worker
 serves the live version's at `<slug>.antidraw.app/_antidraw/og.jpg`.
 
 Nothing outside reaches the capture: there is no route for it, and the

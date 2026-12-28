@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { framesInReadingOrder, openFrame, openName, pageViewport, searchWith } from "./frames";
+import { framesInReadingOrder, openFrame, openName, pageInUrl, pageViewport, searchWith, searchWithPage } from "./frames";
 
 const at = (componentName: string, x: number, y: number, width = 800, height = 600) => ({
   componentName,
@@ -102,5 +102,33 @@ describe("the open component in the URL", () => {
     expect(openFrame(searchWith("", "Pricing Page"), frames)).toBe(1);
     expect(searchWith("?utm_source=slack&c=Hero", null)).toBe("?utm_source=slack");
     expect(searchWith("?c=Hero", null)).toBe("");
+  });
+});
+
+describe("the open page in the URL", () => {
+  const pages = [
+    { id: "one", components: named("Hero", "Footer") },
+    { id: "two", components: named("Checkout") },
+    { id: "three", components: [] },
+  ];
+
+  it("is the page the URL names, empty or not", () => {
+    expect([pageInUrl("?p=two", pages), pageInUrl("?p=three", pages)]).toEqual(["two", "three"]);
+  });
+
+  it("is the page of the component the URL names, when it names no page there is", () => {
+    expect([pageInUrl("?c=Checkout", pages), pageInUrl("?p=gone&c=Checkout", pages)]).toEqual(["two", "two"]);
+    expect(pageInUrl("?p=one&c=Checkout", pages)).toBe("one");
+  });
+
+  it("is none for a URL that names neither, or ones the snapshot doesn't have", () => {
+    expect(["", "?utm_source=slack", "?p=gone", "?c=Gone", "?p=&c="].map((search) => pageInUrl(search, pages))).toEqual(
+      [null, null, null, null, null],
+    );
+  });
+
+  it("is written without touching other parameters", () => {
+    expect(searchWithPage("?utm_source=slack&p=one", "two")).toBe("?utm_source=slack&p=two");
+    expect(pageInUrl(searchWithPage("?c=Hero", "two"), pages)).toBe("two");
   });
 });

@@ -1,6 +1,6 @@
-import { ReactFlowProvider, useStoreApi, type Viewport } from "@xyflow/react";
+import type { Viewport } from "@xyflow/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import type { Page } from "@/main/api";
 import { usePagesStore } from "./store/pages";
 import { useWorkspaceStore } from "./store/workspace";
@@ -12,6 +12,7 @@ import { useDevServerStatus, useAutoStartDevServer } from "./lib/workspace-ops";
 import { useFrameLayouts, useFrameNames, usePlaceFrames } from "./lib/frame-ops";
 import { cn } from "./lib/utils";
 import { Canvas, useFocusComponent, type FrameLayer, type FrameLayout } from "./canvas/Canvas";
+import { PageCanvases } from "./canvas/PageCanvases";
 import { CanvasToolbar } from "./components/CanvasToolbar";
 import { pressTakesFocus } from "./keys/react";
 import { CanvasFind } from "./canvas-find/CanvasFind";
@@ -81,14 +82,10 @@ const openFullscreen = (url: string) => {
 // workspace's thumbnail isn't taken with it showing.
 const SIZE_MENU = { Covers: CoversCanvas };
 
-// How long a page's frames stay loaded once another page is open.
-const UNLOAD_AFTER_MS = 15 * 60_000;
-
 type WorkspaceFrame = { name: string; page: string };
 
-// One page's canvas: the open one, or one that was, hidden under it with its
-// frames as they were left. Hidden, it only shows what main says of its
-// frames: the keys, the comments and the edits are the open page's.
+// One page's canvas (canvas/PageCanvases). Hidden, it only shows what main says
+// of its frames: the keys, the comments and the edits are the open page's.
 const PageCanvas = ({
   workspaceId,
   page,
@@ -97,8 +94,7 @@ const PageCanvas = ({
   port,
   savedLayouts,
   opening,
-  views,
-  onUnload,
+  initialView,
 }: {
   workspaceId: string;
   page: string;
@@ -108,9 +104,7 @@ const PageCanvas = ({
   port: number;
   savedLayouts: FrameLayout[] | undefined;
   opening: boolean;
-  // Where the view was on each page unloaded since the workspace opened.
-  views: Map<string, Viewport>;
-  onUnload: (page: string) => void;
+  initialView: Viewport | undefined;
 }) => {
   // Inspect and Comment pick in the frames themselves.
   const picking = useCanvasTool() !== "pointer";
@@ -125,25 +119,6 @@ const PageCanvas = ({
   );
 
   const placeFrames = usePlaceFrames(workspaceId, page);
-
-  const [initialView] = useState(() => views.get(page));
-  const store = useStoreApi();
-  // In a layout effect, and here rather than in the canvas: React Flow empties
-  // its store as it goes, and a parent's cleanup comes before its children's.
-  useLayoutEffect(
-    () => () => {
-      const { transform, fitViewQueued } = store.getState();
-      // A view still to be fitted isn't one to go back to.
-      if (!fitViewQueued) views.set(page, { x: transform[0], y: transform[1], zoom: transform[2] });
-    },
-    [store, views, page],
-  );
-
-  useEffect(() => {
-    if (open) return;
-    const timer = setTimeout(() => onUnload(page), UNLOAD_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [open, page, onUnload]);
 
   return (
     <Canvas
@@ -196,14 +171,6 @@ const WorkspaceCanvas = ({
   const picked = usePagesStore((s) => s.picked[workspaceId]);
   const openPage = openPageOf(pages, picked).id;
 
-  // The pages loaded: the open one, and those hidden since, until each has
-  // been for long enough. In the order they were opened, not the pages' own:
-  // a canvas that moves in the document has its frames load again.
-  const [loaded, setLoaded] = useState([openPage]);
-  if (!loaded.includes(openPage)) setLoaded([...loaded, openPage]);
-  const unload = useCallback((page: string) => setLoaded((loaded) => loaded.filter((p) => p !== page)), []);
-  const [views] = useState(() => new Map<string, Viewport>());
-
   // A frame to go to that's on another page: that page is opened, and the
   // frame there at once, with no flight from wherever its view was.
   const focusName = useWorkspaceStore((s) => s.focusComponentName);
@@ -239,23 +206,19 @@ const WorkspaceCanvas = ({
 
   return (
     <div className={cn("relative isolate", className)}>
-      {loaded
-        .filter((page) => pages.some((p) => p.id === page))
-        .map((page) => (
-          <ReactFlowProvider key={page}>
-            <PageCanvas
-              workspaceId={workspaceId}
-              page={page}
-              open={page === openPage}
-              frames={frames}
-              port={port}
-              savedLayouts={savedLayouts}
-              opening={opening}
-              views={views}
-              onUnload={unload}
-            />
-          </ReactFlowProvider>
-        ))}
+      <PageCanvases pages={pages} open={openPage}>
+        {(page, view) => (
+          <PageCanvas
+            workspaceId={workspaceId}
+            page={page}
+            frames={frames}
+            port={port}
+            savedLayouts={savedLayouts}
+            opening={opening}
+            {...view}
+          />
+        )}
+      </PageCanvases>
       {empty ? (
         // No frames on any page (a new workspace, or its last one deleted): the
         // onboarding's prompts, each run in the chat. Over the canvas, not in

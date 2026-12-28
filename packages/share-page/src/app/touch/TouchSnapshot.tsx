@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { CanvasFile } from "@/renderer/canvas/canvas-file";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { SitePage } from "@/renderer/canvas/canvas-file";
 import logoUrl from "@/renderer/assets/antidraw-icon.svg";
-import { framesInReadingOrder, openName, searchWith, type Frame } from "../../frames";
+import { framesInReadingOrder, openName, pageInUrl, searchWith, type Frame } from "../../frames";
 import { ChevronLeft, ChevronRight, Info } from "./icons";
 import { Stage } from "./Stage";
 
 // A snapshot on a phone or tablet. The canvas runs every component at once,
 // which is more memory than a page gets there, so this shows them as a list
 // and runs one at a time: a tap opens a component, and Previous / Next walk
-// through the rest without going back to the list.
+// through the rest, on every page, without going back to the list.
 
 // Marks the history entry a tap on the list made, so "All" can go back to
 // the list's own entry; a link that opened on a component has no list behind
@@ -160,8 +160,22 @@ const OnScreen = ({
   </div>
 );
 
-export const TouchSnapshot = ({ file, frameUrl }: { file: CanvasFile; frameUrl: (name: string) => string }) => {
-  const frames = useMemo(() => framesInReadingOrder(file), [file]);
+// To the page a link is to, as the list is first there: a ref, so only then.
+const scrollTo = (heading: HTMLElement | null) => heading?.scrollIntoView();
+
+export const TouchSnapshot = ({
+  name,
+  pages,
+  frameUrl,
+}: {
+  name: string;
+  pages: SitePage[];
+  frameUrl: (name: string) => string;
+}) => {
+  const lists = useMemo(() => pages.map((page) => ({ page, frames: framesInReadingOrder(page) })), [pages]);
+  const frames = useMemo(() => lists.flatMap((list) => list.frames), [lists]);
+  // Not the first one: the top of the list is where that is.
+  const [linkedPage] = useState(() => pageInUrl(window.location.search, pages.slice(1)));
   const { at, slides, open, step, close } = useOpenFrame(frames);
   const frame = at === null ? null : frames[at];
 
@@ -172,9 +186,10 @@ export const TouchSnapshot = ({ file, frameUrl }: { file: CanvasFile; frameUrl: 
       <OnScreen height="fill" inert={frame !== null}>
         <div className="h-full overflow-y-auto overscroll-contain">
           <div className="px-5 pb-3 pt-8">
-            <h1 className="m-0 truncate text-[17px] font-semibold tracking-[-0.015em]">{file.name}</h1>
+            <h1 className="m-0 truncate text-[17px] font-semibold tracking-[-0.015em]">{name}</h1>
             <div className="text-[12.5px] text-[#9a9a9a]">
               {frames.length} {frames.length === 1 ? "component" : "components"}
+              {pages.length > 1 && ` on ${pages.length} pages`}
             </div>
             {/* Above the list: under a long one it would be a screen or more down. */}
             <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-[rgba(100,116,139,0.14)] px-3 py-2.5 ring-1 ring-inset ring-[rgba(148,163,184,0.24)]">
@@ -185,28 +200,45 @@ export const TouchSnapshot = ({ file, frameUrl }: { file: CanvasFile; frameUrl: 
               </p>
             </div>
           </div>
-          <ul className="m-0 list-none p-0 pb-6">
-            {frames.map((item, index) => (
-              <li key={item.name}>
-                <button
-                  type="button"
-                  onClick={() => open(index)}
-                  className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors active:bg-white/[0.06]"
-                >
-                  <Shape frame={item} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium tracking-[-0.01em]">{item.name}</span>
-                    {item.sized && (
-                      <span className="block text-[12px] tabular-nums text-[#9a9a9a]">
-                        {Math.round(item.width)} × {Math.round(item.height)}
-                      </span>
-                    )}
-                  </span>
-                  <ChevronRight size={16} className="shrink-0 text-[#6b6b6b]" />
-                </button>
-              </li>
+          <div className="pb-6">
+            {lists.map(({ page, frames: onPage }) => (
+              <Fragment key={page.id}>
+                {pages.length > 1 && (
+                  <h2
+                    ref={page.id === linkedPage ? scrollTo : undefined}
+                    className="m-0 truncate px-5 pt-4 pb-1 text-[12.5px] font-medium text-[#9a9a9a]"
+                  >
+                    {page.name}
+                  </h2>
+                )}
+                {onPage.length === 0 && (
+                  <p className="m-0 px-5 py-2.5 text-[13px] text-[#6b6b6b]">Nothing on this page yet</p>
+                )}
+                <ul className="m-0 list-none p-0">
+                  {onPage.map((item) => (
+                    <li key={item.name}>
+                      <button
+                        type="button"
+                        onClick={() => open(frames.indexOf(item))}
+                        className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors active:bg-white/[0.06]"
+                      >
+                        <Shape frame={item} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-medium tracking-[-0.01em]">{item.name}</span>
+                          {item.sized && (
+                            <span className="block text-[12px] tabular-nums text-[#9a9a9a]">
+                              {Math.round(item.width)} × {Math.round(item.height)}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight size={16} className="shrink-0 text-[#6b6b6b]" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Fragment>
             ))}
-          </ul>
+          </div>
         </div>
       </OnScreen>
       <OnScreen height={57} inert={frame !== null}>

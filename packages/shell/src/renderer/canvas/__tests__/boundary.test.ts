@@ -21,8 +21,10 @@ it("imports only what the share page can run", () => {
   expect([...imports].sort()).toMatchInlineSnapshot(`
     [
       "./Canvas",
+      "./PageCanvases",
       "./PillToggleToolbar",
       "./SizeMenu",
+      "./canvas-file",
       "./canvas.css",
       "./frame-size",
       "./semaphore",
@@ -32,6 +34,7 @@ it("imports only what the share page can run", () => {
       "@ui-sdk/react/listbox",
       "@ui-sdk/react/number-input",
       "@ui-sdk/react/popover",
+      "@ui-sdk/react/select",
       "@ui-sdk/react/toolbar",
       "@xyflow/react",
       "@xyflow/react/dist/style.css",
