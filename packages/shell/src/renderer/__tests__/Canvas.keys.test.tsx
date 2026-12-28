@@ -42,7 +42,7 @@ vi.mock("@/renderer/lib/workspace-ops", () => ({
 }));
 vi.mock("@/renderer/lib/frame-layout-ops", () => ({
   useFrameLayouts: () => ({ data: [], isPending: false }),
-  useSaveFrameLayouts: () => () => {},
+  usePlaceFrames: () => () => {},
 }));
 vi.mock("@/renderer/lib/thumbnail", () => ({ useCanvasThumbnail: () => () => {}, CoversCanvas: () => null }));
 vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => () => {} }));

@@ -1,6 +1,7 @@
 import { frameLayouts, type NewFrameLayout } from "@/main/api/models/frame-layout.model";
+import { workspaces } from "@/main/api/models/workspace.model";
 import { db } from "@/main/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ok, err } from "neverthrow";
 
 export const getFrameLayouts = async (workspaceId: string) => {
@@ -20,31 +21,44 @@ export const getFrameLayouts = async (workspaceId: string) => {
   }
 };
 
-type FrameLayoutInput = Omit<NewFrameLayout, "workspaceId">;
+type FramePlace = Omit<NewFrameLayout, "workspaceId">;
 
-export const saveFrameLayouts = async (
-  workspaceId: string,
-  layouts: FrameLayoutInput[],
-) => {
+// Puts these frames where they're given, and leaves the others where they
+// are. A frame that's gone keeps its place: written again (as an agent does
+// to a file), it's back there.
+export const placeFrames = async (workspaceId: string, places: FramePlace[]) => {
   try {
-    await db.transaction(async (tx) => {
-      await tx
-        .delete(frameLayouts)
-        .where(eq(frameLayouts.workspaceId, workspaceId));
+    const [workspace] = await db
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId));
+    if (!workspace) {
+      return err({ status: 404 as const, code: "NOT_FOUND", message: "Workspace not found" });
+    }
 
-      if (layouts.length > 0) {
-        await tx
-          .insert(frameLayouts)
-          .values(layouts.map((l) => ({ workspaceId, ...l })));
-      }
-    });
+    if (places.length > 0) {
+      await db
+        .insert(frameLayouts)
+        .values(places.map((p) => ({ ...p, workspaceId })))
+        .onConflictDoUpdate({
+          target: [frameLayouts.workspaceId, frameLayouts.componentName],
+          set: {
+            x: sql`excluded.x`,
+            y: sql`excluded.y`,
+            width: sql`excluded.width`,
+            height: sql`excluded.height`,
+            sized: sql`excluded.sized`,
+            autoHeight: sql`excluded.auto_height`,
+          },
+        });
+    }
 
     return ok(true);
   } catch (_e) {
     return err({
       status: 500 as const,
       code: "DB_ERROR",
-      message: "Failed to save frame layouts",
+      message: "Failed to place frames",
     });
   }
 };

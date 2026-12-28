@@ -22,7 +22,7 @@ import { track } from "@/main/lib/posthog";
 import { listConversations } from "../services/chat.service";
 import {
   getFrameLayouts,
-  saveFrameLayouts,
+  placeFrames,
 } from "../services/frame-layout.service";
 import {
   listComponents,
@@ -320,7 +320,7 @@ workspaceController.get(
 
 // Frame Layout endpoints
 
-const frameLayoutSchema = z.object({
+export const placeFramesSchema = z.object({
   layouts: z.array(
     z.object({
       componentName: z.string().min(1),
@@ -350,14 +350,15 @@ workspaceController.get(
   },
 );
 
-workspaceController.put(
+// The frames that moved or were resized, not all of them.
+workspaceController.patch(
   "/:workspaceId/frame-layouts",
   zValidator("param", workspaceIdParamSchema),
-  zValidator("json", frameLayoutSchema),
+  zValidator("json", placeFramesSchema),
   async (ctx) => {
     const { workspaceId } = ctx.req.valid("param");
     const { layouts } = ctx.req.valid("json");
-    const result = await saveFrameLayouts(workspaceId, layouts);
+    const result = await placeFrames(workspaceId, layouts);
 
     if (result.isErr()) {
       const { status, code, message } = result.error;

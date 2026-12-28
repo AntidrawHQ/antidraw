@@ -348,47 +348,27 @@ it("leaves the frames where they are once the user picks one", async () => {
   expect(positions()["Hero Card-1"]).toBe("translate(410px,20px)");
 });
 
-it("saves a change with the callback given when it happened", async () => {
-  vi.useFakeTimers();
-  try {
-    const before = vi.fn();
-    const after = vi.fn();
-    const canvas = await renderCanvas(before);
-    await postSize(SITE, 640, 480);
-    // The host moves on (the shell, to another workspace) before the save.
-    canvas.rerender(after);
-    await act(async () => vi.advanceTimersByTime(500));
-    expect({ before: before.mock.calls, after: after.mock.calls }).toMatchInlineSnapshot(`
-      {
-        "after": [],
-        "before": [
-          [
-            [
-              {
-                "componentName": "Card",
-                "height": 480,
-                "width": 640,
-                "x": 10,
-                "y": 20,
-              },
-              {
-                "componentName": "Hero Card",
-                "height": 300,
-                "width": 400,
-                "x": 750,
-                "y": 20,
-              },
-            ],
-          ],
-        ],
-      }
-    `);
-  } finally {
-    vi.useRealTimers();
-  }
+it("tells the host of the frames that changed, and no others, on the callback it has then", async () => {
+  const before = vi.fn();
+  const after = vi.fn();
+  const canvas = await renderCanvas(before);
+  // Card was given its place: only Hero Card's is news.
+  expect(before.mock.calls).toEqual([[[{ componentName: "Hero Card", x: 410, y: 20, width: 400, height: 300 }]]]);
+  await postSize(SITE, 640, 480);
+  canvas.rerender(after);
+  expect({ before: before.mock.calls.at(-1), after: after.mock.calls }).toEqual({
+    // Card grew, and Hero Card made room for it.
+    before: [
+      [
+        { componentName: "Card", x: 10, y: 20, width: 640, height: 480 },
+        { componentName: "Hero Card", x: 750, y: 20, width: 400, height: 300 },
+      ],
+    ],
+    after: [],
+  });
 });
 
-it("takes a deleted component's frame off the canvas, out of the row and out of the save", async () => {
+it("takes a deleted component's frame off the canvas and out of the row, and isn't told of again", async () => {
   vi.useFakeTimers();
   try {
     const onLayoutsChange = vi.fn();
@@ -419,13 +399,6 @@ it("takes a deleted component's frame off the canvas, out of the row and out of 
             "Hero Card-1": "translate(410px,20px)",
           },
           "saved": [
-            {
-              "componentName": "Card",
-              "height": 200,
-              "width": 300,
-              "x": 10,
-              "y": 20,
-            },
             {
               "componentName": "Footer",
               "height": 300,
@@ -483,7 +456,9 @@ const resize = (id: string, width: number, height: number, resizing: boolean) =>
     ]);
   });
 const savedOf = (saved: ReturnType<typeof vi.fn>, componentName: string) =>
-  (saved.mock.calls.at(-1)?.[0] as FrameLayout[] | undefined)?.find((l) => l.componentName === componentName);
+  (saved.mock.calls.flatMap(([layouts]) => layouts) as FrameLayout[])
+    .filter((l) => l.componentName === componentName)
+    .at(-1);
 
 it("keeps an Auto height through a drag of the frame's side edge, at its content's height, and drops it for a drag of its height", async () => {
   vi.useFakeTimers();

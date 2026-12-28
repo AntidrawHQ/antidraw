@@ -67,6 +67,9 @@ const run = async (
   const layouts = await getFrameLayouts(workspaceId);
   if (layouts.isErr()) return err(layouts.error);
 
+  // A frame that's gone keeps its place here (placeFrames), not on the site.
+  const there = new Set(components.value.map((c) => c.name));
+
   const { name, siteId, siteUrl } = workspace.value;
   const gitDir = path.join(getWorkspacePath(workspaceId), "publish.git");
   const published = await publishSite({
@@ -86,7 +89,7 @@ const run = async (
       version: 1,
       name,
       components: components.value,
-      layouts: layouts.value.map(canvasLayout),
+      layouts: layouts.value.filter((l) => there.has(l.componentName)).map(canvasLayout),
     },
     site: siteId && siteUrl ? { id: siteId, url: siteUrl } : null,
     // cloudFetch as fetch: signed out is the server's 401 (the token is

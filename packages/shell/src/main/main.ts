@@ -7,6 +7,8 @@ import path from "path";
 import { pathToFileURL } from "url";
 
 import { app as HonoAPI } from "./api";
+import { placeFramesSchema } from "./api/controllers/workspace.controller";
+import { placeFrames } from "./api/services/frame-layout.service";
 
 // Increase file descriptor limit for POSIX systems (macOS/Linux)
 // Each network connection uses a file descriptor - with many iframes
@@ -230,6 +232,22 @@ app.whenReady().then(async () => {
     if (event.sender !== mainWindow?.webContents && !previewWindows.has(event.sender)) return;
     if (!isRendererEvent(name)) return;
     track(name, toAnalyticsProperties(properties));
+  });
+
+  // The window's frames' places not saved yet, as it closes or reloads
+  // (renderer/lib/frame-layout-ops.ts). It waits for the answer, so there
+  // always is one, and soon.
+  ipcMain.on("frames:place", async (event, workspaceId: unknown, layouts: unknown) => {
+    try {
+      const places = placeFramesSchema.safeParse({ layouts });
+      if (event.sender !== mainWindow?.webContents || typeof workspaceId !== "string" || !places.success) return;
+      await Promise.race([
+        placeFrames(workspaceId, places.data.layouts),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
+      ]);
+    } finally {
+      event.returnValue = null;
+    }
   });
 
   // The Feedback panel's message. Rejects when it didn't send.
