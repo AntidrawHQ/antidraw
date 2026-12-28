@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { text, integer, sqliteTable, primaryKey, index } from "drizzle-orm/sqlite-core";
 import { relations } from "drizzle-orm";
 import { workspaces } from "./workspace.model";
@@ -7,14 +8,19 @@ import { workspaces } from "./workspace.model";
 export const pages = sqliteTable(
   "pages",
   {
-    // An integer, so Claude reads and names it as "4", not a UUID. Never one
-    // used before, so the lowest is the oldest page.
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    // A UUID, so it's the same page in any database its workspace is in.
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: integer("position").notNull(),
+    // No two of a workspace's are the same (createPage): one is the oldest.
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [index("pages_workspace_idx").on(table.workspaceId)],
 );
@@ -30,7 +36,7 @@ export const framePages = sqliteTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     componentName: text("component_name").notNull(),
-    pageId: integer("page_id")
+    pageId: text("page_id")
       .notNull()
       .references(() => pages.id, { onDelete: "cascade" }),
   },

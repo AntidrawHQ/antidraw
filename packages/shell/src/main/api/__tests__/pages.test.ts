@@ -56,16 +56,16 @@ const write = (ws: string, name: string) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, `${name}.tsx`), "");
 };
-const create = (ws: string, at: Record<string, number>, page?: number) =>
+const create = (ws: string, at: Record<string, number>, page?: string) =>
   send("POST", `${ws}/frames`, {
     frames: Object.entries(at).map(([name, x]) => ({ name, source: "", layout: { ...size, x } })),
     page,
   });
 const add = (ws: string, name?: string) => send("POST", `${ws}/pages`, { name }) as Promise<Page>;
-const remove = (ws: string, page: number) => send("DELETE", `${ws}/pages/${page}`);
+const remove = (ws: string, page: string) => send("DELETE", `${ws}/pages/${page}`);
 const trash = (ws: string, ...names: string[]) => send("POST", `${ws}/frames/delete`, { names });
-const moveTo = (ws: string, page: number, ...names: string[]) => send("POST", `${ws}/pages/${page}/frames`, { names });
-const order = (ws: string, page: number, before: number | null) => send("POST", `${ws}/pages/${page}/move`, { before });
+const moveTo = (ws: string, page: string, ...names: string[]) => send("POST", `${ws}/pages/${page}/frames`, { names });
+const order = (ws: string, page: string, before: string | null) => send("POST", `${ws}/pages/${page}/move`, { before });
 const pageList = async (ws: string) => (await send("GET", `${ws}/pages`)) as Page[];
 // Each frame as "page: x".
 const frames = async (ws: string) => {
@@ -110,13 +110,32 @@ test("pages are made, named and put in order", async () => {
   );
 });
 
+test("the first page made is the oldest, whatever the clock says", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    for (const later of [0, -60_000]) {
+      const ws = await newWorkspace();
+      vi.setSystemTime(1_800_000_000_000);
+      // Page 1 is made as this one is asked for.
+      const two = await add(ws);
+      vi.setSystemTime(1_800_000_000_000 + later);
+      const more = [two, await add(ws), await add(ws)];
+      for (const page of more) await order(ws, page.id, (await pageList(ws))[0]!.id);
+      write(ws, "Agents");
+      expect(await frames(ws)).toEqual({ Agents: "Page 1: undefined" });
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("what's gone, another workspace's, or not a name is refused", async () => {
   const [ws, other] = [await newWorkspace(), await newWorkspace()];
   const [mine] = await pageList(ws);
   const [theirs] = await pageList(other);
   write(ws, "Card");
   const refused = [
-    ...[theirs!.id, 999_999].flatMap((page) => [
+    ...[theirs!.id, crypto.randomUUID()].flatMap((page) => [
       send("PATCH", `${ws}/pages/${page}`, { name: "x" }),
       remove(ws, page),
       order(ws, page, null),
@@ -128,6 +147,7 @@ test("what's gone, another workspace's, or not a name is refused", async () => {
   expect(new Set(await Promise.all(refused))).toEqual(new Set(["PAGE_NOT_FOUND"]));
   expect(await moveTo(ws, (await add(ws)).id, "Card", "Gone")).toBe("FRAME_NOT_FOUND");
   expect(await add(ws, " ")).toBe(400);
+  expect(await remove(ws, "4")).toBe(400);
   expect(await send("GET", `${crypto.randomUUID()}/pages`)).toBe("NOT_FOUND");
   expect(await frames(ws)).toEqual({ Card: "Page 1: undefined" });
   expect((await pageList(other)).map((p) => p.name)).toEqual(["Page 1"]);

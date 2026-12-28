@@ -342,7 +342,7 @@ workspaceController.get(
 
 const createFramesSchema = z.object({
   frames: z.array(z.object({ name: frameName, source: z.string(), layout: layoutSchema })).min(1),
-  page: z.number().int().optional(),
+  page: z.uuid().optional(),
 });
 
 workspaceController.post(
@@ -413,7 +413,7 @@ workspaceController.patch(
 // Page endpoints
 
 const pageName = z.string().trim().min(1).max(100);
-const pageParamSchema = workspaceIdParamSchema.extend({ pageId: z.coerce.number().int() });
+const pageParamSchema = workspaceIdParamSchema.extend({ pageId: z.uuid() });
 
 workspaceController.get(
   "/:workspaceId/pages",
@@ -471,7 +471,7 @@ workspaceController.patch(
 workspaceController.post(
   "/:workspaceId/pages/:pageId/move",
   zValidator("param", pageParamSchema),
-  zValidator("json", z.object({ before: z.number().int().nullable() })),
+  zValidator("json", z.object({ before: z.uuid().nullable() })),
   async (ctx) => {
     const { workspaceId, pageId } = ctx.req.valid("param");
     const { before } = ctx.req.valid("json");

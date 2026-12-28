@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0434d642-5138-4b71-ac8c-4072d43044f0",
+  "id": "3c09ff8b-1370-4349-a39f-3000f3c81dd9",
   "prevId": "800a7b99-93a2-4134-a155-b09b2f411e32",
   "tables": {
     "workspaces": {
@@ -610,7 +610,7 @@
         },
         "page_id": {
           "name": "page_id",
-          "type": "integer",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -670,10 +670,10 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "integer",
+          "type": "text",
           "primaryKey": true,
           "notNull": true,
-          "autoincrement": true
+          "autoincrement": false
         },
         "workspace_id": {
           "name": "workspace_id",
@@ -695,6 +695,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch() * 1000)"
         }
       },
       "indexes": {
