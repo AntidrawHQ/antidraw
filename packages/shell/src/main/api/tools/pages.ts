@@ -2,7 +2,7 @@ import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import type { Result } from "neverthrow";
 import { z } from "zod";
 import { describePages } from "@/main/api/services/frames.service";
-import { createPage, moveFramesToPage } from "@/main/api/services/pages.service";
+import { createPage, moveFramesToPage, renamePage } from "@/main/api/services/pages.service";
 import { isComponentName } from "@/shared/utils/component-name";
 import { pageName } from "@/shared/utils/pages";
 
@@ -14,6 +14,11 @@ export const PAGES_MCP_SERVER_NAME = "canvas_pages";
 export const createPageShape = {
   name: pageName.optional().describe('What to call it. Without one it\'s the next "Page 2".'),
 };
+export const renamePageShape = {
+  page: z.uuid().describe("The page's id"),
+  name: pageName.describe("Its new name"),
+};
+export const RENAME_PAGE = "Rename a page: one you made, or one the user asked you to rename.";
 export const moveToPageShape = {
   components: z
     .array(z.string().refine(isComponentName, "not a component's name"))
@@ -25,6 +30,9 @@ export const MOVE_TO_PAGE =
   "Put components' frames on a page. A component you haven't written yet can be named too: its frame is on that page from " +
   "the start once you write the file, so to fill a new page, move the names there first, then write them. Moved frames keep " +
   "their places, or go to the right of the page's others when they'd cover one.";
+
+export const nameThePage = async (workspaceId: string, page: string, name: string) =>
+  (await renamePage(workspaceId, page, name)).map(() => ({ id: page, name }));
 
 export const moveToPage = async (workspaceId: string, page: string, components: string[]) =>
   (await moveFramesToPage(workspaceId, page, components, { ahead: true })).map(({ missing }) => ({
@@ -53,6 +61,9 @@ export const pageTools = (workspaceId: string) => [
       "unless move_to_page says otherwise.",
     createPageShape,
     async ({ name }) => reply(await createPage(workspaceId, name)),
+  ),
+  tool("rename_page", RENAME_PAGE, renamePageShape, async ({ page, name }) =>
+    reply(await nameThePage(workspaceId, page, name)),
   ),
   tool("move_to_page", MOVE_TO_PAGE, moveToPageShape, async ({ components, page }) =>
     reply(await moveToPage(workspaceId, page, components)),

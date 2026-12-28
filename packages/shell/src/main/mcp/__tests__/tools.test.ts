@@ -109,7 +109,7 @@ beforeEach(async () => {
 afterEach(() => clearMirror());
 
 describe("the server", () => {
-  test("lists the thirteen tools, the reads marked read-only, with instructions and descriptions a client keeps whole", async () => {
+  test("lists the fourteen tools, the reads marked read-only, with instructions and descriptions a client keeps whole", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
@@ -126,6 +126,7 @@ describe("the server", () => {
         "mark_design_edits_applied",
         "move_to_page",
         "open_workspace",
+        "rename_page",
       ].sort(),
     );
     const reads = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
@@ -223,6 +224,18 @@ describe("orientation", () => {
     ]);
     setMirror({ activeWorkspaceId: ws, pickedPages: { [ws]: checkout.id }, selection: null, tags: [] });
     expect((await pagesNow()).map((p) => p.open)).toEqual([false, true]);
+
+    const news: AppEvent[] = [];
+    const listen = (event: AppEvent) => void news.push(event);
+    appEvents.on("event", listen);
+    expect(await call("rename_page", { page: checkout.id, name: " Pay " })).toEqual({ id: checkout.id, name: "Pay" });
+    expect((await pagesNow()).map((p) => p.name)).toEqual(["Page 1", "Pay"]);
+    appEvents.off("event", listen);
+    expect(news).toEqual([{ type: "pages.changed", workspaceId: ws }]);
+    expect((await call("rename_page", { page: checkout.id, name: " " })).error).toBeTruthy();
+    expect((await call("rename_page", { page: crypto.randomUUID(), name: "x" })).error).toMatch(/isn't there/);
+    expect((await call("rename_page", { workspaceId: other, page: checkout.id, name: "x" })).error).toMatch(/isn't there/);
+    expect((await pagesNow()).map((p) => p.name)).toEqual(["Page 1", "Pay"]);
 
     // Another workspace's, by its id, though it isn't open.
     expect((await call("create_page", { workspaceId: other })).name).toBe("Page 2");

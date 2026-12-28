@@ -1,6 +1,6 @@
 import type { ToolRegistry } from "./index";
 import type { ToolDeps } from "../types";
-import { createPageShape, MOVE_TO_PAGE, moveToPageShape } from "@/main/api/tools/pages";
+import { createPageShape, MOVE_TO_PAGE, moveToPageShape, RENAME_PAGE, renamePageShape } from "@/main/api/tools/pages";
 import { fail, reply, resolveWorkspace, workspaceIdArg } from "./shared";
 
 // The canvas's pages: get_active_workspace lists them. The user's view stays
@@ -20,6 +20,18 @@ export const registerPageTools = (server: ToolRegistry, deps: ToolDeps) => {
     async ({ name, workspaceId }) => {
       const ws = await resolveWorkspace(deps, workspaceId);
       return ws.isErr() ? fail(ws.error) : reply((await host.createPage(ws.value.id, name)).mapErr((e) => e.message));
+    },
+  );
+
+  server.registerTool(
+    "rename_page",
+    {
+      description: RENAME_PAGE,
+      inputSchema: { ...renamePageShape, workspaceId: workspaceIdArg },
+    },
+    async ({ page, name, workspaceId }) => {
+      const ws = await resolveWorkspace(deps, workspaceId);
+      return ws.isErr() ? fail(ws.error) : reply((await host.renamePage(ws.value.id, page, name)).mapErr((e) => e.message));
     },
   );
 

@@ -20,6 +20,7 @@ const host: WorkspaceHost = {
   listComponents: async () => ok(["SecretFrame"]),
   listPages: async () => ok([]),
   createPage: async () => ok({ id: "p-1", name: "Page 1" }),
+  renamePage: async (_, id, name) => ok({ id, name }),
   moveToPage: async (_, page, components) => ok({ page, components, notWrittenYet: [] }),
   devServer: () => ({ running: false, logPath: null }),
 };

@@ -20,6 +20,7 @@ const host: WorkspaceHost = {
   listComponents: async () => ok(["Card"]),
   listPages: async () => ok([]),
   createPage: async () => ok({ id: "p-1", name: "Page 1" }),
+  renamePage: async (_, id, name) => ok({ id, name }),
   moveToPage: async (_, page, components) => ok({ page, components, notWrittenYet: [] }),
   devServer: () => ({ running: false, logPath: null }),
 };
@@ -68,7 +69,7 @@ describe("the MCP server over HTTP", () => {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
       }),
     );
-    expect((await client.listTools()).tools).toHaveLength(13);
+    expect((await client.listTools()).tools).toHaveLength(14);
     expect(client.getInstructions()).toMatch(/^Antidraw is a design canvas/);
     const result = await client.callTool({ name: "list_workspaces", arguments: {} });
     expect(JSON.parse((result.content as { text: string }[])[0]!.text)).toEqual({

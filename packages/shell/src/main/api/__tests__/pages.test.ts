@@ -19,7 +19,7 @@ import { listPages, type Page } from "@/main/api/services/pages.service";
 import { db } from "@/main/db";
 import { appEvents } from "@/main/lib/app-events";
 import { clearMirror, setMirror } from "@/main/mcp/canvas-mirror";
-import { moveToPage } from "@/main/api/tools/pages";
+import { moveToPage, pageTools } from "@/main/api/tools/pages";
 import type { AppEvent } from "@/shared/app-events";
 import { connectWindow } from "./window-connection";
 import { withAppKey } from "./with-app-key";
@@ -314,6 +314,33 @@ test("an agent names a new page's components before it writes them, and they're 
   await moveToPage(ws, two.id, ["Card"]);
   expect(news).toEqual([{ type: "frames.changed", workspaceId: ws }]);
   expect((await moveToPage(ws, crypto.randomUUID(), ["Card"]))._unsafeUnwrapErr().code).toBe("PAGE_NOT_FOUND");
+});
+
+test("the chat's tools make, name and fill a page of its workspace, and the window hears of it", async () => {
+  const ws = await newWorkspace();
+  const [one] = await pageList(ws);
+  await create(ws, { Card: 1 });
+  news.length = 0;
+  const call = async (name: string, args: object = {}) => {
+    const tool = pageTools(ws).find((t) => t.name === name)! as unknown as {
+      handler: (args: object, extra: unknown) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+    };
+    const { content, isError } = await tool.handler(args, {});
+    return isError ? { error: content[0]!.text } : JSON.parse(content[0]!.text);
+  };
+  const { id } = await call("create_page");
+  expect(await call("rename_page", { page: id, name: "Checkout" })).toEqual({ id, name: "Checkout" });
+  expect(await call("move_to_page", { page: id, components: ["Card", "Pay"] })).toEqual({
+    page: id,
+    components: ["Card", "Pay"],
+    notWrittenYet: ["Pay"],
+  });
+  expect(await call("list_pages")).toEqual([
+    { id: one!.id, name: "Page 1", open: true, components: [] },
+    { id, name: "Checkout", open: false, components: ["Card"] },
+  ]);
+  expect(news.map((e) => e.type)).toEqual(["pages.changed", "pages.changed", "frames.changed"]);
+  expect(await call("rename_page", { page: crypto.randomUUID(), name: "x" })).toEqual({ error: "That page isn't there any more" });
 });
 
 // Against a model: a frame's page is settled as it appears, or as an agent

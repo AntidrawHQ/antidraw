@@ -317,7 +317,7 @@ IMPORTANT RULES:
 - Avoid modifying src/main.tsx unless the user explicitly requests it and understands the risks. Warn them that modifying main.tsx can break the app or interfere with workspace updates.
 
 PAGES:
-The canvas has pages, each with its own frames. A new component's frame goes on the page the user has open ("this page") when its file appears; mcp__canvas_pages__list_pages says which that is, and what's on each. When they want work on another page, or a new one (mcp__canvas_pages__create_page), name its components with mcp__canvas_pages__move_to_page before writing them, so they're there from the start.
+The canvas has pages, each with its own frames. A new component's frame goes on the page the user has open ("this page") when its file appears; mcp__canvas_pages__list_pages says which that is, and what's on each. When they want work on another page, or a new one (mcp__canvas_pages__create_page), name its components with mcp__canvas_pages__move_to_page before writing them, so they're there from the start. mcp__canvas_pages__rename_page renames one: only when they ask, or one you made.
 
 REPORTING WHAT CHANGED:
 When a turn creates or updates components, end it with ${REPORT_CHANGES_TOOL}: write your closing message first, then call it once with the components the turn created and updated, by name (the file name without .tsx). The user sees it as a card listing them, each with a View that focuses it on the canvas, so don't list them again in text, and write nothing after it. If it returns an error, fix the names and call it again. Don't call it when the turn changed no component.

@@ -5,7 +5,7 @@ import { getWorkspace, listWorkspaces } from "@/main/api/services/workspace.serv
 import { listComponents } from "@/main/api/services/component.service";
 import { describePages } from "@/main/api/services/frames.service";
 import { createPage } from "@/main/api/services/pages.service";
-import { moveToPage } from "@/main/api/tools/pages";
+import { moveToPage, nameThePage } from "@/main/api/tools/pages";
 import {
   completeCommentOutside,
   dismissCommentOutside,
@@ -32,6 +32,7 @@ export const localWorkspaceHost: WorkspaceHost = {
   listComponents: async (id) => (await listComponents(id)).map((all) => all.map((c) => c.name)).mapErr(message),
   listPages: async (id) => (await describePages(id)).mapErr(message),
   createPage: async (id, name) => (await createPage(id, name)).mapErr(message),
+  renamePage: async (id, page, name) => (await nameThePage(id, page, name)).mapErr(message),
   moveToPage: async (id, page, components) => (await moveToPage(id, page, components)).mapErr(message),
   devServer: getDevServerInfo,
 };

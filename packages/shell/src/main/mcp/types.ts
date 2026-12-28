@@ -27,6 +27,7 @@ export type WorkspaceHost = {
   // Its canvas's pages, in the user's order, each with the frames on it.
   listPages: (id: string) => Promise<Result<PageSummary[], HostError>>;
   createPage: (id: string, name?: string) => Promise<Result<{ id: string; name: string }, HostError>>;
+  renamePage: (id: string, page: string, name: string) => Promise<Result<{ id: string; name: string }, HostError>>;
   // `notWrittenYet`: those with no file, on the page once they have one.
   moveToPage: (
     id: string,
