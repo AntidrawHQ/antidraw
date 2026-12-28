@@ -1,12 +1,12 @@
 // A snapshot's components as a list, for screens that can't show the canvas
-// (app/touch): which comes after which, how big each is, and which one the
-// URL has open.
+// (app/touch): which comes after which, and how big each is. And what the URL
+// has open: a page, or in the list a component.
 
-// The parts of canvas.json this reads (the shell's CanvasFile has them).
+// The parts of a page in canvas.json this reads (the shell's SitePage has them).
 // Spelled out here so the tests, which run without the shell's sources, can
 // load this file.
 type Layout = { componentName: string; x: number; y: number; width: number; height: number };
-type Snapshot = { components: { name: string }[]; layouts: Layout[] };
+type Page = { components: { name: string }[]; layouts: Layout[] };
 
 export type Frame = {
   name: string;
@@ -28,10 +28,10 @@ const UNSIZED = { width: 400, height: 300 };
  * together. Components the canvas hasn't placed come last, as canvas.json
  * lists them.
  */
-export const framesInReadingOrder = (file: Snapshot): Frame[] => {
-  const known = new Set(file.components.map((component) => component.name));
+export const framesInReadingOrder = (page: Page): Frame[] => {
+  const known = new Set(page.components.map((component) => component.name));
   const placed = new Map(
-    file.layouts.filter((layout) => known.has(layout.componentName)).map((layout) => [layout.componentName, layout]),
+    page.layouts.filter((layout) => known.has(layout.componentName)).map((layout) => [layout.componentName, layout]),
   );
 
   const rows: { top: number; height: number; layouts: Layout[] }[] = [];
@@ -51,7 +51,7 @@ export const framesInReadingOrder = (file: Snapshot): Frame[] => {
           : { name: componentName, ...UNSIZED, sized: false };
       }),
   );
-  const unplaced = file.components
+  const unplaced = page.components
     .filter((component) => !placed.has(component.name))
     .map((component): Frame => ({ name: component.name, ...UNSIZED, sized: false }));
   return [...ordered, ...unplaced];
@@ -73,12 +73,28 @@ export const pageViewport = (frameWidth: number, screenWidth: number): { width: 
 };
 
 // The open component is in the URL (?c=<name>), so the browser's back returns
-// to the list and a link can point at one component. Only the list reads it:
-// the canvas opens on all of them whatever the URL says.
-const PARAM = "c";
+// to the list and a link can point at one component. The canvas, which shows
+// them all, opens on its page.
+const COMPONENT = "c";
+// The open page is too (?p=<id>), once one is picked. By its id, so a link to
+// it outlasts its name and its place among the others.
+const PAGE = "p";
 
 /** The component a URL's query names, or null when it names none. */
-export const openName = (search: string): string | null => new URLSearchParams(search).get(PARAM);
+export const openName = (search: string): string | null => new URLSearchParams(search).get(COMPONENT);
+
+/**
+ * The page a URL's query names, or that has the component it names. Null for
+ * neither, or for ones the snapshot doesn't have: the first is open then.
+ */
+export const pageInUrl = (search: string, pages: (Pick<Page, "components"> & { id: string })[]): string | null => {
+  const id = new URLSearchParams(search).get(PAGE);
+  const name = openName(search);
+  const page =
+    pages.find((page) => page.id === id) ??
+    pages.find((page) => page.components.some((component) => component.name === name));
+  return page?.id ?? null;
+};
 
 /** Which frame a URL's query has open, or null for the list. */
 export const openFrame = (search: string, frames: Frame[]): number | null => {
@@ -88,11 +104,16 @@ export const openFrame = (search: string, frames: Frame[]): number | null => {
   return index === -1 ? null : index;
 };
 
-/** The query with a frame open, or with none (null); other parameters are kept. */
-export const searchWith = (search: string, name: string | null) => {
+const withParam = (search: string, key: string, value: string | null) => {
   const params = new URLSearchParams(search);
-  if (name === null) params.delete(PARAM);
-  else params.set(PARAM, name);
+  if (value === null) params.delete(key);
+  else params.set(key, value);
   const query = params.toString();
   return query ? `?${query}` : "";
 };
+
+/** The query with a frame open, or with none (null); other parameters are kept. */
+export const searchWith = (search: string, name: string | null) => withParam(search, COMPONENT, name);
+
+/** The query with a page open; other parameters are kept. */
+export const searchWithPage = (search: string, id: string) => withParam(search, PAGE, id);

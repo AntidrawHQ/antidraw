@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { ReactFlowProvider } from "@xyflow/react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { ForkStatus, PublishedSite } from "@/main/api";
-import { Canvas } from "@/renderer/canvas/Canvas";
-import type { CanvasFile } from "@/renderer/canvas/canvas-file";
+import { PageSwitcher } from "@/renderer/canvas/PageSwitcher";
+import { SiteCanvases } from "@/renderer/canvas/SiteCanvases";
+import { sitePages } from "@/renderer/canvas/canvas-file";
 import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
 import { ago } from "@/renderer/dashboard/LocalList";
 import { queryKeys } from "@/renderer/lib/query-keys";
@@ -18,6 +18,7 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { FINAL, NOT_FORKABLE } from "./Fork";
 import { useTitlebarSlot } from "./titlebar-slot";
 import { useKeyLayer } from "@/renderer/keys/react";
+import { openPageOf } from "@/shared/utils/pages";
 
 // A published site in the window's tab: its canvas and nothing to change it
 // with. No chat, no panels and no tools; the frames load the site's own
@@ -30,8 +31,7 @@ import { useKeyLayer } from "@/renderer/keys/react";
 
 // The parts of canvas.json the canvas reads. The file is the site's, so it's
 // checked: the canvas takes it as it comes.
-const canvasFile = z.object({
-  name: z.string(),
+const frames = z.object({
   components: z.array(z.object({ name: z.string() })),
   layouts: z.array(
     z.object({
@@ -40,9 +40,17 @@ const canvasFile = z.object({
       y: z.number(),
       width: z.number(),
       height: z.number(),
+      // Its size was set by hand: what its component reports doesn't change it.
+      sized: z.boolean().optional(),
+      autoHeight: z.boolean().optional(),
     }),
   ),
 });
+const canvasFile = z.union([
+  z.object({ pages: z.array(frames.extend({ id: z.string(), name: z.string() })).min(1) }),
+  // From before there were pages.
+  frames,
+]);
 
 // Where the site's files are, as the share page finds them (its site.ts).
 const siteFiles = (site: PublishedSite) => {
@@ -69,12 +77,13 @@ const Message = ({ children }: { children: React.ReactNode }) => (
 
 const SiteCanvas = ({ site, keysOff }: { site: PublishedSite; keysOff: boolean }) => {
   const files = siteFiles(site);
-  const { data, error, isPending, isFetching, refetch } = useQuery({
+  const [picked, setPicked] = useState<string | null>(null);
+  const { data: pages, error, isPending, isFetching, refetch } = useQuery({
     queryKey: queryKeys.published.canvas(site.id, site.version),
-    queryFn: async (): Promise<Pick<CanvasFile, "name" | "components" | "layouts">> => {
+    queryFn: async () => {
       const response = await fetch(files.canvasFile, { credentials: "omit" });
       if (!response.ok) throw new Error(`canvas.json: ${response.status}`);
-      return canvasFile.parse(await response.json());
+      return sitePages(canvasFile.parse(await response.json()));
     },
     // A version's canvas doesn't change.
     staleTime: Infinity,
@@ -83,7 +92,7 @@ const SiteCanvas = ({ site, keysOff }: { site: PublishedSite; keysOff: boolean }
   });
 
   if (isPending) return <Message>Loading…</Message>;
-  if (error || !data) {
+  if (error || !pages) {
     return (
       <Message>
         <span>This canvas could not be loaded.</span>
@@ -93,20 +102,24 @@ const SiteCanvas = ({ site, keysOff }: { site: PublishedSite; keysOff: boolean }
       </Message>
     );
   }
-  if (data.components.length === 0) return <Message>Nothing here yet.</Message>;
+  if (pages.every((page) => page.components.length === 0)) return <Message>Nothing here yet.</Message>;
 
+  const open = openPageOf(pages, picked).id;
   return (
-    <ReactFlowProvider>
-      <Canvas
-        components={data.components}
-        savedLayouts={data.layouts}
+    <>
+      <SiteCanvases
+        pages={pages}
+        open={open}
         frameUrl={files.frameUrl}
         onFullscreen={openInBrowser}
         readOnly
         // Under the dashboard or a fork: see the workspace's canvas (renderer/Canvas.tsx).
         keysOff={keysOff}
       />
-    </ReactFlowProvider>
+      <div className="absolute top-3 left-3 z-10">
+        <PageSwitcher pages={pages} open={open} onOpen={setPicked} />
+      </div>
+    </>
   );
 };
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { describePages } from "@/main/api/services/frames.service";
 import { createPage, moveFramesToPage, renamePage } from "@/main/api/services/pages.service";
 import { isComponentName } from "@/shared/utils/component-name";
-import { pageName } from "@/shared/utils/pages";
+import { pageName } from "@/shared/utils/page-name";
 
 export const PAGES_MCP_SERVER_NAME = "canvas_pages";
 

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { pageName } from "@/shared/utils/pages";
+import { pageName } from "@/shared/utils/page-name";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { isComponentName } from "@/shared/utils/component-name";

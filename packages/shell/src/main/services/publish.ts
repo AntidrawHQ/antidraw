@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHttpTransport, SiteUploadError, uploadSite } from "@antidraw/site-upload/client";
 import { err, ok, type Result } from "neverthrow";
-import type { CanvasFile } from "@/renderer/canvas/canvas-file";
+import type { CanvasFileV1 } from "@/renderer/canvas/canvas-file";
 import {
   changedSince,
   initSource,
@@ -60,7 +60,7 @@ export type PublishOptions = {
   sourceDir: string;
   /** A bare git repo beside it, kept between publishes (source.ts). */
   gitDir: string;
-  canvas: CanvasFile;
+  canvas: CanvasFileV1;
   /** The site this workspace published to before, if any. */
   site: PublishedSite | null;
   /**

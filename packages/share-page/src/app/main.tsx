@@ -1,7 +1,7 @@
 import { Component, StrictMode, Suspense, lazy, useEffect, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import type { CanvasFile } from "@/renderer/canvas/canvas-file";
+import { sitePages, type CanvasFile, type CanvasFileV1 } from "@/renderer/canvas/canvas-file";
 import { READY_ATTRIBUTE, isShot } from "../shot";
 import { siteFor, slugFromPath } from "../site";
 import { Message } from "./Message";
@@ -9,7 +9,7 @@ import { TouchSnapshot } from "./touch/TouchSnapshot";
 import "./app.css";
 
 // The share page, over the site published at <slug>.antidraw.app.
-// canvas.json says which components to show and where. With a mouse or
+// canvas.json says which components to show, on which page and where. With a mouse or
 // trackpad it is the shell's canvas, read-only (./CanvasView). On a phone or
 // tablet it is the components as a list, one running at a time (./touch):
 // the canvas runs them all at once, which is more memory than a page gets
@@ -60,16 +60,19 @@ class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolea
 
 class NotPublished extends Error {}
 
+const snapshotOf = (file: CanvasFile | CanvasFileV1) => ({ name: file.name, pages: sitePages(file) });
+
 const SharedCanvas = ({ slug }: { slug: string }) => {
   const site = useMemo(() => siteFor(SITE_URL_PATTERN, slug), [slug]);
   const { data, error, isPending } = useQuery({
     queryKey: ["canvas-file", site.canvasFile],
-    queryFn: async (): Promise<CanvasFile> => {
+    queryFn: async (): Promise<CanvasFile | CanvasFileV1> => {
       const res = await fetch(site.canvasFile);
       if (res.status === 404) throw new NotPublished();
       if (!res.ok) throw new Error(`canvas.json: ${res.status}`);
       return res.json();
     },
+    select: snapshotOf,
     retry: (failures, error) => !(error instanceof NotPublished) && failures < 3,
   });
 
@@ -79,13 +82,13 @@ const SharedCanvas = ({ slug }: { slug: string }) => {
   // page comes back into view, and a snapshot that has loaded stays up if
   // that fails.
   if (!data) return <Message text="This canvas could not be loaded" />;
-  if (data.components.length === 0) return <Final text="Nothing here yet" />;
+  if (data.pages.every((page) => page.components.length === 0)) return <Final text="Nothing here yet" />;
 
-  if (TOUCH && !SHOT) return <TouchSnapshot file={data} frameUrl={site.frameUrl} />;
+  if (TOUCH && !SHOT) return <TouchSnapshot name={data.name} pages={data.pages} frameUrl={site.frameUrl} />;
   return (
     <CanvasBoundary>
       <Suspense fallback={<Message text="Loading…" />}>
-        <CanvasView file={data} frameUrl={site.frameUrl} shot={SHOT} />
+        <CanvasView name={data.name} pages={data.pages} frameUrl={site.frameUrl} shot={SHOT} />
       </Suspense>
     </CanvasBoundary>
   );

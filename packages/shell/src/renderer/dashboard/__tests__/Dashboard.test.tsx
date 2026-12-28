@@ -134,6 +134,8 @@ beforeAll(() => {
   (globalThis as { DOMMatrixReadOnly?: unknown }).DOMMatrixReadOnly = class {
     m22 = 1;
   };
+  // And its page switcher's list, as it closes.
+  Element.prototype.getAnimations ??= () => [];
   // The renderer's own fetch: only the viewer's, for a site's canvas.json.
   vi.stubGlobal("fetch", async (url: string) => {
     fetched.push(url);
@@ -1006,6 +1008,90 @@ it("has no Published section where publishing is off, and lists the account's si
       ],
     }
   `);
+});
+
+it("shows a published site's pages one at a time, an empty one too", async () => {
+  api.getFeatures.mockResolvedValue(ok({ publish: true }));
+  api.getAccount.mockResolvedValue(ok(ACCOUNT));
+  api.getPublishedSites.mockResolvedValue(ok([{ ...SITES[0]!, id: "s-pages", filesUrl: "https://with-pages.antidraw.app" }]));
+  const layout = { componentName: "Card", x: 0, y: 0, width: 640, height: 400, sized: true };
+  canvasFiles["https://with-pages.antidraw.app/canvas.json"] = {
+    version: 2,
+    name: "With pages",
+    pages: [
+      { id: "p1", name: "Landing", components: [{ name: "Card" }, { name: "Hero" }], layouts: [layout] },
+      { id: "p2", name: "Checkout", components: [{ name: "Cart" }], layouts: [] },
+      { id: "p3", name: "Ideas", components: [], layouts: [] },
+    ],
+  };
+  await launch("");
+  await click(section(/^Published/));
+  await click(rows()[0]!);
+
+  const switcher = () => document.querySelector<HTMLElement>('#viewer [aria-label="Page"]');
+  const seenNow = () => ({
+    page: text(switcher()),
+    frames: [...document.querySelectorAll("#viewer .react-flow")].map((canvas) => {
+      const names = [...canvas.querySelectorAll("iframe")].map((i) => new URL(i.src).searchParams.get("componentName"));
+      return `${canvas.parentElement!.style.contentVisibility === "hidden" ? "hidden" : "shown"}: ${names.join(", ")}`;
+    }),
+    note: /Nothing on this page yet/.test(document.querySelector("#viewer")!.textContent!),
+  });
+  const pick = async (name: string) => {
+    await click(switcher()!);
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    await click(options.find((o) => text(o) === name)!);
+    return options.map((o) => text(o));
+  };
+
+  expect(seenNow()).toEqual({ page: "Landing", frames: ["shown: Card, Hero"], note: false });
+  const first = document.querySelector("#viewer iframe");
+  expect(await pick("Checkout")).toEqual(["Landing", "Checkout", "Ideas"]);
+  expect(seenNow()).toEqual({ page: "Checkout", frames: ["hidden: Card, Hero", "shown: Cart"], note: false });
+  await pick("Ideas");
+  expect(seenNow()).toEqual({ page: "Ideas", frames: ["hidden: Card, Hero", "hidden: Cart", "shown: "], note: true });
+  await pick("Landing");
+  expect(seenNow().frames).toEqual(["shown: Card, Hero", "hidden: Cart", "hidden: "]);
+  expect(document.querySelector("#viewer iframe")).toBe(first);
+
+  // A size set by hand stays, whatever the component reports; one that wasn't
+  // is the component's.
+  const report = (componentName: string) =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: "https://with-pages.antidraw.app",
+        data: { type: "component-size", componentName, width: 200, height: 100 },
+      }),
+    );
+  await act(async () => void (report("Card"), report("Hero")));
+  const sizeOf = (name: string) => document.querySelector<HTMLElement>(`#viewer .react-flow__node[data-id="${name}-1"]`)!.style.width;
+  expect([sizeOf("Card"), sizeOf("Hero")]).toEqual(["640px", "200px"]);
+});
+
+it("has nothing to switch, or nothing to show, for a site with one page or no frames", async () => {
+  api.getFeatures.mockResolvedValue(ok({ publish: true }));
+  api.getAccount.mockResolvedValue(ok(ACCOUNT));
+  const empty = { components: [], layouts: [] };
+  const open = async (id: string, pages: object[]) => {
+    api.getPublishedSites.mockResolvedValue(ok([{ ...SITES[0]!, id, filesUrl: `https://${id}.antidraw.app` }]));
+    canvasFiles[`https://${id}.antidraw.app/canvas.json`] = { version: 2, name: id, pages };
+    await launch("");
+    await click(section(/^Published/));
+    await click(rows()[0]!);
+    const el = document.querySelector("#viewer")!;
+    const seen = { switcher: !!el.querySelector('[aria-label="Page"]'), frames: el.querySelectorAll("iframe").length, says: text(el.querySelector(".place-items-center")) };
+    act(() => root?.unmount());
+    root = undefined;
+    return seen;
+  };
+  expect(await open("one-page", [{ id: "a", name: "Page 1", components: [{ name: "Card" }], layouts: [] }])).toMatchObject({ switcher: false, frames: 1 });
+  expect(await open("no-frames", [{ id: "a", name: "A", ...empty }, { id: "b", name: "B", ...empty }])).toEqual({
+    switcher: false,
+    frames: 0,
+    says: "Nothing here yet.",
+  });
+  // Not something to draw: it says so, rather than an empty canvas.
+  expect((await open("no-pages", [])).says).toMatch(/^This canvas could not be loaded/);
 });
 
 it("opens a published site view-only in the one tab, in place of the workspace there, and a workspace in place of it", async () => {
