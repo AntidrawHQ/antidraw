@@ -16,8 +16,9 @@ import {
   markCommentsSent,
 } from "@/main/api/services/comment.service";
 import { createConversation } from "@/main/api/services/chat.service";
-import { commentEvents } from "@/main/lib/comment-events";
+import { appEvents } from "@/main/lib/app-events";
 import { conversationEvents } from "@/main/lib/conversation-store";
+import type { AppEvent } from "@/shared/app-events";
 import { splitComments } from "@/shared/utils/canvas-comments";
 import { app } from "@/main/api";
 import { withAppKey } from "./with-app-key";
@@ -48,6 +49,20 @@ const send = async (ids: number[], element: string | null = null, into?: string)
   return { conversationId, prompt };
 };
 
+// What main says changed, from here on.
+const hearNews = () => {
+  const heard: AppEvent[] = [];
+  const listen = (event: AppEvent) => heard.push(event);
+  appEvents.on("event", listen);
+  return {
+    heard,
+    stop: () => {
+      appEvents.off("event", listen);
+      return heard;
+    },
+  };
+};
+
 const list = async () => (await listComments(workspaceId))._unsafeUnwrap();
 
 describe("comments", () => {
@@ -71,10 +86,9 @@ describe("comments", () => {
 
     // Only this chat's comments are its to mark, and marking says so.
     expect((await completeComment(crypto.randomUUID(), c1.id, "nope")).isErr()).toBe(true);
-    const changed: string[] = [];
-    commentEvents.on("changed", (id) => changed.push(id));
+    const news = hearNews();
     expect((await completeComment(first.conversationId, c1.id, "Gap 24 → 12px")).isOk()).toBe(true);
-    expect(changed).toEqual([workspaceId]);
+    expect(news.stop()).toEqual([{ type: "comments.changed", workspaceId }]);
 
     const now = await list();
     expect(now.chats).toEqual([{ conversationId: first.conversationId, n: 1, phase: "ended" }]);
@@ -185,23 +199,22 @@ describe("comments", () => {
     expect(splitComments(prompt)?.comments).toEqual([{ component: "PricingCard", text: "first <b>line</b>\nsecond" }]);
   });
 
-  test("the events stream says changed on open, on every write, and when a comment chat's turn fails", async () => {
-    const before = [commentEvents.listenerCount("changed"), conversationEvents.listenerCount("error")];
-    const failed = await send([(await add("fails")).id]);
-    const abort = new AbortController();
-    const res = await app.request(`/api/workspaces/${workspaceId}/comments/events`, withAppKey({ signal: abort.signal }));
-    const reader = res.body!.getReader();
-    const next = async () => new TextDecoder().decode((await reader.read()).value);
+  test("a comment chat moving on is news, its turn failing too, and another chat's isn't", async () => {
+    const { conversationId } = await send([(await add("fails")).id]);
+    const news = hearNews();
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(await next()).toContain('{"type":"changed"}');
-    await add("one more");
-    expect(await next()).toContain('{"type":"changed"}');
+    conversationEvents.emit("state", conversationId, { state: "running" });
+    await settled();
+    expect(news.heard).toEqual([{ type: "comments.changed", workspaceId }]);
     // A failed turn ends its chat without a state change.
-    conversationEvents.emit("error", failed.conversationId, { error: "spawn failed" });
-    expect(await next()).toContain('{"type":"changed"}');
+    conversationEvents.emit("error", conversationId, { error: "spawn failed" });
+    await settled();
+    expect(news.heard).toHaveLength(2);
 
-    abort.abort();
-    await reader.cancel().catch(() => {});
-    expect([commentEvents.listenerCount("changed"), conversationEvents.listenerCount("error")]).toEqual(before);
+    const plain = (await createConversation(workspaceId))._unsafeUnwrap().id;
+    conversationEvents.emit("state", plain, { state: "running" });
+    await settled();
+    expect(news.stop()).toHaveLength(2);
   });
 });

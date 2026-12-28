@@ -1,10 +1,9 @@
-import { useEffect } from "react";
-import { skipToken, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Result } from "neverthrow";
 import type { ElementRef } from "@/agent/protocol";
 import { same } from "@/shared/design";
 import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
-import { listEdits, putEdit, releaseApplied, removeEdits, watchEdits } from "./api";
+import { listEdits, putEdit, releaseApplied, removeEdits } from "./api";
 import { queryKeys } from "./query-keys";
 
 // The Design panel's edits, kept by the app's API in memory (GET
@@ -35,9 +34,9 @@ export const keyOf = (e: Pick<EditedElement, "componentName" | "element">) => el
 
 /* ── Writes ────────────────────────────────────────────────────────────── */
 
-// Per workspace, the writes on their way: while any is, the stream's news
-// waits (a refetch then would bring back what they're replacing), and once
-// none is, the list is read again.
+// Per workspace, the writes on their way: while any is, main's news waits
+// (a refetch then would bring back what they're replacing), and once none
+// is, the list is read again.
 const inFlight = new Map<string, number>();
 const settledWaiters = new Map<string, (() => void)[]>();
 // Per element, the value to write once the one on its way is done.
@@ -54,6 +53,10 @@ const end = (queryClient: QueryClient, workspaceId: string) => {
   for (const resolve of settledWaiters.get(workspaceId) ?? []) resolve();
   settledWaiters.delete(workspaceId);
 };
+
+// Whether that's so for a workspace's edits, for what reloads them on main's
+// news (app-events).
+export const editsOnTheirWay = (workspaceId: string) => inFlight.has(workspaceId);
 
 // Once every write so far has landed.
 export const editsSettled = (workspaceId: string) =>
@@ -127,34 +130,4 @@ export const stopPreviewing = (queryClient: QueryClient, workspaceId: string, se
   void unwrap(releaseApplied(workspaceId, setId))
     .catch(console.error)
     .finally(() => end(queryClient, workspaceId));
-};
-
-/* ── News ──────────────────────────────────────────────────────────────── */
-
-// One stream per workspace, however many places watch its edits: the last
-// to unmount closes it.
-const watching = new Map<string, { users: number; stop: () => void }>();
-
-// The edits' news, from the workspace's edits event stream: any write, from
-// here or elsewhere, an Apply, a set let go when its chat's turn ended. Each
-// refetches, unless writes from here are on their way: their end does.
-export const useEditsChanged = (workspaceId: string | null) => {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!workspaceId) return;
-    const queryKey = queryKeys.edits.byWorkspace(workspaceId);
-    const watch = watching.get(workspaceId) ?? {
-      users: 0,
-      stop: watchEdits(workspaceId, () => {
-        if (!inFlight.get(workspaceId)) void queryClient.invalidateQueries({ queryKey });
-      }),
-    };
-    watch.users++;
-    watching.set(workspaceId, watch);
-    return () => {
-      if (--watch.users > 0) return;
-      watch.stop();
-      watching.delete(workspaceId);
-    };
-  }, [workspaceId, queryClient]);
 };

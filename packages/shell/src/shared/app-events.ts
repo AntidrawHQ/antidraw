@@ -14,4 +14,8 @@ export type AppEvent =
   | { type: "frames.changed"; workspaceId: string }
   // A file under a workspace's src was edited, or one that isn't a frame came
   // or went. The frames show that themselves, by HMR.
-  | { type: "source.changed"; workspaceId: string };
+  | { type: "source.changed"; workspaceId: string }
+  // The comments, by the user or Claude, or a comment chat's phase.
+  | { type: "comments.changed"; workspaceId: string }
+  // The design edits: one made or undone, an Apply, or a set let go.
+  | { type: "edits.changed"; workspaceId: string };

@@ -56,10 +56,12 @@ export const queryKeys = {
       ["frameLayouts", workspaceId] as const,
   },
   comments: {
+    all: ["comments"] as const,
     byWorkspace: (workspaceId: string | null) =>
       ["comments", workspaceId] as const,
   },
   edits: {
+    all: ["edits"] as const,
     byWorkspace: (workspaceId: string | null) =>
       ["edits", workspaceId] as const,
   },

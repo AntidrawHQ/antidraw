@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { isComponentName } from "@/shared/utils/component-name";
 import type { Style } from "@/shared/design";
@@ -13,7 +12,6 @@ import {
   releaseApplied,
   removeEdits,
 } from "../services/edit.service";
-import { editEvents } from "@/main/lib/edit-events";
 
 // A workspace's design edits, under /workspaces/:workspaceId/edits. Held in
 // memory (services/edit.service).
@@ -102,38 +100,3 @@ editController.post(
     return result.isErr() ? fail(ctx, result.error) : ctx.json(result.value);
   },
 );
-
-// The edits' news: "changed" whenever the workspace's edits do. Subscribers
-// refetch, as the comments' events (comment.controller) explain.
-editController.get("/:workspaceId/edits/events", zValidator("param", workspaceParam), (ctx) => {
-  const { workspaceId } = ctx.req.valid("param");
-  return streamSSE(ctx, async (stream) => {
-    const send = () => {
-      void stream.writeSSE({ data: JSON.stringify({ type: "changed" }) });
-    };
-    const onEdits = (id: string) => {
-      if (id === workspaceId) send();
-    };
-    editEvents.on("changed", onEdits);
-    const detach = () => {
-      editEvents.off("changed", onEdits);
-    };
-    ctx.req.raw.signal.addEventListener("abort", detach);
-    stream.onAbort(detach);
-
-    try {
-      send();
-      await new Promise<void>((resolve) => {
-        if (stream.aborted || stream.closed || ctx.req.raw.signal.aborted) {
-          resolve();
-          return;
-        }
-        const leave = () => resolve();
-        stream.onAbort(leave);
-        ctx.req.raw.signal.addEventListener("abort", leave, { once: true });
-      });
-    } finally {
-      detach();
-    }
-  });
-});
