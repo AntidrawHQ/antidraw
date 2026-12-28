@@ -12,9 +12,11 @@ import {
 } from "@/renderer/canvas/Canvas";
 import { getComponentSource } from "@/renderer/lib/api";
 import { createFrames, deleteFrames, framesQuery } from "@/renderer/lib/frame-ops";
+import { pagesQuery } from "@/renderer/lib/page-ops";
+import { usePagesStore } from "@/renderer/store/pages";
 import { track } from "@/renderer/lib/analytics";
 import { centredOn, copyName, offsetBy, PASTE_OFFSET } from "./frames";
-import { UndoStack } from "./undo-stack";
+import { UndoStack, type Apply } from "./undo-stack";
 
 // The canvas's own changes to its frames: copy, cut, paste, duplicate and
 // delete, each undoable, and the selection. A frame is a file, so a paste
@@ -27,16 +29,17 @@ import { UndoStack } from "./undo-stack";
 // A frame as copied: its source then, and where it was.
 export type ClipFrame = { name: string; source: string; layout: FrameLayout };
 
-// What the user did, to undo: what it was, not how to undo it (`apply`, of
-// the canvas that's up when it's undone).
-type Entry =
+// What the user did, and on which page, to undo: what it was, not how to undo
+// it (`apply`, of that page's canvas, which is opened for it).
+type Entry = { page: string } & (
   | { type: "moved"; moves: FrameMove[] }
   // Frames made (a paste, a duplicate): undone, they go, unless one has
   // changed since (the agent's edit is kept); redone, they're back where
   // they were when undone.
   | { type: "created"; frames: ClipFrame[] }
   // Frames deleted: undone, they're back where they were.
-  | { type: "deleted"; frames: ClipFrame[] };
+  | { type: "deleted"; frames: ClipFrame[] }
+);
 
 // What the clipboard holds, when it's frames. The system clipboard gets its
 // id (and its names, as text): a paste is of these frames only if the
@@ -46,8 +49,8 @@ type Clip = {
   workspaceId: string;
   text: string;
   frames: Promise<ClipFrame[]>;
-  // How many times it's been pasted beside its frames: each lands further on.
-  pastes: number;
+  // How many times it's been pasted on each page: each lands further on.
+  pastes: Map<string, number>;
   // Where it was last pasted under the pointer, and how many times running:
   // a paste under a pointer that hasn't moved lands further on too.
   under?: { x: number; y: number; times: number };
@@ -60,9 +63,45 @@ let clip: Clip | null = null;
 
 export type Via = "shortcut" | "clipboard";
 
+// The editing of the canvas that's open (CanvasEditing, while it's mounted),
+// for an undo of what was done on another page: it's undone there.
+type Editing = { workspaceId: string; page: string; apply: Apply<Entry> };
+let editing: Editing | null = null;
+const waiting = new Set<() => void>();
+export const setEditing = (now: Editing) => {
+  editing = now;
+  waiting.forEach((check) => check());
+  return () => {
+    if (editing === now) editing = null;
+  };
+};
+
+// How long an undo waits for its page to open. With no canvas up (the dev
+// server restarting), none does.
+const OPENS_MS = 1000;
+
+const openEditing = (workspaceId: string, page: string) =>
+  new Promise<Editing | null>((resolve) => {
+    const there = () => editing?.workspaceId === workspaceId && editing.page === page;
+    if (there()) return resolve(editing);
+    const check = () => there() && done();
+    const done = () => {
+      clearTimeout(timer);
+      waiting.delete(check);
+      resolve(there() ? editing : null);
+    };
+    const timer = setTimeout(done, OPENS_MS);
+    waiting.add(check);
+    usePagesStore.getState().openPage(workspaceId, page);
+  });
+
 const failed = (prefix: string) => (error: unknown) => {
   throw new Error(`${prefix}${error instanceof Error ? error.message : String(error)}`);
 };
+
+// Whether it takes its frames away: frames made, undone, go; frames deleted,
+// undone, are back. Redone, the other way.
+const goes = (entry: Entry, direction: "undo" | "redo") => (entry.type === "created") === (direction === "undo");
 
 const report = (error: unknown) => {
   console.error("[canvas-edit]", error);
@@ -89,7 +128,8 @@ const ROW = 200;
 const readingOrder = (a: FrameNode, b: FrameNode) =>
   Math.floor(a.position.y / ROW) - Math.floor(b.position.y / ROW) || a.position.x - b.position.x;
 
-export const useFrameEdits = (workspaceId: string) => {
+// The edits of one page's canvas: what they make goes on that page.
+export const useFrameEdits = (workspaceId: string, page: string) => {
   const reactFlow = useReactFlow<FrameNode>();
   const store = useStoreApi<FrameNode>();
   const controls = useCanvasControls();
@@ -148,12 +188,14 @@ export const useFrameEdits = (workspaceId: string) => {
       return new Map(names.flatMap((name) => (byName.has(name) ? [[name, byName.get(name)!] as const] : [])));
     };
 
-    // Every name a new frame can't have, lower case: the canvas's, and the
-    // files' (one the canvas hasn't drawn yet).
-    const takenNames = () => {
-      const files = queryClient.getQueryData(framesQuery(workspaceId).queryKey) ?? [];
-      return new Set([...nodes().map((n) => n.data.componentName), ...files.map((f) => f.name)].map((n) => n.toLowerCase()));
-    };
+    // The workspace's frames, on every page.
+    const listed = () => queryClient.getQueryData(framesQuery(workspaceId).queryKey) ?? [];
+    // Names, lower case: the canvas's, and these files' (one the canvas
+    // hasn't drawn yet).
+    const namesWith = (files: { name: string }[]) =>
+      new Set([...nodes().map((n) => n.data.componentName), ...files.map((f) => f.name)].map((n) => n.toLowerCase()));
+    // Every name a new frame can't have: a frame has it, whatever its page.
+    const takenNames = () => namesWith(listed());
 
     const sourcesOf = async (frames: FrameNode[]) =>
       Promise.all(
@@ -166,9 +208,9 @@ export const useFrameEdits = (workspaceId: string) => {
 
     // Writes the frames' files, each with its place, and selects them once
     // they're on the canvas.
-    const create = async (frames: ClipFrame[]) => {
+    const create = async (frames: ClipFrame[], on = page) => {
       const names = frames.map((f) => f.name);
-      const result = await createFrames(queryClient, workspaceId, frames);
+      const result = await createFrames(queryClient, workspaceId, on, frames);
       if (result.isErr()) throw new Error(result.error.message);
       await shown(names, true);
       await select(names);
@@ -201,6 +243,24 @@ export const useFrameEdits = (workspaceId: string) => {
       );
     };
 
+    // The page to undo or redo an entry on: where its frames are now, for one
+    // that takes them away, and otherwise the page it was made on. None, with
+    // those gone: any will do.
+    const pageFor = (entry: Entry, direction: "undo" | "redo") => {
+      const pages = queryClient.getQueryData(pagesQuery(workspaceId).queryKey) ?? [];
+      const names = new Set(entry.type === "moved" ? entry.moves.map((m) => m.componentName) : entry.frames.map((f) => f.name));
+      const on = listed().filter((f) => names.has(f.name)).map((f) => f.page);
+      if (entry.type === "moved" || goes(entry, direction)) return on.includes(entry.page) ? entry.page : on[0];
+      return pages.some((p) => p.id === entry.page) ? entry.page : undefined;
+    };
+    const applyThere: Apply<Entry> = async (entry, direction) => {
+      const there = pageFor(entry, direction) ?? editing?.page ?? page;
+      // Its frames have all gone to another page: where they were on this one
+      // isn't a place on that.
+      if (entry.type === "moved" && there !== entry.page) return entry;
+      return ((await openEditing(workspaceId, there))?.apply ?? apply)(entry, direction);
+    };
+
     // An entry undone or redone, on this canvas, and the entry as it is after.
     const apply = async (entry: Entry, direction: "undo" | "redo"): Promise<Entry> => {
       if (entry.type === "moved") {
@@ -210,18 +270,16 @@ export const useFrameEdits = (workspaceId: string) => {
         return entry;
       }
       const prefix = direction === "undo" ? "Can't undo: " : "Can't redo: ";
-      // Frames made, undone, go; frames deleted, undone, are back. Redone,
-      // the other way.
-      const going = (entry.type === "created") === (direction === "undo");
-      if (!going) {
-        await create(entry.frames).catch(failed(prefix));
+      const on = pageFor(entry, direction) ?? page;
+      if (!goes(entry, direction)) {
+        await create(entry.frames, on).catch(failed(prefix));
         return entry;
       }
       // The ones that went, where they were as they went: one the trash
       // refused is still a file, and no longer this entry's.
       const gone = await remove(entry.frames.map((f) => f.name), entry.frames).catch(failed(prefix));
       if (gone.length === 0) throw new Error(`${prefix}its frames are gone already`);
-      return { ...entry, frames: gone };
+      return { ...entry, page: on, frames: gone };
     };
 
     const edited = (action: string, count: number, via: Via) =>
@@ -249,7 +307,7 @@ export const useFrameEdits = (workspaceId: string) => {
         const names = frames.map((n) => n.data.componentName);
         const copied = sourcesOf(frames);
         copied.catch(() => {}); // Reported if it's pasted.
-        clip = { id: crypto.randomUUID(), workspaceId, text: names.join("\n"), frames: copied, pastes: 0 };
+        clip = { id: crypto.randomUUID(), workspaceId, text: names.join("\n"), frames: copied, pastes: new Map() };
         edited("copy", frames.length, via);
         return clip;
       },
@@ -264,7 +322,7 @@ export const useFrameEdits = (workspaceId: string) => {
         let settle!: { resolve: (f: ClipFrame[]) => void; reject: (e: unknown) => void };
         const cutFrames = new Promise<ClipFrame[]>((resolve, reject) => (settle = { resolve, reject }));
         cutFrames.catch(() => {});
-        const cutting: Clip = { id: crypto.randomUUID(), workspaceId, text: names.join("\n"), frames: cutFrames, pastes: 0 };
+        const cutting: Clip = { id: crypto.randomUUID(), workspaceId, text: names.join("\n"), frames: cutFrames, pastes: new Map() };
         clip = cutting;
         void stack.perform(async () => {
           try {
@@ -272,7 +330,7 @@ export const useFrameEdits = (workspaceId: string) => {
             settle.resolve(gone);
             if (gone.length === 0 && clip === cutting) clip = null;
             edited("cut", gone.length, via);
-            return gone.length > 0 ? { type: "deleted", frames: gone } : null;
+            return gone.length > 0 ? { type: "deleted", page, frames: gone } : null;
           } catch (e) {
             // Nothing was cut: nothing to paste.
             settle.reject(e);
@@ -295,8 +353,8 @@ export const useFrameEdits = (workspaceId: string) => {
 
       // The clipboard's frames as new ones, under the pointer (a point on
       // screen) if it's on the canvas. Else beside the ones copied, each
-      // paste further on, or, with those gone (a cut) and out of view, in
-      // the middle of it. A name taken gets a copy's.
+      // paste further on, or, with those gone (a cut) or on another page, and
+      // out of view, in the middle of it. A name taken gets a copy's.
       paste(at: { x: number; y: number } | null, via: Via) {
         const pasting = clip;
         if (!pasting) return;
@@ -304,7 +362,8 @@ export const useFrameEdits = (workspaceId: string) => {
           toast("Frames paste into the workspace they were copied from");
           return;
         }
-        const steps = ++pasting.pastes;
+        const before = pasting.pastes.get(page) ?? 0;
+        pasting.pastes.set(page, before + 1);
         const still = at && pasting.under && pasting.under.x === at.x && pasting.under.y === at.y;
         pasting.under = at ? { ...at, times: still ? pasting.under!.times + 1 : 0 } : undefined;
         const further = (pasting.under?.times ?? 0) * PASTE_OFFSET;
@@ -312,7 +371,8 @@ export const useFrameEdits = (workspaceId: string) => {
         void stack.perform(async () => {
           const frames = await pasting.frames.catch(failed("Can't paste: "));
           const taken = takenNames();
-          const present = frames.some((f) => taken.has(f.name.toLowerCase()));
+          const here = namesWith(listed().filter((f) => f.page === page));
+          const present = frames.some((f) => here.has(f.name.toLowerCase()));
           const names = frames.map((f) => (taken.has(f.name.toLowerCase()) ? copyName(f.name, taken) : (taken.add(f.name.toLowerCase()), f.name)));
           const was = frames.map((f) => f.layout);
           const shown = view();
@@ -320,14 +380,12 @@ export const useFrameEdits = (workspaceId: string) => {
           const layouts = under
             ? centredOn(was, { x: under.x + further, y: under.y + further })
             : present
-              ? offsetBy(was, steps)
-              : !shown || was.some(shown.shows)
-                ? was
-                : centredOn(was, shown.middle);
+              ? offsetBy(was, before + 1)
+              : offsetBy(!shown || was.some(shown.shows) ? was : centredOn(was, shown.middle), before);
           const made = frames.map((f, i) => ({ ...f, name: names[i]!, layout: { ...layouts[i]!, componentName: names[i]! } }));
           await create(made);
           edited("paste", made.length, via);
-          return { type: "created", frames: made };
+          return { type: "created", page, frames: made };
         });
       },
 
@@ -349,7 +407,7 @@ export const useFrameEdits = (workspaceId: string) => {
           });
           await create(made);
           edited("duplicate", made.length, via);
-          return { type: "created", frames: made };
+          return { type: "created", page, frames: made };
         });
       },
 
@@ -362,25 +420,25 @@ export const useFrameEdits = (workspaceId: string) => {
           try {
             const gone = await remove(names);
             edited("delete", gone.length, via);
-            return gone.length > 0 ? { type: "deleted", frames: gone } : null;
+            return gone.length > 0 ? { type: "deleted", page, frames: gone } : null;
           } finally {
             left();
           }
         });
       },
 
-      recordMoves: (moves: FrameMove[]) => void stack.push({ type: "moved", moves }),
+      recordMoves: (moves: FrameMove[]) => void stack.push({ type: "moved", page, moves }),
 
       // Before each change, flushMoves: a run of arrow keys still settling is
       // a move made before it, to undo after it.
       undo(via: Via) {
         controls.flushMoves();
-        void stack.undo(apply).then((did) => did && edited("undo", 1, via));
+        void stack.undo(applyThere).then((did) => did && edited("undo", 1, via));
       },
 
       redo(via: Via) {
         controls.flushMoves();
-        void stack.redo(apply).then((did) => did && edited("redo", 1, via));
+        void stack.redo(applyThere).then((did) => did && edited("redo", 1, via));
       },
 
       selectAll: () => store.getState().addSelectedNodes(nodes().map((n) => n.id)),
@@ -413,6 +471,8 @@ export const useFrameEdits = (workspaceId: string) => {
       },
 
       selectedFrames: selected,
+
+      apply,
     };
 
     function fullyShown(l: FrameLayout) {
@@ -422,7 +482,7 @@ export const useFrameEdits = (workspaceId: string) => {
       const bottomRight = reactFlow.flowToScreenPosition({ x: l.x + l.width, y: l.y + l.height });
       return topLeft.x >= rect.left && topLeft.y >= rect.top && bottomRight.x <= rect.right && bottomRight.y <= rect.bottom;
     }
-  }, [workspaceId, reactFlow, store, controls, queryClient]);
+  }, [workspaceId, page, reactFlow, store, controls, queryClient]);
 };
 
 export type FrameEdits = ReturnType<typeof useFrameEdits>;

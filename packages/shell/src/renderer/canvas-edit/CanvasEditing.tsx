@@ -3,10 +3,10 @@ import { useStore, useStoreApi } from "@xyflow/react";
 import { useCanvasControls, type FrameNode } from "@/renderer/canvas/Canvas";
 import { useCommand } from "@/renderer/keys/react";
 import { hasSelectedText } from "@/renderer/keys/context";
-import { CLIP_TYPE, useFrameEdits } from "./use-frame-edits";
+import { CLIP_TYPE, setEditing, useFrameEdits } from "./use-frame-edits";
 
 // The canvas's editing: its shortcuts and the clipboard. Rendered inside the
-// Canvas.
+// Canvas of the page that's open.
 //
 // Its keys are commands in the app's keymap (keys/keymap): bound there, with
 // when each applies (a workspace up, not typing, not in a dialog), and
@@ -19,14 +19,23 @@ import { CLIP_TYPE, useFrameEdits } from "./use-frame-edits";
 // Inside a frame (one that's interactive) the keys are the frame's page's, so
 // its text copies as text.
 
-export const CanvasEditing = ({ workspaceId }: { workspaceId: string }) => {
-  const edits = useFrameEdits(workspaceId);
+export const CanvasEditing = ({ workspaceId, page }: { workspaceId: string; page: string }) => {
+  const edits = useFrameEdits(workspaceId, page);
   const controls = useCanvasControls();
   const store = useStoreApi<FrameNode>();
   const domNode = useStore((s) => s.domNode);
 
-  // Each move the user makes, to undo.
-  useEffect(() => controls.onFramesMoved(edits.recordMoves), [controls, edits]);
+  // Each move the user makes, to undo. One still being made (a run of arrow
+  // keys) as another page is opened ends there.
+  useEffect(() => {
+    const stop = controls.onFramesMoved(edits.recordMoves);
+    return () => {
+      controls.flushMoves();
+      stop();
+    };
+  }, [controls, edits]);
+
+  useEffect(() => setEditing({ workspaceId, page, apply: edits.apply }), [workspaceId, page, edits]);
 
   // Where the pointer is on the canvas, for a paste.
   const pointerRef = useRef<{ x: number; y: number } | null>(null);

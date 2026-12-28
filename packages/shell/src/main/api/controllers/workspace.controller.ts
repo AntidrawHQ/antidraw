@@ -388,7 +388,7 @@ workspaceController.post(
 );
 
 export const placeFramesSchema = z.object({
-  layouts: z.array(layoutSchema.extend({ componentName: z.string().min(1) })),
+  layouts: z.array(layoutSchema.extend({ componentName: z.string().min(1), page: z.uuid().optional() })),
 });
 
 // The frames that moved or were resized, not all of them.

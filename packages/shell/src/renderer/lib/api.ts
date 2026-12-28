@@ -16,6 +16,7 @@ import type {
   Frame,
   ModelInfo,
   NewFrame,
+  Page,
   PublishStreamEvent,
   StreamEvent,
   WorkspaceWithThumbnail,
@@ -453,12 +454,32 @@ export const getComponentSource = async (
 
 // The canvas's own new frames (a paste, a duplicate, an undone delete): all
 // or none. A taken name is a 409, never overwritten.
-export const createFrames = async (workspaceId: string, frames: NewFrame[]) => {
+export const listPages = async (workspaceId: string) => {
+  try {
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/pages`);
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 404 | 500,
+        code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
+        message: (errorBody?.error?.message as string) ?? response.statusText,
+      });
+    }
+
+    const data: Page[] = await response.json();
+    return ok(data);
+  } catch (_e) {
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to list pages" });
+  }
+};
+
+export const createFrames = async (workspaceId: string, frames: NewFrame[], page: string) => {
   try {
     const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/frames`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ frames }),
+      body: JSON.stringify({ frames, page }),
     });
 
     if (!response.ok) {
@@ -512,6 +533,7 @@ export const placeFrames = async (
   workspaceId: string,
   layouts: {
     componentName: string;
+    page: string;
     x: number;
     y: number;
     width: number;

@@ -14,6 +14,7 @@ const listFrames = vi.hoisted(() => vi.fn());
 const canvas = vi.hoisted(() => ({ renders: 0, savedLayouts: undefined as unknown }));
 vi.mock("@/renderer/lib/api", () => ({
   listFrames,
+  listPages: async () => ok([{ id: "p1", name: "Page 1" }]),
   placeFrames: async () => ok(true),
   getComponentSource: vi.fn(),
   watchAppEvents: vi.fn(),
@@ -36,7 +37,11 @@ vi.mock("@/renderer/lib/thumbnail", () => ({
   requestThumbnail: () => {},
   CoversCanvas: () => null,
 }));
-vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => () => {} }));
+// What's over the canvas, the same on every page.
+vi.mock("@/renderer/components/CanvasToolbar", () => ({ CanvasToolbar: () => null }));
+vi.mock("@/renderer/design/EditBar", () => ({ EditBar: () => null }));
+vi.mock("@/renderer/design/use-design", () => ({ DesignSync: () => null }));
+vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => {}, clearSelection: () => {} }));
 vi.mock("@/renderer/lib/analytics", () => ({ track: () => {} }));
 
 const { AppCanvas } = await import("@/renderer/Canvas");
@@ -83,7 +88,7 @@ afterEach(() => {
 });
 
 it("keeps the frames that are up through a reload, one that fails too", async () => {
-  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", page: "p1", layout: null }]));
   await render();
   const [card] = frames();
   expect(card).toBeDefined();
@@ -93,22 +98,22 @@ it("keeps the frames that are up through a reload, one that fails too", async ()
   expect(listFrames).toHaveBeenCalledTimes(2);
   expect(frames()).toEqual([card]);
 
-  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }, { name: "Menu", layout: null }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", page: "p1", layout: null }, { name: "Menu", page: "p1", layout: null }]));
   await reload();
   expect(frames().map((f) => f.title)).toEqual(["Card", "Menu"]);
   expect(frames()[0]).toBe(card);
 });
 
 it("isn't rendered for a move, and has the frames' places as they are when it next is", async () => {
-  const card = { name: "Card", layout: null };
+  const card = { name: "Card", page: "p1", layout: null };
   listFrames.mockResolvedValue(ok([card]));
   await render();
   const before = canvas.renders;
   const moved = { componentName: "Card", x: 5, y: 0, width: 100, height: 100 };
-  await act(async () => placeFrames(queryClient, "w", [moved]));
+  await act(async () => placeFrames(queryClient, "w", "p1", [moved]));
   expect(canvas.renders).toBe(before);
 
-  listFrames.mockResolvedValue(ok([card, { name: "Menu", layout: null }]));
+  listFrames.mockResolvedValue(ok([card, { name: "Menu", page: "p1", layout: null }]));
   await reload();
   expect(canvas.renders).toBeGreaterThan(before);
   expect(canvas.savedLayouts).toEqual([moved]);
@@ -121,7 +126,7 @@ it("says so when there's no list to show", async () => {
 });
 
 it("has a canvas for each workspace: a frame isn't another's of the same name", async () => {
-  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", page: "p1", layout: null }]));
   const open = async (activeWorkspaceId: string) => {
     await act(async () => useWorkspaceStore.setState({ activeWorkspaceId }));
     await loaded();
