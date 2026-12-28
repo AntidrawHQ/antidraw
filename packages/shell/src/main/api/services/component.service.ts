@@ -27,7 +27,12 @@ const getComponentsDir = (workspaceId: string) =>
 export const listComponents = async (workspaceId: string) => {
   try {
     const dir = getComponentsDir(workspaceId);
-    const files = await fs.readdir(dir).catch(() => [] as string[]);
+    // No folder is no components. One that can't be read isn't: an empty list
+    // would take every frame off the canvas.
+    const files = await fs.readdir(dir).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return [] as string[];
+      throw e;
+    });
 
     const components: ComponentListItem[] = files
       .filter((f) => f.endsWith(".tsx"))

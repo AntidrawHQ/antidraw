@@ -166,7 +166,6 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   const {
     data: userComponents,
     isPending: isComponentsPending,
-    isError,
   } = useUserComponents(activeWorkspaceId);
   const { data: frameLayouts, isPending: isLayoutsPending } =
     useFrameLayouts(activeWorkspaceId);
@@ -188,7 +187,9 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
     return <CanvasPlaceholder subtitle="Loading components..." className={className} />;
   }
 
-  if (isError || !userComponents) {
+  // Only with no list at all: a reload that fails keeps the one it had, and
+  // the frames, live and with their state, stay up on it.
+  if (!userComponents) {
     return <CanvasPlaceholder subtitle="Error loading components" className={className} />;
   }
 
