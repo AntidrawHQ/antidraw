@@ -6,6 +6,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { app } from "@/main/api";
+import { workspaces } from "@/main/api/models/workspace.model";
 import { startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
 import { listFrames } from "@/main/api/services/frames.service";
 import { db } from "@/main/db";
@@ -26,7 +27,10 @@ const { watchAppEvents } = await import("@/renderer/lib/api");
 const { onAppEvent } = await import("@/renderer/lib/app-events");
 const { queryKeys } = await import("@/renderer/lib/query-keys");
 
-beforeAll(() => migrate(db, { migrationsFolder: fileURLToPath(new URL("../../db/drizzle", import.meta.url)) }));
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../db/drizzle", import.meta.url)) });
+  await db.insert(workspaces).values({ id: workspaceId, name: "w" });
+});
 let stop = () => {};
 beforeEach(() => {
   connection.up();

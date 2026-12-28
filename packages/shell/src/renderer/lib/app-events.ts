@@ -26,6 +26,7 @@ export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
   switch (event.type) {
     case "stream.ready": {
       void reload(queryClient, { queryKey: queryKeys.frames.all });
+      void reload(queryClient, { queryKey: queryKeys.pages.all });
       void reload(queryClient, { queryKey: queryKeys.userComponents.all });
       void reload(queryClient, { queryKey: queryKeys.comments.all });
       void reloadEdits(queryClient, queryKeys.edits.all);
@@ -37,6 +38,9 @@ export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
       void reload(queryClient, { queryKey: queryKeys.frames.byWorkspace(event.workspaceId) });
       // A component gone takes its frame without a load or a resize.
       requestThumbnail(event.workspaceId);
+      return;
+    case "pages.changed":
+      void reload(queryClient, { queryKey: queryKeys.pages.byWorkspace(event.workspaceId) });
       return;
     case "source.changed":
       requestThumbnail(event.workspaceId);

@@ -470,7 +470,7 @@ export const createFrames = async (workspaceId: string, frames: NewFrame[]) => {
       });
     }
 
-    const data: { created: string[] } = await response.json();
+    const data: { created: Frame[] } = await response.json();
     return ok(data.created);
   } catch (_e) {
     return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to create frames" });
