@@ -62,7 +62,7 @@ test("the window always ends up with main's frames", async () => {
           else {
             if (s.do === "add") disk.add(s.name);
             else disk.delete(s.name);
-            announce({ type: "frames", workspaceId });
+            announce({ type: "frames.changed", workspaceId });
           }
         }
         connection.up();

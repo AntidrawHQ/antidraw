@@ -1,12 +1,17 @@
 // What main tells its window over the one event stream (GET /api/events).
 // News only: each says what may have changed, never what it is now, and the
 // window reloads that from main. So one that's missed or repeated does no
-// harm. All but `ready` name their workspace.
+// harm.
+//
+// Named thing.happened: what changed, in the past tense (a command, which can
+// be refused, starts with its verb: createFrames). `changed` when all there
+// is to do is reload it; a verb of its own only when the window does something
+// else about it. Which one it was goes in a field, never in the name.
 export type AppEvent =
   // Sent on every connect: anything may have changed meanwhile.
-  | { type: "ready" }
+  | { type: "stream.ready" }
   // A frame came or went.
-  | { type: "frames"; workspaceId: string }
-  // A file under a workspace's src was edited. Its frames show that
-  // themselves, by HMR.
-  | { type: "source"; workspaceId: string };
+  | { type: "frames.changed"; workspaceId: string }
+  // A file under a workspace's src was edited, or one that isn't a frame came
+  // or went. The frames show that themselves, by HMR.
+  | { type: "source.changed"; workspaceId: string };

@@ -18,18 +18,18 @@ const reload = async (queryClient: QueryClient, queryKey: QueryKey) => {
 // marked stale, and reloads when it's next shown.
 export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
   switch (event.type) {
-    case "ready": {
+    case "stream.ready": {
       void reload(queryClient, queryKeys.userComponents.all);
       const { activeWorkspaceId } = useWorkspaceStore.getState();
       if (activeWorkspaceId) requestThumbnail(activeWorkspaceId);
       return;
     }
-    case "frames":
+    case "frames.changed":
       void reload(queryClient, queryKeys.userComponents.byWorkspace(event.workspaceId));
       // A component gone takes its frame without a load or a resize.
       requestThumbnail(event.workspaceId);
       return;
-    case "source":
+    case "source.changed":
       requestThumbnail(event.workspaceId);
   }
 };

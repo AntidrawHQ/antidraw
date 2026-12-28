@@ -58,22 +58,22 @@ const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval
 test("a frame added on disk shows, and an edit to it is only an edit", async () => {
   add("Card");
   const { events, frames } = openWindow();
-  await until(() => expect(events).toContainEqual({ type: "ready" }));
+  await until(() => expect(events).toContainEqual({ type: "stream.ready" }));
   await startComponentWatcher(workspaceId);
-  await until(() => expect(events.at(-1)).toEqual({ type: "frames", workspaceId }));
+  await until(() => expect(events.at(-1)).toEqual({ type: "frames.changed", workspaceId }));
 
   add("Menu");
   await until(() => expect(frames()).toEqual(["Card", "Menu"]));
 
   events.length = 0;
   writeFileSync(path.join(dir, "Card.tsx"), "// Card, edited\n");
-  await until(() => expect(events).toEqual([{ type: "source", workspaceId }]));
+  await until(() => expect(events).toEqual([{ type: "source.changed", workspaceId }]));
 });
 
 test("a frame added before the watcher starts shows once it has", async () => {
   add("Card");
   const { events, frames } = openWindow();
-  await until(() => expect(events).toContainEqual({ type: "ready" }));
+  await until(() => expect(events).toContainEqual({ type: "stream.ready" }));
   await until(() => expect(frames()).toEqual(["Card"]));
   add("Menu");
   await startComponentWatcher(workspaceId);
@@ -84,18 +84,18 @@ test("a frame added while the stream is down shows when it's back", async () => 
   add("Card");
   const { events, frames } = openWindow();
   await until(() => expect(frames()).toEqual(["Card"]));
-  await until(() => expect(events).toEqual([{ type: "ready" }]));
+  await until(() => expect(events).toEqual([{ type: "stream.ready" }]));
 
   connection.down();
   await until(() => expect(appEvents.listenerCount("event")).toBe(0));
   // Its news goes to nobody.
   add("Menu");
-  announce({ type: "frames", workspaceId });
+  announce({ type: "frames.changed", workspaceId });
   expect(frames()).toEqual(["Card"]);
 
   connection.up();
   await until(() => expect(frames()).toEqual(["Card", "Menu"]));
-  expect(events).toEqual([{ type: "ready" }, { type: "ready" }]);
+  expect(events).toEqual([{ type: "stream.ready" }, { type: "stream.ready" }]);
 });
 
 // Both ways a window leaves: the request's signal, and the body cancelled,
@@ -105,7 +105,7 @@ test.each(["signal", "body"])("opening and closing it 50 times leaves no listene
     const abort = new AbortController();
     const res = await app.request("/api/events", withAppKey(way === "signal" ? { signal: abort.signal } : {}));
     const reader = res.body!.getReader();
-    expect(new TextDecoder().decode((await reader.read()).value)).toBe('data: {"type":"ready"}\n\n');
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('data: {"type":"stream.ready"}\n\n');
     expect(appEvents.listenerCount("event")).toBe(1);
     if (way === "signal") abort.abort();
     else await reader.cancel();

@@ -1166,7 +1166,7 @@ export const watchComments = (workspaceId: string, onChange: () => void) =>
   keepStreamOpen(commentsUrl(workspaceId, "/events"), onChange);
 
 // Main's news for the whole window (shared/app-events), kept open until the
-// returned stop is called. `ready` comes first on every (re)connect.
+// returned stop is called. `stream.ready` comes first on every (re)connect.
 export const watchAppEvents = (onEvent: (event: AppEvent) => void) =>
   keepStreamOpen("antidraw://app/api/events", (data) => onEvent(JSON.parse(data) as AppEvent));
 

@@ -6,7 +6,7 @@ import { appEvents } from "@/main/lib/app-events";
 // The one stream of what changed, for the whole window: every workspace's
 // news, each named (shared/app-events). Something new to tell the window is
 // another event here, not another stream. Nothing to resume: main keeps no
-// list of missed news, and the `ready` sent on every open has the window
+// list of missed news, and the `stream.ready` sent on every open has the window
 // reload what it shows.
 export const eventController = new Hono();
 
@@ -15,10 +15,10 @@ eventController.get("/", (ctx) =>
     const send = (event: AppEvent) => {
       void stream.writeSSE({ data: JSON.stringify(event) });
     };
-    // Attached before `ready`, so nothing falls between the two.
+    // Attached before `stream.ready`, so nothing falls between the two.
     appEvents.on("event", send);
     try {
-      send({ type: "ready" });
+      send({ type: "stream.ready" });
       // Until the window leaves. Both hooks, as /chat/:id/stream explains:
       // under Electron's protocol.handle only onAbort fires; elsewhere
       // (tests, a remote server) the request signal does.

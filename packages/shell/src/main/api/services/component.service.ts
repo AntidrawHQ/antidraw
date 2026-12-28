@@ -246,7 +246,10 @@ export const startComponentWatcher = async (workspaceId: string) => {
     path.dirname(filePath) === dir && filePath.endsWith(".tsx");
 
   const onAddOrUnlink = (filePath: string) => {
-    announce({ type: isComponent(filePath) ? "frames" : "source", workspaceId });
+    // A frame's own file: the list of frames is different now.
+    if (isComponent(filePath)) announce({ type: "frames.changed", workspaceId });
+    // Anything else they're built from: the list is the same.
+    else announce({ type: "source.changed", workspaceId });
   };
 
   // A frame that came or went, with how many the canvas has now.
@@ -263,10 +266,10 @@ export const startComponentWatcher = async (workspaceId: string) => {
     onAddOrUnlink(filePath);
     if (isComponent(filePath)) trackFrame("frame_deleted");
   });
-  watcher.on("change", () => announce({ type: "source", workspaceId }));
+  watcher.on("change", () => announce({ type: "source.changed", workspaceId }));
   // What came or went before it was watching (the dev server takes a while to
   // start) got no event of its own.
-  watcher.on("ready", () => announce({ type: "frames", workspaceId }));
+  watcher.on("ready", () => announce({ type: "frames.changed", workspaceId }));
   watcher.on("error", (error) => {
     console.error(`[component-watcher:${workspaceId}]`, error);
   });

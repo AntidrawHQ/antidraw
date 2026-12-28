@@ -56,7 +56,7 @@ const render = async () => {
   await loaded();
 };
 const reload = async () => {
-  await act(async () => onAppEvent(queryClient, { type: "frames", workspaceId: "w" }));
+  await act(async () => onAppEvent(queryClient, { type: "frames.changed", workspaceId: "w" }));
   await loaded();
 };
 const frames = () => [...document.querySelectorAll("iframe")];
