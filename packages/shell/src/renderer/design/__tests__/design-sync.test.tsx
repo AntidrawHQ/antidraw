@@ -24,10 +24,6 @@ vi.mock("@/renderer/inspector/bridge", () => ({
   previewStyles: () => {},
   frameUrl: () => null,
 }));
-vi.mock("@/renderer/lib/edit-ops", async (original) => ({
-  ...(await original<typeof import("@/renderer/lib/edit-ops")>()),
-  useEditsChanged: () => {},
-}));
 
 const { DesignSync } = await import("../use-design");
 

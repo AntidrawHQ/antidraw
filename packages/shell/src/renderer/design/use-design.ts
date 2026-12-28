@@ -5,7 +5,7 @@ import { changesOf, previewCss, previewText, type Change, type Style } from "@/s
 import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import { editsPrompt } from "@/renderer/lib/api";
 import { queryKeys } from "@/renderer/lib/query-keys";
-import { editsSettled, elementKey, keyOf, resetEdits, saveEdit, stopPreviewing, useEdits, useEditsChanged } from "@/renderer/lib/edit-ops";
+import { editsSettled, elementKey, keyOf, resetEdits, saveEdit, stopPreviewing, useEdits } from "@/renderer/lib/edit-ops";
 import { frameUrl, getElementContext, getStyle, previewStyles } from "@/renderer/inspector/bridge";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { describeContext, describeLastSeen, usableContext } from "@/renderer/inspector/tags";
@@ -172,7 +172,6 @@ export const useNotShowing = (edits: EditedElement[]) => {
 // start from.
 export const DesignSync = () => {
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  useEditsChanged(workspaceId);
   const { data = EMPTY } = useEdits(workspaceId);
 
   const shown = useRef(new Set<string>());

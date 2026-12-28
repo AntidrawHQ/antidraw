@@ -1,6 +1,6 @@
 import { ok, err } from "neverthrow";
 import { conversationEvents, getHandle, getPending } from "@/main/lib/conversation-store";
-import { editEvents } from "@/main/lib/edit-events";
+import { announce } from "@/main/lib/app-events";
 import { same } from "@/shared/design";
 import {
   describeEdits,
@@ -14,8 +14,8 @@ import {
 // The Design panel's edits, per workspace, in memory only: they're a
 // preview until Apply hands them to a chat, and a quit or a reload of the
 // app lets them go. Both the canvas and anything else that shows them read
-// them from here (GET /workspaces/:id/edits), and hear of changes on its
-// event stream.
+// them from here (GET /workspaces/:id/edits), and hear of changes on the
+// window's event stream (edits.changed).
 
 const workspaces = new Map<string, EditList>();
 let nextEdit = 1;
@@ -27,7 +27,7 @@ const of = (workspaceId: string) => {
   return list;
 };
 
-const changed = (workspaceId: string) => editEvents.emit("changed", workspaceId);
+const changed = (workspaceId: string) => announce({ type: "edits.changed", workspaceId });
 
 const notFound = (message: string) => err({ status: 404 as const, code: "NOT_FOUND", message });
 

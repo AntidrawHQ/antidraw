@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import type { ElementInfo } from "@/agent/protocol";
 import type { Style } from "@/shared/design";
 import { conversationEvents } from "@/main/lib/conversation-store";
-import { editEvents } from "@/main/lib/edit-events";
+import { appEvents } from "@/main/lib/app-events";
+import type { AppEvent } from "@/shared/app-events";
 import {
   listEdits,
   markEditsApplied,
@@ -43,8 +44,8 @@ test("holds what the model holds, whatever the panel, Apply and the chats do", (
       const pending = new Map<string, number>();
       let applied: { chat: string; els: string[] }[] = [];
       let announced = 0;
-      const on = (id: string) => id === ws && announced++;
-      editEvents.on("changed", on);
+      const on = (event: AppEvent) => event.type === "edits.changed" && event.workspaceId === ws && announced++;
+      appEvents.on("event", on);
       const gone: number[] = [];
       try {
         for (const s of steps) {
@@ -107,7 +108,7 @@ test("holds what the model holds, whatever the panel, Apply and the chats do", (
           if (changes) expect(announced, `${s.kind} announced`).toBeGreaterThan(before);
         }
       } finally {
-        editEvents.off("changed", on);
+        appEvents.off("event", on);
       }
     }),
     { numRuns: 500 },

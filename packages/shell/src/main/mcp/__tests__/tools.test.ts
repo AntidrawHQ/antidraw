@@ -18,13 +18,13 @@ import { getWorkspaceSourcePath } from "@/main/api/init";
 import { addComment, clearCompleted, editComment, listComments, markCommentsSent } from "@/main/api/services/comment.service";
 import { createConversation } from "@/main/api/services/chat.service";
 import { listEdits, putEdit } from "@/main/api/services/edit.service";
-import { commentEvents } from "@/main/lib/comment-events";
-import { editEvents } from "@/main/lib/edit-events";
+import { appEvents } from "@/main/lib/app-events";
 import { clearMirror, setMirror } from "@/main/mcp/canvas-mirror";
 import { localCanvasState, localWorkspaceHost, type AppWindow } from "@/main/mcp/local";
 import { createMcpServer } from "@/main/mcp/server";
 import type { ElementContext, ElementInfo } from "@/agent/protocol";
 import type { Style } from "@/shared/design";
+import type { AppEvent } from "@/shared/app-events";
 import type { MirroredPick } from "@/shared/canvas-mirror";
 
 // Each tool over MCP, against the app's own services in a tmp root. Only
@@ -266,16 +266,19 @@ describe("comments", () => {
       expect.objectContaining({ id: pop.id, loc: null, index: null, tag: null, elementText: null, callsite: null }),
     ]);
 
-    const changed: string[] = [];
-    const listen = (id: string) => changed.push(id);
-    commentEvents.on("changed", listen);
+    const changed: AppEvent[] = [];
+    const listen = (event: AppEvent) => changed.push(event);
+    appEvents.on("event", listen);
     const [tightenRev, popRev] = comments.map((c: { rev: string }) => c.rev);
     expect(await call("complete_comment", { id: tighten.id, rev: tightenRev, note: " Gap 24 → 12px " })).toEqual({ id: tighten.id, state: "done" });
     expect(await call("dismiss_comment", { id: pop.id, rev: popRev, reason: "Already bold" })).toEqual({ id: pop.id, state: "dismissed" });
     expect((await call("complete_comment", { id: chatOne.id, rev: "x", note: "x" })).error).toMatch(/sent to a chat/);
     expect((await call("complete_comment", { id: 99999, rev: "x", note: "x" })).error).toMatch(/No open comment 99999/);
-    commentEvents.off("changed", listen);
-    expect(changed).toEqual([ws, ws]);
+    appEvents.off("event", listen);
+    expect(changed).toEqual([
+      { type: "comments.changed", workspaceId: ws },
+      { type: "comments.changed", workspaceId: ws },
+    ]);
 
     const rows = (await listComments(ws))._unsafeUnwrap().comments;
     expect(rows.find((c) => c.id === tighten.id)).toMatchObject({ state: "done", note: "Gap 24 → 12px", conversationId: null });
@@ -306,12 +309,12 @@ describe("a comment reworded after it was read", () => {
     `);
 
     (await editComment(ws, draft.id, "Make it pop and move it left"))._unsafeUnwrap();
-    const changed: string[] = [];
-    const listen = (id: string) => changed.push(id);
-    commentEvents.on("changed", listen);
+    const changed: AppEvent[] = [];
+    const listen = (event: AppEvent) => changed.push(event);
+    appEvents.on("event", listen);
     expect(said(draft.id, await call("complete_comment", { id: draft.id, rev: read.rev, note: "Bolder title" }))).toMatchInlineSnapshot(`"Comment <id> was reworded after it was read: get_comments has it as it is now"`);
     expect(said(draft.id, await call("dismiss_comment", { id: draft.id, rev: read.rev, reason: "Already bold" }))).toMatchInlineSnapshot(`"Comment <id> was reworded after it was read: get_comments has it as it is now"`);
-    commentEvents.off("changed", listen);
+    appEvents.off("event", listen);
     // Nothing closed, so nothing to tell the list.
     expect(changed).toEqual([]);
     const row = () => listComments(ws).then((r) => r._unsafeUnwrap().comments.find((c) => c.id === draft.id)!);
@@ -383,12 +386,12 @@ describe("design edits", () => {
     );
     expect(listEdits(ws)._unsafeUnwrap().edits.map((e) => e.id)).toEqual([edit.id]);
 
-    const changed: string[] = [];
-    const listen = (id: string) => changed.push(id);
-    editEvents.on("changed", listen);
+    const changed: AppEvent[] = [];
+    const listen = (event: AppEvent) => changed.push(event);
+    appEvents.on("event", listen);
     expect(await call("mark_design_edits_applied", { edits: [{ id: edit.id, rev }] })).toEqual({ applied: [edit.id] });
-    editEvents.off("changed", listen);
-    expect(changed).toEqual([ws]);
+    appEvents.off("event", listen);
+    expect(changed).toEqual([{ type: "edits.changed", workspaceId: ws }]);
     expect(listEdits(ws)._unsafeUnwrap()).toEqual({ edits: [], applied: [] });
   });
 
@@ -426,16 +429,16 @@ describe("design edits", () => {
 
     // The user drags the radius on: the same edit, by its id, with new styles.
     expect(put(LOC, { radius: 32 }).id).toBe(radius.id);
-    const changed: string[] = [];
-    const listen = (id: string) => changed.push(id);
-    editEvents.on("changed", listen);
+    const changed: AppEvent[] = [];
+    const listen = (event: AppEvent) => changed.push(event);
+    appEvents.on("event", listen);
     expect(await call("mark_design_edits_applied", { edits: read })).toMatchInlineSnapshot(`
       {
         "error": "Some of these edits were changed after they were read: get_design_edits has them as they are now",
       }
     `);
     // Its own, unchanged, doesn't go without it: all or none.
-    editEvents.off("changed", listen);
+    appEvents.off("event", listen);
     expect(changed).toEqual([]);
     expect(listEdits(ws)._unsafeUnwrap().edits.map((e) => e.id)).toEqual([radius.id, gap.id]);
 

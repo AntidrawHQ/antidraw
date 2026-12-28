@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Comment } from "@/main/api";
 import { addComment } from "@/renderer/lib/api";
 import { queryKeys } from "@/renderer/lib/query-keys";
-import { useComments, useCommentsChanged, useEditComment, useRemoveComment, withSeen } from "@/renderer/lib/comment-ops";
+import { useComments, useEditComment, useRemoveComment, withSeen } from "@/renderer/lib/comment-ops";
 import { beside, CommentBoxAt, FrameCommentTarget, useCloseOnClickAway } from "./pieces";
 import { CommentCard, PlacementContext, Pins, type Placement } from "./placed";
 import { useAnchoredFlow } from "./anchors";
@@ -14,8 +14,8 @@ import { getCanvasTool, setCanvasTool, useCanvasTool } from "@/renderer/store/ca
 // The Comment tool in a frame's own window (PreviewWindow), at zoom 1 over
 // the frame: its clicks and the box, and this frame's pins, each on
 // its element as this window shows it, with the comment a pin opens. The
-// list is the main window's, which a comment added here joins (by the
-// comments event stream). ⌘↵ hands the send to the main window, which has
+// list is the main window's, which a comment added here joins (main
+// tells both windows). ⌘↵ hands the send to the main window, which has
 // every frame to describe the drafts' elements, and opens its chat there;
 // so does a sent comment's Open chat.
 
@@ -48,7 +48,6 @@ export const PreviewComments = ({
 
   // Every comment, so a draft's pin has its number in the main window's
   // list; only this frame's are placed here.
-  useCommentsChanged(workspaceId);
   const { data } = useComments(workspaceId);
   const listed = useMemo(() => toFlow(data), [data]);
   const f = useAnchoredFlow(listed, (of) => active && of === frame);
