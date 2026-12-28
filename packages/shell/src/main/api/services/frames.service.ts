@@ -1,4 +1,4 @@
-import { ok } from "neverthrow";
+import { err, ok } from "neverthrow";
 import {
   createComponents,
   deleteComponents,
@@ -7,61 +7,66 @@ import {
   type NewComponent,
 } from "./component.service";
 import { getFrameLayouts, saveFrameLayouts, type FramePlace } from "./frame-layout.service";
+import { inTurn } from "./in-turn";
+import { putOnPage, readPages } from "./pages.service";
 
-// A workspace's frames: each its file (component.service) and where it is on
-// the canvas (frame-layout.service), read and changed together here.
+// A workspace's frames: each its file (component.service), its page
+// (pages.service) and where it is on that page's canvas (frame-layout.service),
+// read and changed together here.
 
 // `layout` is null until the canvas has put the frame somewhere: one the
 // agent wrote is lined up after the rest, and saved there.
-export type Frame = { name: string; layout: FramePlace | null };
+export type Frame = { name: string; page: number; layout: FramePlace | null };
 export type NewFrame = NewComponent & { layout: Omit<FramePlace, "componentName"> };
-
-// A workspace's reads, new frames and moves, one after the other as they
-// came: no read finds a new frame's file without its place, and a move sent
-// before a frame was made can't land on it after.
-const turns = new Map<string, Promise<unknown>>();
-const inTurn = <T>(workspaceId: string, work: () => Promise<T>): Promise<T> => {
-  const mine = (turns.get(workspaceId) ?? Promise.resolve()).then(work);
-  const over = mine
-    .catch(() => {})
-    .then(() => {
-      if (turns.get(workspaceId) === over) turns.delete(workspaceId);
-    });
-  turns.set(workspaceId, over);
-  return mine;
-};
 
 export const listFrames = (workspaceId: string) =>
   inTurn(workspaceId, async () => {
-    const [components, layouts] = await Promise.all([listComponents(workspaceId), getFrameLayouts(workspaceId)]);
-    if (components.isErr()) return components;
-    if (layouts.isErr()) return layouts;
+    const [components, layouts, pages] = await Promise.all([
+      listComponents(workspaceId),
+      getFrameLayouts(workspaceId),
+      readPages(workspaceId),
+    ]);
+    if (components.isErr()) return err(components.error);
+    if (layouts.isErr()) return err(layouts.error);
+    if (pages.isErr()) return err(pages.error);
     const byName = new Map(layouts.value.map((l) => [l.componentName, l]));
-    return ok(components.value.map(({ name }): Frame => ({ name, layout: byName.get(name) ?? null })));
+    return ok(
+      components.value.map(
+        ({ name }): Frame => ({ name, page: pages.value.pageOf(name), layout: byName.get(name) ?? null }),
+      ),
+    );
   });
 
 // New frames from the canvas (a paste, a duplicate, an undone delete), each
-// where it's given: all of them or none. The files first: a name that's taken
-// is refused there, and the frame that has it keeps its place.
-export const createFrames = (workspaceId: string, frames: NewFrame[]) =>
+// where it's given: all of them or none. On `page`, or without it on the one a
+// frame of its name was last on. The files first: a name that's taken is
+// refused there, and the frame that has it keeps its place.
+export const createFrames = (workspaceId: string, frames: NewFrame[], page?: number) =>
   inTurn(workspaceId, async () => {
+    const pages = await readPages(workspaceId);
+    if (pages.isErr()) return err(pages.error);
+    const { list, pageOf } = pages.value;
+    if (page !== undefined && !list.some((p) => p.id === page)) {
+      return err({ status: 404 as const, code: "PAGE_NOT_FOUND", message: "That page isn't there any more" });
+    }
     const created = await createComponents(workspaceId, frames.map(({ name, source }) => ({ name, source })));
-    if (created.isErr()) return created;
-    const saved = await saveFrameLayouts(
-      workspaceId,
-      frames.map(({ name, layout }) => ({ ...layout, componentName: name })),
+    if (created.isErr()) return err(created.error);
+    const made = frames.map(
+      ({ name, layout }): Frame => ({ name, page: page ?? pageOf(name), layout: { ...layout, componentName: name } }),
     );
+    const placed = await saveFrameLayouts(workspaceId, made.flatMap((f) => f.layout ?? []));
+    const saved = placed.isOk() && page !== undefined ? await putOnPage(workspaceId, page, created.value) : placed;
     if (saved.isErr()) {
       await discardComponents(workspaceId, created.value);
-      return saved;
+      return err(saved.error);
     }
-    return created;
+    return ok(made);
   });
 
-// To the trash (deleteComponents). Their places are kept: written again (as an
-// agent does to a file), or put back, a frame is where it was. Not in turn: it
-// changes no place, and the OS trash can take longer than a closing window
-// waits for its moves to be saved.
+// To the trash (deleteComponents). Their pages and places are kept: written
+// again (as an agent does to a file), or put back, a frame is where it was.
+// Not in turn: it changes neither, and the OS trash can take longer than a
+// closing window waits for its moves to be saved.
 export const deleteFrames = deleteComponents;
 
 // Puts these frames where they're given, and leaves the others where they are.

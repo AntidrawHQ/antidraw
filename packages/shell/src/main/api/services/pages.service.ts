@@ -1,0 +1,219 @@
+import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { ok, err } from "neverthrow";
+import { frameLayouts } from "@/main/api/models/frame-layout.model";
+import { framePages, pages } from "@/main/api/models/page.model";
+import { workspaces } from "@/main/api/models/workspace.model";
+import { db } from "@/main/db";
+import { announce } from "@/main/lib/app-events";
+import { listComponents } from "./component.service";
+import { getFrameLayouts, type FramePlace } from "./frame-layout.service";
+import { inTurn } from "./in-turn";
+
+// A workspace's pages, and which one each frame is on. The window, the chat
+// and agents outside the app all change them with the commands here, and the
+// window hears of it as news (shared/app-events).
+
+export type Page = { id: number; name: string };
+
+const failed = (message: string) => err({ status: 500 as const, code: "DB_ERROR", message });
+const notFound = err({ status: 404 as const, code: "PAGE_NOT_FOUND", message: "That page isn't there any more" });
+
+const inWorkspace = (workspaceId: string) =>
+  db
+    .select({ id: pages.id, name: pages.name })
+    .from(pages)
+    .where(eq(pages.workspaceId, workspaceId))
+    .orderBy(asc(pages.position), asc(pages.id));
+
+// The pages in order, and the one a frame is on. A workspace that has none
+// yet, new or from before there were pages, gets its first here, so nothing
+// that makes a workspace has to. For within a turn.
+export const readPages = async (workspaceId: string) => {
+  try {
+    let list: Page[] = await inWorkspace(workspaceId);
+    if (list.length === 0) {
+      const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId));
+      if (!workspace) return err({ status: 404 as const, code: "NOT_FOUND", message: "Workspace not found" });
+      await db.insert(pages).values({ workspaceId, name: "Page 1", position: 0 });
+      list = await inWorkspace(workspaceId);
+    }
+    const rows = await db
+      .select({ name: framePages.componentName, page: framePages.pageId })
+      .from(framePages)
+      .where(eq(framePages.workspaceId, workspaceId));
+    const byName = new Map(rows.map((r) => [r.name, r.page]));
+    const oldest = Math.min(...list.map((p) => p.id));
+    return ok({ list, pageOf: (name: string) => byName.get(name) ?? oldest });
+  } catch (_e) {
+    return failed("Failed to get pages");
+  }
+};
+
+const onPage = (workspaceId: string, page: number, names: string[]) =>
+  db
+    .insert(framePages)
+    .values(names.map((componentName) => ({ workspaceId, componentName, pageId: page })))
+    .onConflictDoUpdate({
+      target: [framePages.workspaceId, framePages.componentName],
+      set: { pageId: sql`excluded.page_id` },
+    });
+
+// Puts these frames on a page readPages has. For within a turn.
+export const putOnPage = async (workspaceId: string, page: number, names: string[]) => {
+  try {
+    if (names.length > 0) await onPage(workspaceId, page, names);
+    return ok(true);
+  } catch (_e) {
+    return failed("Failed to put frames on the page");
+  }
+};
+
+export const listPages = (workspaceId: string) =>
+  inTurn(workspaceId, async () => (await readPages(workspaceId)).map(({ list }) => list));
+
+// Last in the list. Without a name it's the next "Page 2".
+export const createPage = (workspaceId: string, name?: string) =>
+  inTurn(workspaceId, async () => {
+    const read = await readPages(workspaceId);
+    if (read.isErr()) return err(read.error);
+    const taken = new Set(read.value.list.map((p) => p.name));
+    let n = read.value.list.length + 1;
+    while (taken.has(`Page ${n}`)) n++;
+    try {
+      const [last] = await db.select({ at: max(pages.position) }).from(pages).where(eq(pages.workspaceId, workspaceId));
+      const [page] = await db
+        .insert(pages)
+        .values({ workspaceId, name: name ?? `Page ${n}`, position: (last?.at ?? 0) + 1 })
+        .returning({ id: pages.id, name: pages.name });
+      announce({ type: "pages.changed", workspaceId });
+      return ok(page!);
+    } catch (_e) {
+      return failed("Failed to create the page");
+    }
+  });
+
+export const renamePage = (workspaceId: string, page: number, name: string) =>
+  inTurn(workspaceId, async () => {
+    try {
+      const renamed = await db
+        .update(pages)
+        .set({ name })
+        .where(and(eq(pages.workspaceId, workspaceId), eq(pages.id, page)))
+        .returning({ id: pages.id });
+      if (renamed.length === 0) return notFound;
+      announce({ type: "pages.changed", workspaceId });
+      return ok(true);
+    } catch (_e) {
+      return failed("Failed to rename the page");
+    }
+  });
+
+// Moves one page in the list to just before another, or to the end (null).
+// Not the whole order: that would be refused, or undo it, when a page came or
+// went meanwhile.
+export const movePage = (workspaceId: string, page: number, before: number | null) =>
+  inTurn(workspaceId, async () => {
+    const read = await readPages(workspaceId);
+    if (read.isErr()) return err(read.error);
+    const ids = read.value.list.map((p) => p.id);
+    if (!ids.includes(page) || (before !== null && !ids.includes(before))) return notFound;
+    if (before === page) return ok(true);
+    const order = ids.filter((id) => id !== page);
+    order.splice(before === null ? order.length : order.indexOf(before), 0, page);
+    try {
+      const [first, ...rest] = order.map((id, position) => db.update(pages).set({ position }).where(eq(pages.id, id)));
+      await db.batch([first!, ...rest]);
+      announce({ type: "pages.changed", workspaceId });
+      return ok(true);
+    } catch (_e) {
+      return failed("Failed to move the page");
+    }
+  });
+
+// Only an empty page, and never the last one: its frames are moved or deleted
+// first. Where its deleted frames were goes with it: one written again is
+// lined up on the page it lands on, not dropped on what's there.
+export const deletePage = (workspaceId: string, page: number) =>
+  inTurn(workspaceId, async () => {
+    const read = await readPages(workspaceId);
+    if (read.isErr()) return err(read.error);
+    const { list, pageOf } = read.value;
+    if (!list.some((p) => p.id === page)) return notFound;
+    const frames = await listComponents(workspaceId);
+    if (frames.isErr()) return err(frames.error);
+    if (frames.value.some((f) => pageOf(f.name) === page)) {
+      return err({ status: 409 as const, code: "PAGE_NOT_EMPTY", message: "Move or delete the page's frames first" });
+    }
+    if (list.length === 1) {
+      return err({ status: 409 as const, code: "LAST_PAGE", message: "A workspace needs at least one page" });
+    }
+    const layouts = await getFrameLayouts(workspaceId);
+    if (layouts.isErr()) return err(layouts.error);
+    const gone = layouts.value.map((l) => l.componentName).filter((name) => pageOf(name) === page);
+    try {
+      await db.batch([
+        db
+          .delete(frameLayouts)
+          .where(and(eq(frameLayouts.workspaceId, workspaceId), inArray(frameLayouts.componentName, gone))),
+        db.delete(framePages).where(eq(framePages.pageId, page)),
+        db.delete(pages).where(eq(pages.id, page)),
+      ]);
+      announce({ type: "pages.changed", workspaceId });
+      return ok(true);
+    } catch (_e) {
+      return failed("Failed to delete the page");
+    }
+  });
+
+const GAP = 100;
+const overlap = (a: FramePlace, b: FramePlace) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+// Where frames go on a page that has others: where they are now, or, when one
+// would cover a frame there, all of them to the right of the rest.
+const clearOf = (moving: FramePlace[], there: FramePlace[]) => {
+  if (!moving.some((m) => there.some((t) => overlap(m, t)))) return moving;
+  const by = Math.max(...there.map((t) => t.x + t.width)) + GAP - Math.min(...moving.map((m) => m.x));
+  return moving.map((m) => ({ ...m, x: m.x + by }));
+};
+
+// Moves frames to a page: all of them or none.
+export const moveFramesToPage = (workspaceId: string, page: number, names: string[]) =>
+  inTurn(workspaceId, async () => {
+    const read = await readPages(workspaceId);
+    if (read.isErr()) return err(read.error);
+    const { list, pageOf } = read.value;
+    if (!list.some((p) => p.id === page)) return notFound;
+    const frames = await listComponents(workspaceId);
+    if (frames.isErr()) return err(frames.error);
+    const all = new Set(frames.value.map((f) => f.name));
+    const missing = names.find((name) => !all.has(name));
+    if (missing !== undefined) {
+      return err({ status: 404 as const, code: "FRAME_NOT_FOUND", message: `${missing} isn't on the canvas` });
+    }
+    const moving = new Set(names.filter((name) => pageOf(name) !== page));
+    if (moving.size === 0) return ok(true);
+
+    const layouts = await getFrameLayouts(workspaceId);
+    if (layouts.isErr()) return err(layouts.error);
+    const placed = layouts.value.filter((l) => all.has(l.componentName));
+    const places = clearOf(
+      placed.filter((l) => moving.has(l.componentName)),
+      placed.filter((l) => pageOf(l.componentName) === page),
+    );
+    try {
+      await db.batch([
+        onPage(workspaceId, page, [...moving]),
+        ...places.map(({ componentName, x }) =>
+          db
+            .update(frameLayouts)
+            .set({ x })
+            .where(and(eq(frameLayouts.workspaceId, workspaceId), eq(frameLayouts.componentName, componentName))),
+        ),
+      ]);
+      announce({ type: "frames.changed", workspaceId });
+      return ok(true);
+    } catch (_e) {
+      return failed("Failed to move frames to the page");
+    }
+  });

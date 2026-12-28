@@ -85,6 +85,13 @@
       "when": 1795889524601,
       "tag": "0011_add_workspace_published_at",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798474528046,
+      "tag": "0012_add_pages",
+      "breakpoints": true
     }
   ]
 }

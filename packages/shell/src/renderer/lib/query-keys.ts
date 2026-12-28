@@ -56,6 +56,11 @@ export const queryKeys = {
     byWorkspace: (workspaceId: string | null) =>
       ["frames", workspaceId] as const,
   },
+  pages: {
+    all: ["pages"] as const,
+    byWorkspace: (workspaceId: string | null) =>
+      ["pages", workspaceId] as const,
+  },
   comments: {
     all: ["comments"] as const,
     byWorkspace: (workspaceId: string | null) =>

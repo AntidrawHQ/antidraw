@@ -10,8 +10,10 @@
 export type AppEvent =
   // Sent on every connect: anything may have changed meanwhile.
   | { type: "stream.ready" }
-  // A frame came or went.
+  // A frame came or went, or is on another page.
   | { type: "frames.changed"; workspaceId: string }
+  // The pages: one made, renamed, moved in the list or deleted.
+  | { type: "pages.changed"; workspaceId: string }
   // A file under a workspace's src was edited, or one that isn't a frame came
   // or went. The frames show that themselves, by HMR.
   | { type: "source.changed"; workspaceId: string }
