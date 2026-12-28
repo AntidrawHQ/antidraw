@@ -1,5 +1,5 @@
 import "./e2e-env"; // must stay the first import — see e2e-env.ts
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -8,7 +8,9 @@ import { ok } from "neverthrow";
 import { beforeAll, expect, test, vi } from "vitest";
 import { app } from "@/main/api";
 import { workspaces } from "@/main/api/models/workspace.model";
+import { setTrashItemForTests } from "@/main/api/services/component.service";
 import { getFrameLayouts } from "@/main/api/services/frame-layout.service";
+import { listFrames } from "@/main/api/services/frames.service";
 import { db } from "@/main/db";
 import { placeFramesAtClose } from "@/main/lib/place-frames-at-close";
 import { withAppKey } from "./with-app-key";
@@ -26,14 +28,28 @@ const newWorkspace = async () => {
   await db.insert(workspaces).values({ id, name: "w" });
   return id;
 };
+const fileOf = (ws: string, name: string) =>
+  path.join(process.env.ANTIDRAW_ROOT!, "workspaces", ws, "source/src/components/user-components", `${name}.tsx`);
+const write = (ws: string, name: string) => {
+  mkdirSync(path.dirname(fileOf(ws, name)), { recursive: true });
+  writeFileSync(fileOf(ws, name), "");
+};
 const at = (componentName: string, x: number) => ({ componentName, x, y: 0, width: 100, height: 100 });
-const place = (ws: string, ...layouts: object[]) =>
+const send = async (method: string, url: string, body: object) =>
   app.request(
-    `/api/workspaces/${ws}/frame-layouts`,
-    withAppKey({ method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ layouts }) }),
+    `/api/workspaces/${url}`,
+    withAppKey({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   );
+const place = (ws: string, ...layouts: object[]) => send("PATCH", `${ws}/frames`, { layouts });
+const create = (ws: string, ...names: string[]) =>
+  send("POST", `${ws}/frames`, { frames: names.map((name, i) => ({ name, source: "", layout: at(name, i + 1) })) });
+const list = async (ws: string) => {
+  const res = await app.request(`/api/workspaces/${ws}/frames`, withAppKey({}));
+  const frames = (await res.json()) as { name: string; layout: { x: number } | null }[];
+  return Object.fromEntries(frames.map((f) => [f.name, f.layout?.x]));
+};
 const places = async (ws: string) =>
-  Object.fromEntries((await getFrameLayouts(ws))._unsafeUnwrap().map(({ workspaceId: _, componentName, ...l }) => [componentName, l]));
+  Object.fromEntries((await getFrameLayouts(ws))._unsafeUnwrap().map(({ componentName, ...l }) => [componentName, l]));
 const row = { x: 1, y: 0, width: 100, height: 100, sized: false, autoHeight: false };
 
 test("places the frames given, all of each, and leaves the rest and the other workspaces be", async () => {
@@ -85,11 +101,53 @@ test("a window that's closing is answered once its frames are placed, and always
 test("a publish leaves out the places kept for frames that are gone", async () => {
   const { publishWorkspace } = await import("@/main/services/publish.service");
   const ws = await newWorkspace();
-  const dir = path.join(process.env.ANTIDRAW_ROOT!, "workspaces", ws, "source/src/components/user-components");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "Card.tsx"), "");
+  write(ws, "Card");
   await place(ws, at("Card", 1), at("Gone", 1));
   publishSite.mockResolvedValue(ok({ url: "https://site.test" }));
   await publishWorkspace(ws);
   expect(publishSite.mock.calls[0]![0].canvas.layouts).toEqual([at("Card", 1)]);
+});
+
+test("lists each frame with its place, and one that's not been put anywhere without", async () => {
+  const ws = await newWorkspace();
+  write(ws, "Agents");
+  expect((await create(ws, "Card", "Menu")).status).toBe(200);
+  await place(ws, at("Gone", 9));
+  expect(await list(ws)).toEqual({ Agents: undefined, Card: 1, Menu: 2 });
+});
+
+test("a deleted frame written again is where it was", async () => {
+  setTrashItemForTests(async (file) => rmSync(file));
+  const ws = await newWorkspace();
+  await create(ws, "Card");
+  await send("POST", `${ws}/frames/delete`, { names: ["Card"] });
+  expect(await list(ws)).toEqual({});
+  write(ws, "Card");
+  expect(await list(ws)).toEqual({ Card: 1 });
+});
+
+test("frames whose places can't be saved aren't made", async () => {
+  const gone = crypto.randomUUID(); // No workspace to have places.
+  expect((await create(gone, "Card", "Menu")).status).toBe(404);
+  expect([existsSync(fileOf(gone, "Card")), existsSync(fileOf(gone, "Menu"))]).toEqual([false, false]);
+});
+
+test("no read finds a frame being made without its place", async () => {
+  const ws = await newWorkspace();
+  for (let i = 0; i < 20; i++) {
+    let making = true;
+    const made = create(ws, `A${i}`, `B${i}`).then(() => (making = false));
+    const reads: Promise<unknown>[] = [];
+    while (making) {
+      reads.push(listFrames(ws).then((frames) => expect(frames._unsafeUnwrap().filter((f) => !f.layout)).toEqual([])));
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await Promise.all([made, ...reads]);
+  }
+});
+
+test("a move sent before a frame was made doesn't land on it after", async () => {
+  const ws = await newWorkspace();
+  await Promise.all([place(ws, at("Card", 9)), create(ws, "Card")]);
+  expect(await list(ws)).toEqual({ Card: 1 });
 });

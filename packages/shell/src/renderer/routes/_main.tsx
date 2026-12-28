@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/renderer/components/ui/tooltip";
 import { Titlebar } from "@/renderer/components/titlebar";
 import { useUpdateSubscription } from "@/renderer/hooks/use-update-status";
 import { useUpdateToast } from "@/renderer/hooks/use-update-prompt";
-import { useSavePlacesOnClose } from "@/renderer/lib/frame-layout-ops";
+import { useSavePlacesOnClose } from "@/renderer/lib/frame-ops";
 import { useTheme } from "@/renderer/lib/theme";
 
 // The main window: its titlebar, the update toast and the toaster, around

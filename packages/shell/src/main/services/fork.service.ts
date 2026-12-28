@@ -1,7 +1,7 @@
 import { net } from "electron";
 import { getWorkspacePath, getWorkspaceSourcePath } from "@/main/api/init";
 import { workspaces, type Workspace } from "@/main/api/models/workspace.model";
-import { placeFrames } from "@/main/api/services/frame-layout.service";
+import { placeFrames } from "@/main/api/services/frames.service";
 import { db } from "@/main/db";
 import { npmInstall } from "@/main/lib/package-manager";
 import { cloudFetch } from "@/main/services/account.service";

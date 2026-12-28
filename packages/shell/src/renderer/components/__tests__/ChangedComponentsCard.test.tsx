@@ -147,9 +147,9 @@ describe("ChangedComponents (connected)", () => {
   // onCanvas null: the component list hasn't loaded.
   const connected = (toolPart: ToolPart, onCanvas: string[] | null = ["FaqAccordion", "PricingPage", "PricingTier"]) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    if (onCanvas) client.setQueryData(queryKeys.userComponents.byWorkspace(WS), onCanvas.map((name) => ({ name })));
+    if (onCanvas) client.setQueryData(queryKeys.frames.byWorkspace(WS), onCanvas.map((name) => ({ name, layout: null })));
     // Never resolves, so an unseeded list stays loading.
-    else client.setQueryDefaults(queryKeys.userComponents.byWorkspace(WS), { queryFn: () => new Promise(() => {}) });
+    else client.setQueryDefaults(queryKeys.frames.byWorkspace(WS), { queryFn: () => new Promise(() => {}) });
     useWorkspaceStore.setState({ activeWorkspaceId: WS, focusComponentName: null });
     return mount(
       <QueryClientProvider client={client}>

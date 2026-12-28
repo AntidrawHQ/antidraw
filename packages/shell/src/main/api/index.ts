@@ -20,11 +20,10 @@ export type { DevServerInfo } from "@/main/services/dev-server.service";
 export type { EffortLevel, ModelInfo } from "./claude-code-ops";
 export type { Account, AccountError, Features, PublishedSite } from "@/main/services/account.service";
 export type {
-  ComponentListItem,
   ComponentSource,
   DeletedComponent,
-  NewComponent,
 } from "./services/component.service";
+export type { Frame, NewFrame } from "./services/frames.service";
 import { zValidator } from "@hono/zod-validator";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";

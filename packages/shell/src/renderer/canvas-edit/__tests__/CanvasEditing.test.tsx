@@ -2,11 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ok, err } from "neverthrow";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { FrameLayout } from "@/renderer/canvas/Canvas";
-import { queryKeys } from "@/renderer/lib/query-keys";
+import type { NewFrame } from "@/main/api";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
@@ -19,8 +19,9 @@ useAppKeys();
 // where the frames they make land.
 
 const api = vi.hoisted(() => ({
-  createComponents: vi.fn(),
-  deleteComponents: vi.fn(),
+  createFrames: vi.fn(),
+  deleteFrames: vi.fn(),
+  listFrames: vi.fn(),
   getComponentSource: vi.fn(),
   placeFrames: vi.fn(),
 }));
@@ -44,22 +45,39 @@ beforeAll(() => {
   };
 });
 
+const savedLayouts: FrameLayout[] = [
+  { componentName: "Card", x: 10, y: 20, width: 300, height: 200 },
+  { componentName: "Hero", x: 600, y: 20, width: 300, height: 200 },
+];
+// Main's: the files, and where frames are.
 const files = new Map<string, string>();
+const places = new Map<string, FrameLayout>();
 beforeEach(() => {
   files.clear();
+  places.clear();
+  for (const layout of savedLayouts) places.set(layout.componentName, layout);
   files.set("Card", "// Card\n");
   files.set("Hero", "// Hero\n");
   api.getComponentSource.mockImplementation(async (_ws: string, name: string) =>
     files.has(name) ? ok({ name, source: files.get(name)! }) : err({ status: 404, code: "NOT_FOUND", message: "gone" }),
   );
-  api.placeFrames.mockImplementation(async () => ok(undefined));
-  api.createComponents.mockImplementation(async (_ws: string, components: { name: string; source: string }[]) => {
-    const taken = components.find((c) => files.has(c.name));
-    if (taken) return err({ status: 409, code: "EXISTS", message: `${taken.name} is already on the canvas` });
-    for (const c of components) files.set(c.name, c.source);
-    return ok(components.map((c) => c.name));
+  api.listFrames.mockImplementation(async () =>
+    ok([...files.keys()].map((name) => ({ name, layout: places.get(name) ?? null }))),
+  );
+  api.placeFrames.mockImplementation(async (_ws: string, layouts: FrameLayout[]) => {
+    for (const layout of layouts) places.set(layout.componentName, layout);
+    return ok(undefined);
   });
-  api.deleteComponents.mockImplementation(async (_ws: string, names: string[]) => {
+  api.createFrames.mockImplementation(async (_ws: string, frames: NewFrame[]) => {
+    const taken = frames.find((c) => files.has(c.name));
+    if (taken) return err({ status: 409, code: "EXISTS", message: `${taken.name} is already on the canvas` });
+    for (const { name, source, layout } of frames) {
+      files.set(name, source);
+      places.set(name, { ...layout, componentName: name });
+    }
+    return ok(frames.map((f) => f.name));
+  });
+  api.deleteFrames.mockImplementation(async (_ws: string, names: string[]) => {
     const deleted = names.map((name) => ({ name, source: files.get(name)! }));
     for (const name of names) files.delete(name);
     return ok({ deleted, failed: [] });
@@ -75,27 +93,19 @@ afterEach(() => {
 });
 
 let workspace = 0;
-const savedLayouts: FrameLayout[] = [
-  { componentName: "Card", x: 10, y: 20, width: 300, height: 200 },
-  { componentName: "Hero", x: 600, y: 20, width: 300, height: 200 },
-];
 
-// The canvas as the shell has it: its components and their places are what
-// the app knows of the files (its queries). `sync` is the watcher: the list
-// read again from the files.
+// The canvas as the shell has it, on the app's own list of frames. `sync` is
+// the watcher's news: the list read again from main.
 async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) {
   const { Canvas } = await import("@/renderer/canvas/Canvas");
   const { CanvasEditing } = await import("../CanvasEditing");
   const { CanvasFind } = await import("@/renderer/canvas-find/CanvasFind");
-  const { usePlaceFrames } = await import("@/renderer/lib/frame-layout-ops");
+  const { framesQuery, useFrameLayouts, useFrameNames, usePlaceFrames } = await import("@/renderer/lib/frame-ops");
   // Each test its own workspace: the undo stacks are the app's.
   const workspaceId = `ws-${++workspace}`;
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const listKey = queryKeys.userComponents.byWorkspace(workspaceId);
-  const layoutsKey = queryKeys.frameLayouts.byWorkspace(workspaceId);
-  const listed = () => [...files.keys()].map((name) => ({ name }));
-  queryClient.setQueryData(listKey, listed());
-  queryClient.setQueryData(layoutsKey, savedLayouts.map((l) => ({ ...l, workspaceId })));
+  const { queryKey } = framesQuery(workspaceId);
+  await queryClient.fetchQuery({ queryKey, queryFn: async () => (await api.listFrames())._unsafeUnwrap() });
   // React Flow's own state, for a test that sets what a held key would.
   const flow: { store?: ReturnType<typeof useStoreApi> } = {};
   const CatchStore = () => {
@@ -103,8 +113,8 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
     return null;
   };
   const Host = () => {
-    const { data: components = [] } = useQuery({ queryKey: listKey, queryFn: async () => listed() });
-    const { data: layouts } = useQuery<FrameLayout[]>({ queryKey: layoutsKey, queryFn: async () => [] });
+    const { data: components = [] } = useFrameNames(workspaceId);
+    const { data: layouts } = useFrameLayouts(workspaceId);
     // As the shell saves them: a move is still made when the canvas is next up.
     const saveLayouts = usePlaceFrames(workspaceId);
     return (
@@ -140,20 +150,17 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
   };
   await mount();
   return {
-    sync: () => act(async () => queryClient.invalidateQueries({ queryKey: listKey })),
+    sync: () => act(async () => queryClient.invalidateQueries({ queryKey })),
     // The canvas down and up again (the dev server restarted), on what the
     // app knows now.
     remount: async () => {
-      act(() => root!.unmount());
+      act(() => root?.unmount());
       await mount();
     },
+    // Where the app has a frame.
+    listed: (name: string) => queryClient.getQueryData(queryKey)?.find((f) => f.name === name)?.layout,
     outside,
     flow,
-    // Where the app has each frame saved to go.
-    places: () =>
-      Object.fromEntries((queryClient.getQueryData<FrameLayout[]>(layoutsKey) ?? []).map((l) => [l.componentName, `${l.x},${l.y}`])),
-    place: (layout: FrameLayout) =>
-      queryClient.setQueryData<FrameLayout[]>(layoutsKey, (saved = []) => [...saved, { ...layout, workspaceId } as FrameLayout]),
   };
 }
 
@@ -214,7 +221,7 @@ it("copies the selected frame and pastes it beside it, as a new file, selected",
   expect({
     // Its id, which a paste knows it by, and its names, for a paste elsewhere.
     clipboard: { ...Object.fromEntries(data.data), "application/x-antidraw-frames": data.getData("application/x-antidraw-frames").length },
-    created: api.createComponents.mock.calls.map(([, c]) => c),
+    created: api.createFrames.mock.calls.map(([, c]) => c),
     at: positions()["CardCopy-1"],
     selected: selected(),
   }).toMatchInlineSnapshot(`
@@ -227,6 +234,13 @@ it("copies the selected frame and pastes it beside it, as a new file, selected",
       "created": [
         [
           {
+            "layout": {
+              "componentName": "CardCopy",
+              "height": 200,
+              "width": 300,
+              "x": 50,
+              "y": 60,
+            },
             "name": "CardCopy",
             "source": "// Card
     ",
@@ -241,10 +255,10 @@ it("copies the selected frame and pastes it beside it, as a new file, selected",
 });
 
 it("saves a pasted frame's place, though the canvas goes before it's there", async () => {
-  await renderEditing();
-  const write = api.createComponents.getMockImplementation()!;
+  const canvas = await renderEditing();
+  const write = api.createFrames.getMockImplementation()!;
   let written = () => {};
-  api.createComponents.mockImplementationOnce(async (...args) => {
+  api.createFrames.mockImplementationOnce(async (...args) => {
     await new Promise<void>((resolve) => (written = resolve));
     return write(...args);
   });
@@ -254,19 +268,17 @@ it("saves a pasted frame's place, though the canvas goes before it's there", asy
   act(() => root!.unmount());
   root = undefined;
   written();
-  // This workspace's: an earlier test's save may still be on its way.
-  await vi.waitFor(() =>
-    expect(api.placeFrames.mock.calls.filter(([ws]) => ws === `ws-${workspace}`)).toEqual([
-      [`ws-${workspace}`, [{ componentName: "CardCopy", x: 50, y: 60, width: 300, height: 200, sized: false, autoHeight: false }]],
-    ]),
-  );
+  await settle();
+  expect(places.get("CardCopy")).toMatchObject({ x: 50, y: 60 });
+  await canvas.remount();
+  expect(positions()["CardCopy-1"]).toBe("translate(50px,60px)");
 });
 
 it.each(["up", "gone", "back"])("saves a pasted frame where it's been moved to by the time its file's write is answered, its canvas %s", async (then) => {
   const canvas = await renderEditing();
-  const write = api.createComponents.getMockImplementation()!;
+  const write = api.createFrames.getMockImplementation()!;
   let answer = () => {};
-  api.createComponents.mockImplementationOnce(async (...args) => {
+  api.createFrames.mockImplementationOnce(async (...args) => {
     const result = await write(...args);
     await new Promise<void>((resolve) => (answer = resolve));
     return result;
@@ -286,7 +298,8 @@ it.each(["up", "gone", "back"])("saves a pasted frame where it's been moved to b
   }
   answer();
   await settle();
-  expect(canvas.places().CardCopy).toBe("55,60");
+  expect(canvas.listed("CardCopy")).toMatchObject({ x: 55, y: 60 });
+  await vi.waitFor(() => expect(places.get("CardCopy")).toMatchObject({ x: 55, y: 60 }), 2000);
 });
 
 it("leaves the page's clipboard be with nothing selected, and text copied since", async () => {
@@ -297,7 +310,7 @@ it("leaves the page's clipboard be with nothing selected, and text copied since"
   const text = clipboard();
   text.setData("text/plain", "some text");
   await clipboardEvent("paste", text);
-  expect(api.createComponents).not.toHaveBeenCalled();
+  expect(api.createFrames).not.toHaveBeenCalled();
 });
 
 it("deletes the selected frame to the trash, and undo writes it back where it was", async () => {
@@ -311,9 +324,9 @@ it("deletes the selected frame to the trash, and undo writes it back where it wa
   await settle();
   await canvas.sync();
   expect({
-    deleted: api.deleteComponents.mock.calls.map(([, names]) => names),
+    deleted: api.deleteFrames.mock.calls.map(([, names]) => names),
     afterDelete,
-    restored: api.createComponents.mock.calls.map(([, c]) => c),
+    restored: api.createFrames.mock.calls.map(([, c]) => c),
     at: positions()["Card-1"],
   }).toMatchInlineSnapshot(`
     {
@@ -329,6 +342,13 @@ it("deletes the selected frame to the trash, and undo writes it back where it wa
       "restored": [
         [
           {
+            "layout": {
+              "componentName": "Card",
+              "height": 200,
+              "width": 300,
+              "x": 10,
+              "y": 20,
+            },
             "name": "Card",
             "source": "// Card
     ",
@@ -348,7 +368,7 @@ it("undoes a paste only if the pasted file is as it was written", async () => {
   await canvas.sync();
   await press("z", { ctrlKey: true });
   await settle();
-  expect(api.deleteComponents.mock.calls.map(([, names, expected]) => ({ names, expected }))).toMatchInlineSnapshot(`
+  expect(api.deleteFrames.mock.calls.map(([, names, expected]) => ({ names, expected }))).toMatchInlineSnapshot(`
     [
       {
         "expected": [
@@ -396,7 +416,7 @@ it("leaves the keys to a text field being typed in", async () => {
   await press("Delete", {}, canvas.outside);
   await press("a", { ctrlKey: true }, canvas.outside);
   await press("d", { ctrlKey: true }, canvas.outside);
-  expect({ deleted: api.deleteComponents.mock.calls.length, created: api.createComponents.mock.calls.length, selected: selected() })
+  expect({ deleted: api.deleteFrames.mock.calls.length, created: api.createFrames.mock.calls.length, selected: selected() })
     .toEqual({ deleted: 0, created: 0, selected: ["Card-1"] });
 });
 
@@ -407,7 +427,7 @@ it("acts on the canvas with the focus on nothing, not only from a frame", async 
   // a chat row (keys/__tests__/dispatcher.test.ts).
   await act(async () => (document.activeElement as HTMLElement | null)?.blur());
   await press("d", { ctrlKey: true }, document.body);
-  expect(api.createComponents.mock.calls.length).toBe(1);
+  expect(api.createFrames.mock.calls.length).toBe(1);
 });
 
 it("has its keys from the start, before any press", async () => {
@@ -446,7 +466,7 @@ it("cuts a frame and pastes it back under its own name, and one undo each", asyn
   const afterCut = Object.keys(positions());
   await clipboardEvent("paste", data);
   await canvas.sync();
-  const pasted = api.createComponents.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name));
+  const pasted = api.createFrames.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name));
   // Undo the paste, then the cut.
   await press("z", { ctrlKey: true });
   await settle();
@@ -473,7 +493,7 @@ it("gives each of two duplicates pressed one after the other its own name", asyn
   });
   await settle();
   expect({
-    created: api.createComponents.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name)),
+    created: api.createFrames.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name)),
     // The second is of the first's copy, selected by then: further on, not under it.
     at: [positions()["CardCopy-1"], positions()["CardCopy2-1"]],
     selected: selected(),
@@ -573,7 +593,7 @@ it("redoes an undone paste as the frames the trash took, and cuts nothing the tr
   await clipboardEvent("copy", data);
   await clipboardEvent("paste", data);
   // The trash takes CardCopy and refuses HeroCopy.
-  api.deleteComponents.mockImplementationOnce(async () => {
+  api.deleteFrames.mockImplementationOnce(async () => {
     files.delete("CardCopy");
     return ok({ deleted: [{ name: "CardCopy", source: "// Card\n" }], failed: ["HeroCopy"] });
   });
@@ -582,17 +602,17 @@ it("redoes an undone paste as the frames the trash took, and cuts nothing the tr
   await canvas.sync();
   await press("z", { ctrlKey: true, shiftKey: true });
   await settle();
-  const redone = api.createComponents.mock.calls.at(-1)![1].map((c: { name: string }) => c.name);
+  const redone = api.createFrames.mock.calls.at(-1)![1].map((c: { name: string }) => c.name);
 
   // And refuses every frame of a cut: nothing to undo, nothing to paste.
-  api.deleteComponents.mockImplementationOnce(async (_ws: string, names: string[]) => ok({ deleted: [], failed: names }));
+  api.deleteFrames.mockImplementationOnce(async (_ws: string, names: string[]) => ok({ deleted: [], failed: names }));
   await press("Escape");
   await pick("Hero");
   const cut = clipboard();
   await clipboardEvent("cut", cut);
-  const made = api.createComponents.mock.calls.length;
+  const made = api.createFrames.mock.calls.length;
   await clipboardEvent("paste", cut);
-  expect({ redone, pasted: api.createComponents.mock.calls.length - made, frames: Object.keys(positions()).sort() }).toEqual({
+  expect({ redone, pasted: api.createFrames.mock.calls.length - made, frames: Object.keys(positions()).sort() }).toEqual({
     redone: ["CardCopy"],
     pasted: 0,
     frames: ["Card-1", "CardCopy-1", "Hero-1", "HeroCopy-1"],
@@ -621,7 +641,7 @@ it("deletes a frame once, though Delete is pressed again before it's gone", asyn
   await pick("Card");
   await keys("Delete", {}, 2, document.activeElement!);
   await settle();
-  expect(api.deleteComponents.mock.calls.map(([, names]) => names)).toEqual([["Card"]]);
+  expect(api.deleteFrames.mock.calls.map(([, names]) => names)).toEqual([["Card"]]);
 });
 
 it("keeps a cut's frames to paste, though it's cut again before it's gone", async () => {
@@ -641,8 +661,8 @@ it("keeps a cut's frames to paste, though it's cut again before it's gone", asyn
   expect({
     // The second cut was of nothing: the page's own.
     second: second.types,
-    deleted: api.deleteComponents.mock.calls.map(([, names]) => names),
-    pasted: api.createComponents.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name)),
+    deleted: api.deleteFrames.mock.calls.map(([, names]) => names),
+    pasted: api.createFrames.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name)),
   }).toEqual({ second: [], deleted: [["Card"]], pasted: [["Card"]] });
 });
 
@@ -666,11 +686,15 @@ it("leaves a frame its place when an undo that would write over it is refused", 
   await settle();
   // The agent writes a Card of its own, and it's put somewhere.
   files.set("Card", "// the agent's\n");
-  canvas.place({ componentName: "Card", x: 900, y: 500, width: 300, height: 200 });
+  places.set("Card", { componentName: "Card", x: 900, y: 500, width: 300, height: 200 });
   await canvas.sync();
   await press("z", { ctrlKey: true }, document.body);
   await settle();
-  expect({ source: files.get("Card"), place: canvas.places().Card }).toEqual({ source: "// the agent's\n", place: "900,500" });
+  expect({ source: files.get("Card"), at: positions()["Card-1"], saved: places.get("Card")!.x }).toEqual({
+    source: "// the agent's\n",
+    at: "translate(900px,500px)",
+    saved: 900,
+  });
 });
 
 it("copies the frame, not text left selected elsewhere in the window", async () => {
@@ -712,8 +736,8 @@ it("does nothing while its keys are off (the dashboard is over the canvas)", asy
     useWorkspaceStore.setState({ dashboardShown: false });
   }
   expect({
-    deleted: api.deleteComponents.mock.calls.length,
-    created: api.createComponents.mock.calls.length,
+    deleted: api.deleteFrames.mock.calls.length,
+    created: api.createFrames.mock.calls.length,
     copied: data.types,
   }).toEqual({ deleted: 0, created: 0, copied: [] });
 });
@@ -743,7 +767,7 @@ it("undoes a paste one of whose files is gone already, and redoes the rest", asy
   await clipboardEvent("copy", data);
   await clipboardEvent("paste", data);
   // The agent has deleted HeroCopy since; the canvas hasn't heard.
-  api.deleteComponents.mockImplementationOnce(async () => {
+  api.deleteFrames.mockImplementationOnce(async () => {
     files.delete("CardCopy");
     files.delete("HeroCopy");
     return ok({ deleted: [{ name: "CardCopy", source: "// Card\n" }], failed: [], missing: ["HeroCopy"] });
@@ -783,7 +807,7 @@ it("leaves the find's keys to the find: Tab, Delete and Escape", async () => {
   expect({
     tabStays: tab.defaultPrevented,
     tabbable: buttons.filter((b) => b.tabIndex >= 0).length,
-    deleted: api.deleteComponents.mock.calls.length,
+    deleted: api.deleteFrames.mock.calls.length,
     findOpen: !!document.querySelector('input[placeholder="Find a component"]'),
     selected: selected(),
   }).toEqual({ tabStays: true, tabbable: 0, deleted: 0, findOpen: false, selected: ["Card-1"] });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Blocks, Search } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
 import { useWorkspaceStore } from "./store/workspace";
-import { useUserComponents } from "./store/userComponents";
+import { useFrameNames } from "@/renderer/lib/frame-ops";
 import {
   Command,
   CommandEmpty,
@@ -19,7 +19,7 @@ export const ComponentPanel = () => {
     data: components,
     isPending,
     isError,
-  } = useUserComponents(activeWorkspaceId);
+  } = useFrameNames(activeWorkspaceId);
 
   const [search, setSearch] = useState("");
 

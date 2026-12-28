@@ -1,12 +1,10 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect } from "react";
-import { useUserComponents } from "./store/userComponents";
 import { useWorkspaceStore } from "./store/workspace";
 import { useDevServerStatus, useAutoStartDevServer } from "./lib/workspace-ops";
-import { useFrameLayouts, usePlaceFrames } from "./lib/frame-layout-ops";
-import type { FrameLayoutData } from "./lib/api";
+import { useFrameLayouts, useFrameNames, usePlaceFrames } from "./lib/frame-ops";
 import { cn } from "./lib/utils";
-import { Canvas, useFocusComponent, type FrameLayer } from "./canvas/Canvas";
+import { Canvas, useFocusComponent, type FrameLayer, type FrameLayout } from "./canvas/Canvas";
 import { CanvasToolbar } from "./components/CanvasToolbar";
 import { pressTakesFocus } from "./keys/react";
 import { CanvasFind } from "./canvas-find/CanvasFind";
@@ -74,7 +72,7 @@ const WorkspaceCanvas = ({
   workspaceId: string;
   userComponents: { name: string }[];
   port: number;
-  savedLayouts: FrameLayoutData[] | undefined;
+  savedLayouts: FrameLayout[] | undefined;
   className?: string;
 }) => {
   // Inspect and Comment pick in the frames themselves.
@@ -166,9 +164,8 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   const {
     data: userComponents,
     isPending: isComponentsPending,
-  } = useUserComponents(activeWorkspaceId);
-  const { data: frameLayouts, isPending: isLayoutsPending } =
-    useFrameLayouts(activeWorkspaceId);
+  } = useFrameNames(activeWorkspaceId);
+  const { data: frameLayouts } = useFrameLayouts(activeWorkspaceId);
 
   if (!activeWorkspaceId) {
     return <CanvasPlaceholder subtitle="No workspace selected" className={className} />;
@@ -183,7 +180,7 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
     );
   }
 
-  if (isComponentsPending || isLayoutsPending) {
+  if (isComponentsPending) {
     return <CanvasPlaceholder subtitle="Loading components..." className={className} />;
   }
 
@@ -191,12 +188,6 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   // the frames, live and with their state, stay up on it.
   if (!userComponents) {
     return <CanvasPlaceholder subtitle="Error loading components" className={className} />;
-  }
-
-  // Not a canvas with nowhere to put its frames: it would line them all up,
-  // and save that over where they are.
-  if (!frameLayouts) {
-    return <CanvasPlaceholder subtitle="Error loading where the frames are" className={className} />;
   }
 
   // The right panel (Design, Comments) beside the frames. A canvas for each

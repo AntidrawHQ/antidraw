@@ -1,10 +1,14 @@
 import "./e2e-env"; // must stay the first import — see e2e-env.ts
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { app } from "@/main/api";
-import { getComponentSource, listComponents, startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
+import { getComponentSource, startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
+import { listFrames } from "@/main/api/services/frames.service";
+import { db } from "@/main/db";
 import { announce, appEvents } from "@/main/lib/app-events";
 import type { AppEvent } from "@/shared/app-events";
 import { connectWindow } from "./window-connection";
@@ -22,6 +26,7 @@ const { watchAppEvents } = await import("@/renderer/lib/api");
 const { onAppEvent } = await import("@/renderer/lib/app-events");
 const { queryKeys } = await import("@/renderer/lib/query-keys");
 
+beforeAll(() => migrate(db, { migrationsFolder: fileURLToPath(new URL("../../db/drizzle", import.meta.url)) }));
 let stop = () => {};
 beforeEach(() => {
   connection.up();
@@ -36,10 +41,10 @@ afterEach(async () => {
 // The canvas's list of frames, as the window keeps it.
 const openWindow = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  const queryKey = queryKeys.userComponents.byWorkspace(workspaceId);
+  const queryKey = queryKeys.frames.byWorkspace(workspaceId);
   const list = new QueryObserver(queryClient, {
     queryKey,
-    queryFn: async () => (await listComponents(workspaceId))._unsafeUnwrap(),
+    queryFn: async () => (await listFrames(workspaceId))._unsafeUnwrap(),
   });
   const unsubscribe = list.subscribe(() => {});
   const events: AppEvent[] = [];
