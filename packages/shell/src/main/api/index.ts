@@ -22,7 +22,6 @@ export type { Account, AccountError, Features, PublishedSite } from "@/main/serv
 export type {
   ComponentListItem,
   ComponentSource,
-  ComponentStreamEvent,
   DeletedComponent,
   NewComponent,
 } from "./services/component.service";
@@ -68,6 +67,7 @@ import { mcpSetupController } from "./controllers/mcp-setup.controller";
 import { commentController } from "./controllers/comment.controller";
 import { markCommentsSent } from "./services/comment.service";
 import { editController } from "./controllers/edit.controller";
+import { eventController } from "./controllers/event.controller";
 import { checkEditsPending, markEditsApplied, restoreApplied } from "./services/edit.service";
 import { requireAppKey } from "@/main/lib/app-key";
 
@@ -79,6 +79,7 @@ api.use(requireAppKey);
 api.route("/workspaces", workspaceController);
 api.route("/workspaces", commentController);
 api.route("/workspaces", editController);
+api.route("/events", eventController);
 api.route("/preferences", preferenceController);
 api.route("/claude-cli", claudeCliInteractionsController);
 api.route("/account", accountController);

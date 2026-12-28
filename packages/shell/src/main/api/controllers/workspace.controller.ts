@@ -29,8 +29,6 @@ import {
   getComponentSource,
   createComponents,
   deleteComponents,
-  componentEvents,
-  type ComponentStreamEvent,
 } from "../services/component.service";
 
 export const workspaceController = new Hono();
@@ -435,40 +433,6 @@ workspaceController.post(
 
     return ctx.json(result.value);
   },
-);
-
-workspaceController.get(
-  "/:workspaceId/components/stream",
-  zValidator("param", workspaceIdParamSchema),
-  async (ctx) => {
-    const { workspaceId } = ctx.req.valid("param");
-
-    return streamSSE(ctx, async (stream) => {
-      const onChanged = (changedWorkspaceId: string) => {
-        if (changedWorkspaceId !== workspaceId) return;
-        stream.writeSSE({
-          data: JSON.stringify({ type: "changed" } satisfies ComponentStreamEvent),
-        });
-      };
-
-      const onEdited = (editedWorkspaceId: string) => {
-        if (editedWorkspaceId !== workspaceId) return;
-        stream.writeSSE({
-          data: JSON.stringify({ type: "edited" } satisfies ComponentStreamEvent),
-        });
-      };
-
-      componentEvents.on("changed", onChanged);
-      componentEvents.on("edited", onEdited);
-
-      ctx.req.raw.signal.addEventListener("abort", () => {
-        componentEvents.off("changed", onChanged);
-        componentEvents.off("edited", onEdited);
-      });
-
-      await new Promise(() => {});
-    });
-  }
 );
 
 workspaceController.get(

@@ -31,6 +31,7 @@ export const queryKeys = {
       ["conversation", id, "failed-message-ids"] as const,
   },
   userComponents: {
+    all: ["userComponents"] as const,
     byWorkspace: (workspaceId: string) =>
       ["userComponents", workspaceId] as const,
     source: (workspaceId: string, componentName: string) =>

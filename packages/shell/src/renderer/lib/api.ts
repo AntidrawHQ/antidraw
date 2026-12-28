@@ -26,6 +26,7 @@ import type { EditContext, EditedElement, EditList } from "@/shared/utils/canvas
 import type { AskUserQuestionAnswers } from "@/shared/utils/ask-user-question";
 import type { McpAgentId, McpSetup } from "@/shared/mcp-agents";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
+import type { AppEvent } from "@/shared/app-events";
 import { ok, err } from "neverthrow";
 
 export type { StreamEvent, EffortLevel } from "@/main/api";
@@ -1162,11 +1163,15 @@ export const commentsPrompt = (
 // returned stop is called. Nothing rides on the events, so a drop loses
 // nothing: the change on reconnect makes up for whatever went by.
 export const watchComments = (workspaceId: string, onChange: () => void) =>
-  watchChanges(commentsUrl(workspaceId, "/events"), onChange);
+  keepStreamOpen(commentsUrl(workspaceId, "/events"), onChange);
 
-// An event stream whose every event means "refetch" (the comments', the
-// edits'), kept open as watchComments says.
-const watchChanges = (url: string, onChange: () => void) => {
+// Main's news for the whole window (shared/app-events), kept open until the
+// returned stop is called. `ready` comes first on every (re)connect.
+export const watchAppEvents = (onEvent: (event: AppEvent) => void) =>
+  keepStreamOpen("antidraw://app/api/events", (data) => onEvent(JSON.parse(data) as AppEvent));
+
+// An event stream with nothing to resume, kept open as watchComments says.
+const keepStreamOpen = (url: string, onData: (data: string) => void) => {
   let stopped = false;
   let attempt: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1194,9 +1199,9 @@ const watchChanges = (url: string, onChange: () => void) => {
       onopen: async (response) => {
         if (!response.ok) throw new Error(response.statusText);
       },
-      onmessage: () => {
+      onmessage: ({ data }) => {
         delay = 1000;
-        onChange();
+        onData(data);
       },
       // Thrown, so the library doesn't retry on its own: retry() does.
       onerror: (error) => {
@@ -1253,7 +1258,7 @@ export const editsPrompt = (workspaceId: string, params: { context: EditContext[
   });
 
 export const watchEdits = (workspaceId: string, onChange: () => void) =>
-  watchChanges(editsUrl(workspaceId, "/events"), onChange);
+  keepStreamOpen(editsUrl(workspaceId, "/events"), onChange);
 
 // ============================================================================
 // Cloud account API

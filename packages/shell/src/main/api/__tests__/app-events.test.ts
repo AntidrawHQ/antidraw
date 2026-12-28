@@ -1,0 +1,114 @@
+import "./e2e-env"; // must stay the first import — see e2e-env.ts
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { app } from "@/main/api";
+import { listComponents, startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
+import { announce, appEvents } from "@/main/lib/app-events";
+import type { AppEvent } from "@/shared/app-events";
+import { connectWindow } from "./window-connection";
+import { withAppKey } from "./with-app-key";
+
+// The one event stream, from a file on disk to the window's list: the real
+// route, watcher and client, with only Electron's protocol left out.
+
+const workspaceId = crypto.randomUUID();
+const dir = path.join(process.env.ANTIDRAW_ROOT!, "workspaces", workspaceId, "source/src/components/user-components");
+const add = (name: string) => writeFileSync(path.join(dir, `${name}.tsx`), `// ${name}\n`);
+
+const connection = connectWindow();
+const { watchAppEvents } = await import("@/renderer/lib/api");
+const { onAppEvent } = await import("@/renderer/lib/app-events");
+const { queryKeys } = await import("@/renderer/lib/query-keys");
+
+let stop = () => {};
+beforeEach(() => {
+  connection.up();
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+});
+afterEach(async () => {
+  stop();
+  await stopComponentWatcher(workspaceId);
+});
+
+// The canvas's list of frames, as the window keeps it.
+const openWindow = () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const queryKey = queryKeys.userComponents.byWorkspace(workspaceId);
+  const list = new QueryObserver(queryClient, {
+    queryKey,
+    queryFn: async () => (await listComponents(workspaceId))._unsafeUnwrap(),
+  });
+  const unsubscribe = list.subscribe(() => {});
+  const events: AppEvent[] = [];
+  const stopWatching = watchAppEvents((event) => {
+    events.push(event);
+    onAppEvent(queryClient, event);
+  });
+  stop = () => {
+    stopWatching();
+    unsubscribe();
+  };
+  return { events, frames: () => list.getCurrentResult().data?.map((c) => c.name).sort() };
+};
+const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 20 });
+
+test("a frame added on disk shows, and an edit to it is only an edit", async () => {
+  add("Card");
+  const { events, frames } = openWindow();
+  await until(() => expect(events).toContainEqual({ type: "ready" }));
+  await startComponentWatcher(workspaceId);
+  await until(() => expect(events.at(-1)).toEqual({ type: "frames", workspaceId }));
+
+  add("Menu");
+  await until(() => expect(frames()).toEqual(["Card", "Menu"]));
+
+  events.length = 0;
+  writeFileSync(path.join(dir, "Card.tsx"), "// Card, edited\n");
+  await until(() => expect(events).toEqual([{ type: "source", workspaceId }]));
+});
+
+test("a frame added before the watcher starts shows once it has", async () => {
+  add("Card");
+  const { events, frames } = openWindow();
+  await until(() => expect(events).toContainEqual({ type: "ready" }));
+  await until(() => expect(frames()).toEqual(["Card"]));
+  add("Menu");
+  await startComponentWatcher(workspaceId);
+  await until(() => expect(frames()).toEqual(["Card", "Menu"]));
+});
+
+test("a frame added while the stream is down shows when it's back", async () => {
+  add("Card");
+  const { events, frames } = openWindow();
+  await until(() => expect(frames()).toEqual(["Card"]));
+  await until(() => expect(events).toEqual([{ type: "ready" }]));
+
+  connection.down();
+  await until(() => expect(appEvents.listenerCount("event")).toBe(0));
+  // Its news goes to nobody.
+  add("Menu");
+  announce({ type: "frames", workspaceId });
+  expect(frames()).toEqual(["Card"]);
+
+  connection.up();
+  await until(() => expect(frames()).toEqual(["Card", "Menu"]));
+  expect(events).toEqual([{ type: "ready" }, { type: "ready" }]);
+});
+
+// Both ways a window leaves: the request's signal, and the body cancelled,
+// which is all Electron's protocol.handle passes on.
+test.each(["signal", "body"])("opening and closing it 50 times leaves no listeners (%s)", async (way) => {
+  for (let i = 0; i < 50; i++) {
+    const abort = new AbortController();
+    const res = await app.request("/api/events", withAppKey(way === "signal" ? { signal: abort.signal } : {}));
+    const reader = res.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('data: {"type":"ready"}\n\n');
+    expect(appEvents.listenerCount("event")).toBe(1);
+    if (way === "signal") abort.abort();
+    else await reader.cancel();
+    await until(() => expect(appEvents.listenerCount("event")).toBe(0));
+  }
+});
