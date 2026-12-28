@@ -308,6 +308,27 @@ test("a database from before there were pages upgrades with every frame where it
   rmSync(root, { recursive: true });
 });
 
+test("a place given for the page a frame has since left isn't taken", async () => {
+  const ws = await newWorkspace();
+  const [one] = await pageList(ws);
+  const two = await add(ws);
+  await create(ws, { Card: 1, Menu: 1000 });
+  const place = (at: Record<string, number>, page?: string) =>
+    send("PATCH", `${ws}/frames`, {
+      layouts: Object.entries(at).map(([componentName, x]) => ({ componentName, ...size, x, ...(page && { page }) })),
+    });
+  await moveTo(ws, two.id, "Card");
+  // The user's drag on Page 1, saved after the agent's move.
+  expect(await place({ Card: 5, Menu: 5 }, one!.id)).toEqual({ ok: true });
+  expect(await frames(ws)).toEqual({ Card: "Page 2: 1", Menu: "Page 1: 5" });
+  await place({ Card: 7 }, two.id);
+  // With no page (a fork's places), it's wherever the frame is.
+  await place({ Menu: 8 });
+  expect(await frames(ws)).toEqual({ Card: "Page 2: 7", Menu: "Page 1: 8" });
+  // The window's save as it closes goes the same way (main.ts).
+  expect(await place({ Card: 9 }, "nope")).not.toEqual({ ok: true });
+});
+
 test("a frame's place is still only its place", async () => {
   const ws = await newWorkspace();
   const two = await add(ws);

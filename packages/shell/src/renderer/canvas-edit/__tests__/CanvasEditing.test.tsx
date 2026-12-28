@@ -116,7 +116,7 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
     const { data: components = [] } = useFrameNames(workspaceId);
     const { data: layouts } = useFrameLayouts(workspaceId);
     // As the shell saves them: a move is still made when the canvas is next up.
-    const saveLayouts = usePlaceFrames(workspaceId);
+    const saveLayouts = usePlaceFrames(workspaceId, "p1");
     return (
       <Canvas
         components={components}
@@ -125,7 +125,7 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
         onLayoutsChange={saveLayouts}
         onFullscreen={() => {}}
       >
-        <CanvasEditing workspaceId={workspaceId} />
+        <CanvasEditing workspaceId={workspaceId} page="p1" />
         {withFind && <CanvasFind components={components} />}
         <CatchStore />
       </Canvas>

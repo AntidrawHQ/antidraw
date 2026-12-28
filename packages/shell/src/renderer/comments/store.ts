@@ -17,8 +17,8 @@ type CommentStore = {
   box: Box | null;
   opened: { id: number; edit: boolean } | null;
   lit: number | null;
-  // Whether a frame is on the canvas: the canvas's (CommentFlow) while it's
-  // up, and with none up, none is.
+  // Whether a frame is on the canvas, on any of its pages: the canvas's
+  // (WorkspaceCanvas) while it's up, and with none up, none is.
   onCanvas: (frame: string) => boolean;
   setBox: (box: Box | null) => void;
   setOpened: (opened: { id: number; edit: boolean } | null) => void;
@@ -34,6 +34,15 @@ export const useCommentStore = create<CommentStore>((set) => ({
   setOpened: (opened) => set({ opened }),
   setLit: (lit) => set({ lit }),
 }));
+
+// Closes the box and the comment that are open on one of these frames, which
+// are on other pages than the open one. Not on a frame that's gone: its open
+// comment stays up (placed's CommentCard). `frameOf`: the frame a comment is on.
+export const closeCommentsOn = (frames: ReadonlySet<string>, frameOf: (id: number) => string | undefined) => {
+  const { box, opened, setBox, setOpened } = useCommentStore.getState();
+  if (box && frames.has(box.frame)) setBox(null);
+  if (opened && frames.has(frameOf(opened.id) ?? "")) setOpened(null);
+};
 
 useWorkspaceStore.subscribe((s, prev) => {
   if (s.activeWorkspaceId !== prev.activeWorkspaceId) useCommentStore.setState(closed);

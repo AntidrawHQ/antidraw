@@ -74,8 +74,9 @@ export const flushThumbnail = () =>
     : Promise.resolve();
 
 // For the canvas's onFrameActivity. Must be rendered inside the canvas's
-// ReactFlowProvider.
-export const useCanvasThumbnail = (workspaceId: string) => {
+// ReactFlowProvider. A workspace has a canvas for each page, and the thumbnail
+// is of the one on screen, `open`: taken once more as it's switched to.
+export const useCanvasThumbnail = (workspaceId: string, open: boolean) => {
   const store = useStoreApi();
   const queryClient = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -121,7 +122,12 @@ export const useCanvasThumbnail = (workspaceId: string) => {
     [capture],
   );
 
+  const wasHidden = useRef(false);
   useEffect(() => {
+    if (!open) {
+      wasHidden.current = true;
+      return;
+    }
     const canvas: ShownCanvas = {
       workspaceId,
       captureSoon,
@@ -142,6 +148,9 @@ export const useCanvasThumbnail = (workspaceId: string) => {
       },
     };
     shown = canvas;
+    // One that's only now up has its frames' loading to say when.
+    if (wasHidden.current) captureSoon(SETTLE_MS);
+    wasHidden.current = false;
     return () => {
       clearTimeout(timer.current);
       timer.current = undefined;
@@ -149,7 +158,9 @@ export const useCanvasThumbnail = (workspaceId: string) => {
       flushed.current = undefined;
       if (shown === canvas) shown = null;
     };
-  }, [workspaceId, captureSoon, capture]);
+  }, [workspaceId, open, captureSoon, capture]);
 
-  return useCallback(() => captureSoon(SETTLE_MS), [captureSoon]);
+  return useCallback(() => {
+    if (open) captureSoon(SETTLE_MS);
+  }, [open, captureSoon]);
 };

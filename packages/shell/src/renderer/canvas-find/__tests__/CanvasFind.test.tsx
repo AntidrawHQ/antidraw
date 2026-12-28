@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAppKeys } from "@/renderer/keys/__tests__/app-keys";
+import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { CanvasFind } from "../CanvasFind";
 
 useAppKeys();
 
@@ -11,9 +13,7 @@ useAppKeys();
 // Esc, ×, or a click outside it, closes it and the query is kept.
 
 const focus = vi.fn();
-vi.mock("@/renderer/canvas/Canvas", () => ({ useFocusComponent: () => focus }));
-
-const { CanvasFind } = await import("../CanvasFind");
+useWorkspaceStore.setState({ setFocusComponentName: focus });
 
 const COMPONENTS = ["PricingCard", "HeroSection", "ProfileCard", "CheckoutForm"].map((name) => ({ name }));
 
@@ -53,7 +53,7 @@ const type = (text: string) =>
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 const rows = () => [...host.querySelectorAll("button[data-i]")].map((b) => b.textContent);
-const wentTo = () => focus.mock.calls.map(([name, opts]) => `${name} ${JSON.stringify(opts)}`);
+const wentTo = () => focus.mock.calls.map(([name, jump]) => `${name}${jump ? " at once" : ""}`);
 
 const highlighted = () => host.querySelector("button[data-i].bg-\\(--ad-w-06\\)")?.textContent;
 const bright = () => [...host.querySelectorAll("button[data-i] .text-\\(--ad-text-0\\)")].map((s) => s.textContent);
@@ -87,7 +87,7 @@ it("opens on Ctrl+F, moves the highlight with the arrows, and goes only on Enter
 
   key(input()!, { key: "Enter" });
   act(() => host.querySelector<HTMLButtonElement>('button[data-i="0"]')!.click());
-  expect(wentTo()).toEqual(['ProfileCard {"duration":0}', 'PricingCard {"duration":0}']);
+  expect(wentTo()).toEqual(['ProfileCard at once', 'PricingCard at once']);
 });
 
 it("closes on Escape and opens again with the last query", () => {
@@ -217,7 +217,7 @@ it("keeps the highlight on the same component while the list changes under it", 
   await render(COMPONENTS.filter((c) => c.name !== "ProfileCard"));
   expect(highlighted()).toBe("PricingCard");
   key(input()!, { key: "Enter" });
-  expect(wentTo()).toEqual(['PricingCard {"duration":0}']);
+  expect(wentTo()).toEqual(['PricingCard at once']);
 });
 
 it("ranks substrings first, by where they start, and ignores spaces in the query and the name", async () => {

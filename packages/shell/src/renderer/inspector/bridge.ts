@@ -325,14 +325,13 @@ export function clearSelection() {
   store.getState().setSelection(null);
 }
 
-// The frames on the canvas now. A selection in a frame that's gone (its file
-// deleted) goes with it: with no page left, nothing would say it's lost. Not
-// on unregister, as a frame that only remounts gets its selection back.
+// The frames on the page that's open now. A selection in a frame that's gone
+// (its file deleted) goes with it: with no page left, nothing would say it's
+// lost. So does one in a frame left on another page, which stops outlining it.
+// Not on unregister, as a frame that only remounts gets its selection back.
 export function keepSelectionIn(frames: ReadonlySet<string>) {
   const selection = store.getState().selection;
-  if (!selection || frames.has(selection.frame)) return;
-  latestSelect = nextId++;
-  store.getState().setSelection(null);
+  if (selection && !frames.has(selection.frame)) clearSelection();
 }
 
 // What an agent is told about each pick (see ElementContext), as its frame

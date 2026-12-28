@@ -32,9 +32,9 @@ const readFrames = async (workspaceId: string) => {
   return putPlaces(result.value, moved);
 };
 
-// The frames by name. A move changes the list and not this, so nothing that
-// reads it is rendered for a drag.
-const namesOf = (frames: Frame[]) => frames.map(({ name }) => ({ name }));
+// The frames by name, and the page each is on. A move on the canvas changes
+// the list and not this, so nothing that reads it is rendered for a drag.
+const namesOf = (frames: Frame[]) => frames.map(({ name, page }) => ({ name, page }));
 export const useFrameNames = (workspaceId: string | null) =>
   useQuery({ ...framesQuery(workspaceId), select: namesOf });
 
@@ -48,16 +48,24 @@ export const useFrameLayouts = (workspaceId: string | null) =>
     notifyOnChangeProps: ["isPending"],
   });
 
-// The list with these frames where they're given.
+// The list with these frames where they're given, but for one that's on
+// another page by now: main doesn't take that place either.
 const putPlaces = (frames: Frame[], places: Places): Frame[] =>
-  frames.map((f) => (places.has(f.name) ? { ...f, layout: places.get(f.name)! } : f));
+  frames.map((f) => {
+    const place = places.get(f.name);
+    if (place?.page !== f.page) return f;
+    const { page: _, ...layout } = place;
+    return { ...f, layout };
+  });
 
 /* ── Saving ────────────────────────────────────────────────────────────── */
 
 const SAVE_AFTER_MS = 500;
 const FAILED_TOAST = "places-not-saved";
 
-type Places = Map<string, FrameLayout>;
+// Where a frame was put, and on which page.
+type Place = FrameLayout & { page: string };
+type Places = Map<string, Place>;
 // Per workspace: the places to save, those on their way to main, and the
 // request main has yet to answer: a save, or new frames.
 type Unsaved = { waiting: Places; sending: Places; writing?: Promise<unknown>; timer?: ReturnType<typeof setTimeout> };
@@ -71,7 +79,7 @@ const unsavedIn = (workspaceId: string) => {
 // before it began.
 const reads = new Map<string, Set<Places>>();
 
-const placesByName = (places: FrameLayout[]): Places => new Map(places.map((l) => [l.componentName, l]));
+const placesByName = (places: Place[]): Places => new Map(places.map((l) => [l.componentName, l]));
 
 const unsavedPlaces = (workspaceId: string) => {
   const u = unsaved.get(workspaceId);
@@ -128,9 +136,10 @@ const sayNotSaved = () =>
     action: { label: "Try again", onClick: () => [...unsaved.keys()].forEach((id) => void save(id)) },
   });
 
-export const placeFrames = (queryClient: QueryClient, workspaceId: string, places: FrameLayout[]) => {
+export const placeFrames = (queryClient: QueryClient, workspaceId: string, page: string, layouts: FrameLayout[]) => {
   const u = unsavedIn(workspaceId);
-  for (const place of places) {
+  for (const layout of layouts) {
+    const place = { ...layout, page };
     u.waiting.set(place.componentName, place);
     for (const moved of reads.get(workspaceId) ?? []) moved.set(place.componentName, place);
   }
@@ -144,12 +153,12 @@ export const placeFrames = (queryClient: QueryClient, workspaceId: string, place
   }, SAVE_AFTER_MS);
 };
 
-// For the canvas's onLayoutsChange.
-export const usePlaceFrames = (workspaceId: string) => {
+// For a page's canvas, its onLayoutsChange.
+export const usePlaceFrames = (workspaceId: string, page: string) => {
   const queryClient = useQueryClient();
   return useCallback(
-    (places: FrameLayout[]) => placeFrames(queryClient, workspaceId, places),
-    [queryClient, workspaceId],
+    (layouts: FrameLayout[]) => placeFrames(queryClient, workspaceId, page, layouts),
+    [queryClient, workspaceId, page],
   );
 };
 
@@ -176,15 +185,15 @@ const setFrames = async (queryClient: QueryClient, workspaceId: string, change: 
   void queryClient.invalidateQueries({ queryKey });
 };
 
-// New frames, each where it's given: all of them or none.
-export const createFrames = async (queryClient: QueryClient, workspaceId: string, frames: NewFrame[]) => {
+// New frames on a page, each where it's given: all of them or none.
+export const createFrames = async (queryClient: QueryClient, workspaceId: string, page: string, frames: NewFrame[]) => {
   let u = unsavedIn(workspaceId);
   while (u.writing) {
     await u.writing;
     u = unsavedIn(workspaceId);
   }
   const before = new Map(u.waiting);
-  const writing = writeFrames(workspaceId, frames);
+  const writing = writeFrames(workspaceId, frames, page);
   u.writing = writing;
   const result = await writing;
   u.writing = undefined;
@@ -196,12 +205,12 @@ export const createFrames = async (queryClient: QueryClient, workspaceId: string
   saveRest(workspaceId);
   if (result.isErr()) return result;
 
-  const made: Places = new Map(frames.map(({ name, layout }) => [name, { ...layout, componentName: name }]));
+  const made = new Map(result.value.map((f) => [f.name, f]));
   await setFrames(queryClient, workspaceId, (list) => {
-    // There already, if main's news of them came first.
-    const listed = new Set(list.map((f) => f.name));
-    const added = result.value.filter((f) => !listed.has(f.name));
-    return putPlaces([...list, ...added], new Map([...made, ...placesByName(unsavedPlaces(workspaceId))]));
+    // There already, if main's news of them came first, or if the news that
+    // the last one of its name was deleted, on any page, hasn't come yet.
+    const others = list.filter((f) => !made.has(f.name));
+    return putPlaces([...others, ...made.values()], placesByName(unsavedPlaces(workspaceId)));
   });
   return result;
 };

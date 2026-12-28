@@ -8,6 +8,7 @@ import {
   type NodeTypes,
   type NodeProps,
   type NodeChange,
+  type Viewport,
   NodeResizer,
   SelectionMode,
   MiniMap,
@@ -22,6 +23,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
@@ -502,16 +504,20 @@ const IframeNodeRenderer = ({
 
     return () => {
       cancelled = true;
-      releaseRef.current?.();
+      const release = releaseRef.current;
       releaseRef.current = null;
-      frameRendered.delete(data.componentName);
+      release?.();
+      // Its own only: on another canvas by now, the component has a new one.
+      if (frameRendered.get(data.componentName) === release) frameRendered.delete(data.componentName);
     };
   }, [data.url, data.componentName, id, store]);
 
   const handleLoad = useCallback(() => {
     const release = releaseRef.current;
     if (release) {
-      if (inView(store.getState(), id)) setTimeout(release, RENDER_TIMEOUT_MS);
+      const flow = store.getState();
+      // A hidden canvas's frames don't render either, wherever they are in it.
+      if (flow.domNode?.checkVisibility?.() !== false && inView(flow, id)) setTimeout(release, RENDER_TIMEOUT_MS);
       else release();
     }
     onFrameActivity?.();
@@ -765,6 +771,13 @@ type CanvasProps = {
   // listens for on the whole document, are off. Space would be taken from
   // what's on screen.
   keysOff?: boolean;
+  // Not the one on screen (another page's canvas is over it): its frames stay
+  // loaded, as they were left, but aren't drawn, and nothing in it takes the
+  // focus. Its keys are the host's to turn off (keysOff).
+  hidden?: boolean;
+  // Where the view starts, for a canvas that was up before. Without it, all
+  // the frames are fitted in. Read once, as the canvas opens.
+  initialView?: Viewport;
   // To look at, not to arrange (the shell's view of a published site): the
   // frames can't be moved, resized or deleted. They're still selected, for
   // their toolbar, and used on a double click.
@@ -788,10 +801,14 @@ export const Canvas = ({
   frameLayer,
   framesTakePointer,
   keysOff = false,
+  hidden = false,
+  initialView,
   readOnly = false,
   className,
   children,
 }: CanvasProps) => {
+  // Each canvas its own: React Flow makes the ids of its elements from it.
+  const flowId = useId();
   // The minimap's colours, which React Flow takes as props.
   const theme = useTheme();
   // Create initial nodes once on mount, merging saved layouts with defaults
@@ -1166,6 +1183,15 @@ export const Canvas = ({
     }
   }, [soloBoxSelection, store]);
 
+  // React Flow doesn't measure a hidden canvas. Shown again after the window or
+  // a panel was resized, it has the size it had until its next look, which is
+  // too late for a fitView made as it's shown (going to a frame on its page).
+  useLayoutEffect(() => {
+    const { domNode } = store.getState();
+    if (hidden || !domNode?.offsetWidth || !domNode.offsetHeight) return;
+    store.setState({ width: domNode.offsetWidth, height: domNode.offsetHeight });
+  }, [hidden, store]);
+
   // The toolbars' layer (FrameToolbar), kept in step with the viewport.
   const domNode = useStore((s) => s.domNode);
   const toolbarHost = useMemo(() => domNode?.querySelector(".react-flow__renderer") ?? null, [domNode]);
@@ -1222,12 +1248,21 @@ export const Canvas = ({
     <CanvasControlsContext.Provider value={controls}>
     <FrameActionsContext.Provider value={frameActions}>
      <ToolbarLayerContext.Provider value={toolbarLayer}>
-      <div className={cn("h-full w-full bg-(--ad-canvas) relative", className)}>
+      {/* Its frames are hidden by content-visibility: with display, each is 0
+          by 0 to React Flow, and its nodes set their own visibility. What
+          visibility hides is the background, which is over the other canvas. */}
+      <div
+        className={cn("h-full w-full bg-(--ad-canvas) relative", className)}
+        style={hidden ? { contentVisibility: "hidden", visibility: "hidden" } : undefined}
+        inert={hidden}
+      >
         <ReactFlow
+          id={flowId}
           nodes={nodes}
           onNodesChange={handleNodesChange}
           nodeTypes={nodeTypes}
-          fitView
+          fitView={!initialView}
+          defaultViewport={initialView}
           maxZoom={8}
           minZoom={0.05}
           nodesDraggable={!readOnly}

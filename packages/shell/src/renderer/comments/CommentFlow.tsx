@@ -71,7 +71,7 @@ export const renderFrameComments = ({ componentName }: { componentName: string }
 );
 
 // The pins, the box, the open comment and the list, over the canvas. Mounted
-// inside React Flow, for the frames' places on screen.
+// inside React Flow, for the frames' places on screen: the open page's.
 export const CommentFlow = () => {
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const showConversation = useWorkspaceStore((s) => s.showConversation);
@@ -91,9 +91,9 @@ export const CommentFlow = () => {
   // Pins on their elements, while they're showing.
   const f = useAnchoredFlow(listed, () => active);
 
-  // An opened comment whose pin is off screen: the canvas goes to its frame,
-  // as the component list's View does. A comment opened from the list is the
-  // usual case.
+  // An opened comment whose pin is off screen, or on another page: the canvas
+  // goes to its frame, as the component list's View does. A comment opened
+  // from the list is the usual case.
   const flow = useStoreApi();
   const focusComponent = useFocusComponent();
   const reveal = (id: number) => {
@@ -101,7 +101,7 @@ export const CommentFlow = () => {
     if (!c) return;
     const { nodeLookup, transform, width, height } = flow.getState();
     const at = nodeLookup.get(frameNodeId(c.frame))?.internals.positionAbsolute;
-    if (!at) return;
+    if (!at) return void useWorkspaceStore.getState().setFocusComponentName(c.frame);
     const [tx, ty, k] = transform;
     const x = (at.x + c.pos.x) * k + tx;
     const y = (at.y + c.pos.y) * k + ty;
@@ -111,13 +111,9 @@ export const CommentFlow = () => {
   const revealRef = useRef(reveal);
   revealRef.current = reveal;
   useEffect(() => {
-    if (openedId !== undefined) revealRef.current(openedId);
+    // Not one that was left behind on another page, and closed for it.
+    if (openedId !== undefined && useCommentStore.getState().opened?.id === openedId) revealRef.current(openedId);
   }, [openedId]);
-
-  useEffect(() => {
-    useCommentStore.setState({ onCanvas: (frame) => flow.getState().nodeLookup.has(frameNodeId(frame)) });
-    return () => useCommentStore.setState({ onCanvas: () => false });
-  }, [flow]);
 
   useCloseOnClickAway();
 

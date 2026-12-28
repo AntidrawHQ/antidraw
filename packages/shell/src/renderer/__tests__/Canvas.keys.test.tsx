@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 
@@ -38,12 +39,17 @@ vi.mock("@/renderer/lib/workspace-ops", () => ({
   useAutoStartDevServer: () => {},
 }));
 vi.mock("@/renderer/lib/frame-ops", () => ({
-  useFrameNames: () => ({ data: [{ name: "Card" }], isPending: false, isError: false }),
+  useFrameNames: () => ({ data: [{ name: "Card", page: "p1" }], isPending: false, isError: false }),
   useFrameLayouts: () => ({ data: [] }),
   usePlaceFrames: () => () => {},
 }));
 vi.mock("@/renderer/lib/thumbnail", () => ({ useCanvasThumbnail: () => () => {}, CoversCanvas: () => null }));
-vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => () => {} }));
+// What's over the canvas, the same on every page.
+vi.mock("@/renderer/components/CanvasToolbar", () => ({ CanvasToolbar: () => null }));
+vi.mock("@/renderer/design/EditBar", () => ({ EditBar: () => null }));
+vi.mock("@/renderer/design/use-design", () => ({ DesignSync: () => null }));
+vi.mock("@/renderer/lib/page-ops", () => ({ usePages: () => ({ data: [{ id: "p1", name: "Page 1" }], isPending: false }) }));
+vi.mock("@/renderer/inspector/bridge", () => ({ keepSelectionIn: () => {}, clearSelection: () => {} }));
 vi.mock("@/renderer/lib/analytics", () => ({ track: () => {} }));
 
 const { AppCanvas } = await import("@/renderer/Canvas");
@@ -55,7 +61,13 @@ beforeEach(async () => {
   useWorkspaceStore.setState({ activeWorkspaceId: "w" });
   document.body.innerHTML = `<textarea id="draft"></textarea><div id="root"></div>`;
   root = createRoot(document.getElementById("root")!);
-  await act(async () => root.render(<AppCanvas />));
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AppCanvas />
+      </QueryClientProvider>,
+    ),
+  );
 });
 
 afterEach(() => {

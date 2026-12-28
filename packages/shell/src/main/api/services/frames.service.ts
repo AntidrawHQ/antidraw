@@ -69,5 +69,17 @@ export const deleteFrames = (...args: Parameters<typeof deleteComponents>) =>
   inTurn(args[0], () => deleteComponents(...args));
 
 // Puts these frames where they're given, and leaves the others where they are.
-export const placeFrames = (workspaceId: string, places: FramePlace[]) =>
-  inTurn(workspaceId, () => saveFrameLayouts(workspaceId, places));
+// `page` is the one a frame was on as it was put there: a frame that has gone
+// to another page since (an agent's doing) stays where it is on that one.
+export const placeFrames = (workspaceId: string, places: (FramePlace & { page?: string })[]) =>
+  inTurn(workspaceId, async () => {
+    const pages = await readPages(workspaceId);
+    if (pages.isErr()) return err(pages.error);
+    const { pageOf } = pages.value;
+    return saveFrameLayouts(
+      workspaceId,
+      places.flatMap(({ page, ...place }) =>
+        page === undefined || page === pageOf(place.componentName) ? [place] : [],
+      ),
+    );
+  });
