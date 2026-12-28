@@ -33,15 +33,13 @@ vi.mock("@/renderer/design/RightPanel", () => ({
   ),
   ShowPanel: () => null,
 }));
-vi.mock("@/renderer/store/userComponents", () => ({
-  useUserComponents: () => ({ data: [{ name: "Card" }], isPending: false, isError: false }),
-}));
 vi.mock("@/renderer/lib/workspace-ops", () => ({
   useDevServerStatus: () => ({ data: { running: true, port: 5173 }, isPending: false }),
   useAutoStartDevServer: () => {},
 }));
-vi.mock("@/renderer/lib/frame-layout-ops", () => ({
-  useFrameLayouts: () => ({ data: [], isPending: false }),
+vi.mock("@/renderer/lib/frame-ops", () => ({
+  useFrameNames: () => ({ data: [{ name: "Card" }], isPending: false, isError: false }),
+  useFrameLayouts: () => ({ data: [] }),
   usePlaceFrames: () => () => {},
 }));
 vi.mock("@/renderer/lib/thumbnail", () => ({ useCanvasThumbnail: () => () => {}, CoversCanvas: () => null }));

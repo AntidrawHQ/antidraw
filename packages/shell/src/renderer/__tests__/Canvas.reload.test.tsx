@@ -10,21 +10,26 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 // live page, and taking it down loses its state. The list and AppCanvas are
 // the real ones; what's around them stands in.
 
-const listComponents = vi.hoisted(() => vi.fn());
-const places = vi.hoisted(() => ({ current: [] as [] | undefined }));
-vi.mock("@/renderer/lib/api", () => ({ listComponents, getComponentSource: vi.fn(), watchAppEvents: vi.fn() }));
+const listFrames = vi.hoisted(() => vi.fn());
+const canvas = vi.hoisted(() => ({ renders: 0, savedLayouts: undefined as unknown }));
+vi.mock("@/renderer/lib/api", () => ({
+  listFrames,
+  placeFrames: async () => ok(true),
+  getComponentSource: vi.fn(),
+  watchAppEvents: vi.fn(),
+}));
 vi.mock("@/renderer/canvas/Canvas", () => ({
-  Canvas: ({ components }: { components: { name: string }[] }) => components.map((c) => <iframe key={c.name} title={c.name} />),
+  Canvas: ({ components, savedLayouts }: { components: { name: string }[]; savedLayouts: unknown }) => {
+    canvas.renders++;
+    canvas.savedLayouts = savedLayouts;
+    return components.map((c) => <iframe key={c.name} title={c.name} />);
+  },
   useFocusComponent: () => () => {},
 }));
 vi.mock("@/renderer/design/RightPanel", () => ({ RightPanel: () => null, ShowPanel: () => null }));
 vi.mock("@/renderer/lib/workspace-ops", () => ({
   useDevServerStatus: () => ({ data: { running: true, port: 5173 }, isPending: false }),
   useAutoStartDevServer: () => {},
-}));
-vi.mock("@/renderer/lib/frame-layout-ops", () => ({
-  useFrameLayouts: () => ({ data: places.current, isPending: false }),
-  usePlaceFrames: () => () => {},
 }));
 vi.mock("@/renderer/lib/thumbnail", () => ({
   useCanvasThumbnail: () => () => {},
@@ -36,6 +41,7 @@ vi.mock("@/renderer/lib/analytics", () => ({ track: () => {} }));
 
 const { AppCanvas } = await import("@/renderer/Canvas");
 const { onAppEvent } = await import("@/renderer/lib/app-events");
+const { placeFrames } = await import("@/renderer/lib/frame-ops");
 
 const failed = err({ status: 500 as const, code: "FS_ERROR", message: "Failed to list components" });
 // React hears of a query's result as it lands, not on a later timer: once
@@ -63,8 +69,7 @@ const reload = async () => {
 const frames = () => [...document.querySelectorAll("iframe")];
 
 beforeEach(() => {
-  listComponents.mockReset();
-  places.current = [];
+  listFrames.mockReset();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   useWorkspaceStore.setState({ activeWorkspaceId: "w" });
   document.body.innerHTML = `<div id="root"></div>`;
@@ -78,38 +83,45 @@ afterEach(() => {
 });
 
 it("keeps the frames that are up through a reload, one that fails too", async () => {
-  listComponents.mockResolvedValue(ok([{ name: "Card" }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }]));
   await render();
   const [card] = frames();
   expect(card).toBeDefined();
 
-  listComponents.mockResolvedValue(failed);
+  listFrames.mockResolvedValue(failed);
   await reload();
-  expect(listComponents).toHaveBeenCalledTimes(2);
+  expect(listFrames).toHaveBeenCalledTimes(2);
   expect(frames()).toEqual([card]);
 
-  listComponents.mockResolvedValue(ok([{ name: "Card" }, { name: "Menu" }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }, { name: "Menu", layout: null }]));
   await reload();
   expect(frames().map((f) => f.title)).toEqual(["Card", "Menu"]);
   expect(frames()[0]).toBe(card);
 });
 
+it("isn't rendered for a move, and has the frames' places as they are when it next is", async () => {
+  const card = { name: "Card", layout: null };
+  listFrames.mockResolvedValue(ok([card]));
+  await render();
+  const before = canvas.renders;
+  const moved = { componentName: "Card", x: 5, y: 0, width: 100, height: 100 };
+  await act(async () => placeFrames(queryClient, "w", [moved]));
+  expect(canvas.renders).toBe(before);
+
+  listFrames.mockResolvedValue(ok([card, { name: "Menu", layout: null }]));
+  await reload();
+  expect(canvas.renders).toBeGreaterThan(before);
+  expect(canvas.savedLayouts).toEqual([moved]);
+});
+
 it("says so when there's no list to show", async () => {
-  listComponents.mockResolvedValue(failed);
+  listFrames.mockResolvedValue(failed);
   await render();
   expect(document.body.textContent).toContain("Error loading components");
 });
 
-it("puts up no canvas without the frames' places, which it would save over", async () => {
-  listComponents.mockResolvedValue(ok([{ name: "Card" }]));
-  places.current = undefined;
-  await render();
-  expect(frames()).toEqual([]);
-  expect(document.body.textContent).toContain("Error loading where the frames are");
-});
-
 it("has a canvas for each workspace: a frame isn't another's of the same name", async () => {
-  listComponents.mockResolvedValue(ok([{ name: "Card" }]));
+  listFrames.mockResolvedValue(ok([{ name: "Card", layout: null }]));
   const open = async (activeWorkspaceId: string) => {
     await act(async () => useWorkspaceStore.setState({ activeWorkspaceId }));
     await loaded();

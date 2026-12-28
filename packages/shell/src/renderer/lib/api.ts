@@ -4,18 +4,18 @@ import type {
   PublishedSite,
   Comment,
   CommentChat,
-  ComponentListItem,
   ComponentSource,
   Conversation,
   ConversationWithMessages,
   CreateWorkspaceResponse,
   DeletedComponent,
-  NewComponent,
   DevServerInfo,
   DevServerState,
   EffortLevel,
   ForkSiteResponse,
+  Frame,
   ModelInfo,
+  NewFrame,
   PublishStreamEvent,
   StreamEvent,
   WorkspaceWithThumbnail,
@@ -392,13 +392,14 @@ export const getDevServerStatus = async (workspaceId: string) => {
 };
 
 // ============================================================================
-// Component API
+// Frames API
 // ============================================================================
 
-export const listComponents = async (workspaceId: string) => {
+// Each frame, and where it is.
+export const listFrames = async (workspaceId: string) => {
   try {
     const response = await apiFetch(
-      `antidraw://app/api/workspaces/${workspaceId}/components`,
+      `antidraw://app/api/workspaces/${workspaceId}/frames`,
     );
 
     if (!response.ok) {
@@ -410,13 +411,13 @@ export const listComponents = async (workspaceId: string) => {
       });
     }
 
-    const data: ComponentListItem[] = await response.json();
+    const data: Frame[] = await response.json();
     return ok(data);
   } catch (_e) {
     return err({
       status: 500 as const,
       code: "NETWORK_ERROR",
-      message: "Failed to list components",
+      message: "Failed to list frames",
     });
   }
 };
@@ -452,18 +453,18 @@ export const getComponentSource = async (
 
 // The canvas's own new frames (a paste, a duplicate, an undone delete): all
 // or none. A taken name is a 409, never overwritten.
-export const createComponents = async (workspaceId: string, components: NewComponent[]) => {
+export const createFrames = async (workspaceId: string, frames: NewFrame[]) => {
   try {
-    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/components`, {
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/frames`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ components }),
+      body: JSON.stringify({ frames }),
     });
 
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({}));
       return err({
-        status: response.status as 400 | 409 | 500,
+        status: response.status as 400 | 404 | 409 | 500,
         code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
         message: (errorBody?.error?.message as string) ?? response.statusText,
       });
@@ -472,19 +473,19 @@ export const createComponents = async (workspaceId: string, components: NewCompo
     const data: { created: string[] } = await response.json();
     return ok(data.created);
   } catch (_e) {
-    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to create components" });
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to create frames" });
   }
 };
 
 // Frames deleted on the canvas, to the trash. With `expected`, a file that
 // isn't what the canvas last saw is a 409 and nothing is deleted.
-export const deleteComponents = async (
+export const deleteFrames = async (
   workspaceId: string,
   names: string[],
   expected?: { name: string; source: string }[],
 ) => {
   try {
-    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/components/delete`, {
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/frames/delete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ names, expected }),
@@ -502,7 +503,49 @@ export const deleteComponents = async (
     const data: { deleted: DeletedComponent[]; failed: string[]; missing?: string[] } = await response.json();
     return ok(data);
   } catch (_e) {
-    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to delete components" });
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to delete frames" });
+  }
+};
+
+// The frames given, put there; the others stay where they are.
+export const placeFrames = async (
+  workspaceId: string,
+  layouts: {
+    componentName: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    sized?: boolean;
+    autoHeight?: boolean;
+  }[],
+) => {
+  try {
+    const response = await apiFetch(
+      `antidraw://app/api/workspaces/${workspaceId}/frames`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ layouts }),
+      },
+    );
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      return err({
+        status: response.status as 404 | 500,
+        code: errorBody?.error?.code ?? "FETCH_ERROR",
+        message: errorBody?.error?.message ?? response.statusText,
+      });
+    }
+
+    return ok(true);
+  } catch (_e) {
+    return err({
+      status: 500 as const,
+      code: "NETWORK_ERROR",
+      message: "Failed to place frames",
+    });
   }
 };
 
@@ -984,89 +1027,6 @@ export const generateConversationTitle = async (
       status: 500 as const,
       code: "NETWORK_ERROR",
       message: "Failed to generate title",
-    });
-  }
-};
-
-// ============================================================================
-// Frame Layout API
-// ============================================================================
-
-export type FrameLayoutData = {
-  workspaceId: string;
-  componentName: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  sized: boolean;
-  autoHeight: boolean;
-};
-
-export const getFrameLayouts = async (workspaceId: string) => {
-  try {
-    const response = await apiFetch(
-      `antidraw://app/api/workspaces/${workspaceId}/frame-layouts`,
-    );
-
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => ({}));
-      return err({
-        status: response.status as 500,
-        code: errorBody?.error?.code ?? "FETCH_ERROR",
-        message: errorBody?.error?.message ?? response.statusText,
-      });
-    }
-
-    const data: FrameLayoutData[] = await response.json();
-    return ok(data);
-  } catch (_e) {
-    return err({
-      status: 500 as const,
-      code: "NETWORK_ERROR",
-      message: "Failed to get frame layouts",
-    });
-  }
-};
-
-// The frames given, put there; the others stay where they are.
-export const placeFrames = async (
-  workspaceId: string,
-  layouts: {
-    componentName: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    sized?: boolean;
-    autoHeight?: boolean;
-  }[],
-) => {
-  try {
-    const response = await apiFetch(
-      `antidraw://app/api/workspaces/${workspaceId}/frame-layouts`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ layouts }),
-      },
-    );
-
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => ({}));
-      return err({
-        status: response.status as 404 | 500,
-        code: errorBody?.error?.code ?? "FETCH_ERROR",
-        message: errorBody?.error?.message ?? response.statusText,
-      });
-    }
-
-    return ok(true);
-  } catch (_e) {
-    return err({
-      status: 500 as const,
-      code: "NETWORK_ERROR",
-      message: "Failed to place frames",
     });
   }
 };

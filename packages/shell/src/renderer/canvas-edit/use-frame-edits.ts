@@ -10,14 +10,8 @@ import {
   type FrameMove,
   type FrameNode,
 } from "@/renderer/canvas/Canvas";
-import {
-  createComponents,
-  deleteComponents,
-  getComponentSource,
-  type FrameLayoutData,
-} from "@/renderer/lib/api";
-import { layoutData } from "@/renderer/lib/frame-layout-ops";
-import { queryKeys } from "@/renderer/lib/query-keys";
+import { getComponentSource } from "@/renderer/lib/api";
+import { createFrames, deleteFrames, framesQuery } from "@/renderer/lib/frame-ops";
 import { track } from "@/renderer/lib/analytics";
 import { centredOn, copyName, offsetBy, PASTE_OFFSET } from "./frames";
 import { UndoStack } from "./undo-stack";
@@ -26,11 +20,9 @@ import { UndoStack } from "./undo-stack";
 // delete, each undoable, and the selection. A frame is a file, so a paste
 // writes one and a delete moves one to the trash.
 //
-// The canvas shows what the app knows of the files: the list of components
-// and where each frame is saved to go. So a change here is told to both as
-// it's made (a new frame's place first, then its file, then its name on the
-// list), and the canvas draws it from there, as it does a frame the agent
-// made. The watcher says the same of the files a moment later.
+// The canvas shows the app's list of frames (lib/frame-ops). A change here is
+// main's to make, and then the list's, and the canvas draws it from there, as
+// it does a frame the agent made.
 
 // A frame as copied: its source then, and where it was.
 export type ClipFrame = { name: string; source: string; layout: FrameLayout };
@@ -108,27 +100,6 @@ export const useFrameEdits = (workspaceId: string) => {
     const nodes = () => reactFlow.getNodes();
     const selected = () => nodes().filter((n) => n.selected);
 
-    const listKey = queryKeys.userComponents.byWorkspace(workspaceId);
-    const layoutsKey = queryKeys.frameLayouts.byWorkspace(workspaceId);
-
-    // The list of components, as the files are after a change made here. A
-    // fetch of it begun before the change would bring the list back as it was.
-    const setListed = async (change: (list: { name: string }[]) => { name: string }[]) => {
-      await queryClient.cancelQueries({ queryKey: listKey });
-      queryClient.setQueryData<{ name: string }[]>(listKey, (list) => list && change(list));
-    };
-    // Where frames are saved to go, less the ones named, plus these. Gives
-    // back the named ones' places as they were, to put back.
-    const setPlaces = (names: string[], layouts: FrameLayout[] = []): FrameLayout[] => {
-      const gone = new Set(names);
-      const saved = queryClient.getQueryData<FrameLayoutData[]>(layoutsKey) ?? [];
-      queryClient.setQueryData<FrameLayoutData[]>(layoutsKey, [
-        ...saved.filter((l) => !gone.has(l.componentName)),
-        ...layouts.map((l) => layoutData(workspaceId, l)),
-      ]);
-      return saved.filter((l) => gone.has(l.componentName));
-    };
-
     // Once the canvas shows a change (frames on it, off it, or selected):
     // the next, an undo's or a second duplicate's, finds the canvas as this
     // one left it.
@@ -180,7 +151,7 @@ export const useFrameEdits = (workspaceId: string) => {
     // Every name a new frame can't have, lower case: the canvas's, and the
     // files' (one the canvas hasn't drawn yet).
     const takenNames = () => {
-      const files = queryClient.getQueryData<{ name: string }[]>(listKey) ?? [];
+      const files = queryClient.getQueryData(framesQuery(workspaceId).queryKey) ?? [];
       return new Set([...nodes().map((n) => n.data.componentName), ...files.map((f) => f.name)].map((n) => n.toLowerCase()));
     };
 
@@ -197,21 +168,8 @@ export const useFrameEdits = (workspaceId: string) => {
     // they're on the canvas.
     const create = async (frames: ClipFrame[]) => {
       const names = frames.map((f) => f.name);
-      const before = setPlaces(names, frames.map((f) => ({ ...f.layout, componentName: f.name })));
-      const result = await createComponents(
-        workspaceId,
-        frames.map(({ name, source }) => ({ name, source })),
-      );
-      if (result.isErr()) {
-        // Not written (a frame of that name is there: the agent's, since):
-        // its place is its own again.
-        setPlaces(names, before);
-        throw new Error(result.error.message);
-      }
-      await setListed((list) => {
-        const listed = new Set(list.map((c) => c.name));
-        return [...list, ...names.filter((name) => !listed.has(name)).map((name) => ({ name }))];
-      });
+      const result = await createFrames(queryClient, workspaceId, frames);
+      if (result.isErr()) throw new Error(result.error.message);
       await shown(names, true);
       await select(names);
     };
@@ -222,7 +180,8 @@ export const useFrameEdits = (workspaceId: string) => {
     const remove = async (names: string[], known?: ClipFrame[]) => {
       const layouts = layoutsOf(names);
       const was = new Map((known ?? []).map((f) => [f.name, f.layout]));
-      const result = await deleteComponents(
+      const result = await deleteFrames(
+        queryClient,
         workspaceId,
         names,
         known?.map(({ name, source }) => ({ name, source })),
@@ -233,7 +192,6 @@ export const useFrameEdits = (workspaceId: string) => {
       const gone = [...deleted.map((d) => d.name), ...missing];
       if (gone.length === 0) throw new Error(`Couldn't move ${refused.join(", ")} to the trash`);
       if (refused.length > 0) toast(`Couldn't move ${refused.join(", ")} to the trash`);
-      await setListed((list) => list.filter((c) => !gone.includes(c.name)));
       await shown(gone, false);
       return deleted.map(
         (d): ClipFrame => ({

@@ -44,7 +44,7 @@ test("the window always ends up with main's frames", async () => {
         defaultOptions: { queries: { staleTime: Infinity, retry: false, networkMode: "always" } },
       });
       const list = new QueryObserver(queryClient, {
-        queryKey: queryKeys.userComponents.byWorkspace(workspaceId),
+        queryKey: queryKeys.frames.byWorkspace(workspaceId),
         // Read now, answered later: by then it can be out of date.
         queryFn: async () => {
           const frames = [...disk].sort();

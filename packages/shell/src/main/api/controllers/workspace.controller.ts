@@ -20,16 +20,8 @@ import { isPublishing, publishWorkspace, type PublishEvent } from "@/main/servic
 import { readThumbnail } from "@/main/services/thumbnail.service";
 import { track } from "@/main/lib/posthog";
 import { listConversations } from "../services/chat.service";
-import {
-  getFrameLayouts,
-  placeFrames,
-} from "../services/frame-layout.service";
-import {
-  listComponents,
-  getComponentSource,
-  createComponents,
-  deleteComponents,
-} from "../services/component.service";
+import { listComponents, getComponentSource } from "../services/component.service";
+import { createFrames, deleteFrames, listFrames, placeFrames } from "../services/frames.service";
 
 export const workspaceController = new Hono();
 
@@ -318,28 +310,25 @@ workspaceController.get(
   }
 );
 
-// Frame Layout endpoints
+// Frame endpoints
 
-export const placeFramesSchema = z.object({
-  layouts: z.array(
-    z.object({
-      componentName: z.string().min(1),
-      x: z.number(),
-      y: z.number(),
-      width: z.number().positive(),
-      height: z.number().positive(),
-      sized: z.boolean().optional(),
-      autoHeight: z.boolean().optional(),
-    }),
-  ),
+const frameName = z.string().refine(isComponentName, "invalid component name");
+
+const layoutSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  sized: z.boolean().optional(),
+  autoHeight: z.boolean().optional(),
 });
 
 workspaceController.get(
-  "/:workspaceId/frame-layouts",
+  "/:workspaceId/frames",
   zValidator("param", workspaceIdParamSchema),
   async (ctx) => {
     const { workspaceId } = ctx.req.valid("param");
-    const result = await getFrameLayouts(workspaceId);
+    const result = await listFrames(workspaceId);
 
     if (result.isErr()) {
       const { status, code, message } = result.error;
@@ -350,9 +339,59 @@ workspaceController.get(
   },
 );
 
+const createFramesSchema = z.object({
+  frames: z.array(z.object({ name: frameName, source: z.string(), layout: layoutSchema })).min(1),
+});
+
+workspaceController.post(
+  "/:workspaceId/frames",
+  zValidator("param", workspaceIdParamSchema),
+  zValidator("json", createFramesSchema),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const { frames } = ctx.req.valid("json");
+    const result = await createFrames(workspaceId, frames);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ created: result.value });
+  },
+);
+
+const deleteFramesSchema = z.object({
+  names: z.array(frameName).min(1),
+  expected: z.array(z.object({ name: frameName, source: z.string() })).optional(),
+});
+
+// To the trash, answering with their sources, for the canvas's undo.
+workspaceController.post(
+  "/:workspaceId/frames/delete",
+  zValidator("param", workspaceIdParamSchema),
+  zValidator("json", deleteFramesSchema),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const { names, expected } = ctx.req.valid("json");
+    const result = await deleteFrames(workspaceId, names, expected);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json(result.value);
+  },
+);
+
+export const placeFramesSchema = z.object({
+  layouts: z.array(layoutSchema.extend({ componentName: z.string().min(1) })),
+});
+
 // The frames that moved or were resized, not all of them.
 workspaceController.patch(
-  "/:workspaceId/frame-layouts",
+  "/:workspaceId/frames",
   zValidator("param", workspaceIdParamSchema),
   zValidator("json", placeFramesSchema),
   async (ctx) => {
@@ -366,73 +405,6 @@ workspaceController.patch(
     }
 
     return ctx.json({ ok: true });
-  },
-);
-
-// Component endpoints
-
-workspaceController.get(
-  "/:workspaceId/components",
-  zValidator("param", workspaceIdParamSchema),
-  async (ctx) => {
-    const { workspaceId } = ctx.req.valid("param");
-    const result = await listComponents(workspaceId);
-
-    if (result.isErr()) {
-      const { status, code, message } = result.error;
-      return ctx.json({ error: { code, message } }, status);
-    }
-
-    return ctx.json(result.value);
-  }
-);
-
-const componentName = z.string().refine(isComponentName, "invalid component name");
-
-const createComponentsSchema = z.object({
-  components: z.array(z.object({ name: componentName, source: z.string() })).min(1),
-});
-
-// New frames from the canvas: a paste, a duplicate, an undone delete.
-workspaceController.post(
-  "/:workspaceId/components",
-  zValidator("param", workspaceIdParamSchema),
-  zValidator("json", createComponentsSchema),
-  async (ctx) => {
-    const { workspaceId } = ctx.req.valid("param");
-    const { components } = ctx.req.valid("json");
-    const result = await createComponents(workspaceId, components);
-
-    if (result.isErr()) {
-      const { status, code, message } = result.error;
-      return ctx.json({ error: { code, message } }, status);
-    }
-
-    return ctx.json({ created: result.value });
-  },
-);
-
-const deleteComponentsSchema = z.object({
-  names: z.array(componentName).min(1),
-  expected: z.array(z.object({ name: componentName, source: z.string() })).optional(),
-});
-
-// Frames deleted on the canvas, to the trash, with their sources for its undo.
-workspaceController.post(
-  "/:workspaceId/components/delete",
-  zValidator("param", workspaceIdParamSchema),
-  zValidator("json", deleteComponentsSchema),
-  async (ctx) => {
-    const { workspaceId } = ctx.req.valid("param");
-    const { names, expected } = ctx.req.valid("json");
-    const result = await deleteComponents(workspaceId, names, expected);
-
-    if (result.isErr()) {
-      const { status, code, message } = result.error;
-      return ctx.json({ error: { code, message } }, status);
-    }
-
-    return ctx.json(result.value);
   },
 );
 

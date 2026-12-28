@@ -4,10 +4,23 @@ import { db } from "@/main/db";
 import { eq, sql } from "drizzle-orm";
 import { ok, err } from "neverthrow";
 
+// Where frames are, in the database. The rest of the app reads and saves it
+// through frames.service, in turn with the frames' files.
+
+export type FramePlace = Omit<NewFrameLayout, "workspaceId">;
+
 export const getFrameLayouts = async (workspaceId: string) => {
   try {
     const result = await db
-      .select()
+      .select({
+        componentName: frameLayouts.componentName,
+        x: frameLayouts.x,
+        y: frameLayouts.y,
+        width: frameLayouts.width,
+        height: frameLayouts.height,
+        sized: frameLayouts.sized,
+        autoHeight: frameLayouts.autoHeight,
+      })
       .from(frameLayouts)
       .where(eq(frameLayouts.workspaceId, workspaceId));
 
@@ -21,12 +34,8 @@ export const getFrameLayouts = async (workspaceId: string) => {
   }
 };
 
-type FramePlace = Omit<NewFrameLayout, "workspaceId">;
-
-// Puts these frames where they're given, and leaves the others where they
-// are. A frame that's gone keeps its place: written again (as an agent does
-// to a file), it's back there.
-export const placeFrames = async (workspaceId: string, places: FramePlace[]) => {
+// All of them or none.
+export const saveFrameLayouts = async (workspaceId: string, places: FramePlace[]) => {
   try {
     const [workspace] = await db
       .select({ id: workspaces.id })

@@ -4,8 +4,7 @@ import { err, type Result } from "neverthrow";
 import path from "node:path";
 import { getWorkspacePath, getWorkspaceSourcePath } from "@/main/api/init";
 import { workspaces } from "@/main/api/models/workspace.model";
-import { listComponents } from "@/main/api/services/component.service";
-import { getFrameLayouts } from "@/main/api/services/frame-layout.service";
+import { listFrames } from "@/main/api/services/frames.service";
 import { getWorkspace } from "@/main/api/services/workspace.service";
 import { db } from "@/main/db";
 import { spawnNpm } from "@/main/lib/package-manager";
@@ -62,13 +61,8 @@ const run = async (
 ): Promise<Result<{ url: string }, PublishWorkspaceError>> => {
   const workspace = await getWorkspace(workspaceId);
   if (workspace.isErr()) return err(workspace.error);
-  const components = await listComponents(workspaceId);
-  if (components.isErr()) return err(components.error);
-  const layouts = await getFrameLayouts(workspaceId);
-  if (layouts.isErr()) return err(layouts.error);
-
-  // A frame that's gone keeps its place here (placeFrames), not on the site.
-  const there = new Set(components.value.map((c) => c.name));
+  const frames = await listFrames(workspaceId);
+  if (frames.isErr()) return err(frames.error);
 
   const { name, siteId, siteUrl } = workspace.value;
   const gitDir = path.join(getWorkspacePath(workspaceId), "publish.git");
@@ -88,8 +82,8 @@ const run = async (
     canvas: {
       version: 1,
       name,
-      components: components.value,
-      layouts: layouts.value.filter((l) => there.has(l.componentName)).map(canvasLayout),
+      components: frames.value.map(({ name }) => ({ name })),
+      layouts: frames.value.flatMap(({ layout }) => (layout ? [canvasLayout(layout)] : [])),
     },
     site: siteId && siteUrl ? { id: siteId, url: siteUrl } : null,
     // cloudFetch as fetch: signed out is the server's 401 (the token is

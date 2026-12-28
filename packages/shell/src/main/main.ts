@@ -8,7 +8,7 @@ import { pathToFileURL } from "url";
 
 import { app as HonoAPI } from "./api";
 import { placeFramesSchema } from "./api/controllers/workspace.controller";
-import { placeFrames } from "./api/services/frame-layout.service";
+import { placeFrames } from "./api/services/frames.service";
 
 // Increase file descriptor limit for POSIX systems (macOS/Linux)
 // Each network connection uses a file descriptor - with many iframes
@@ -235,7 +235,7 @@ app.whenReady().then(async () => {
   });
 
   // The window's frames' places not saved yet, as it closes or reloads
-  // (renderer/lib/frame-layout-ops.ts). It waits for the answer, so there
+  // (renderer/lib/frame-ops.ts). It waits for the answer, so there
   // always is one, and soon.
   ipcMain.on("frames:place", async (event, workspaceId: unknown, layouts: unknown) => {
     try {

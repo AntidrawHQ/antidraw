@@ -702,7 +702,7 @@ it("opens with no frames, and takes its first where they'd start", async () => {
   });
 });
 
-it("saves a frame put where it's saved to go, though its component never sizes it", async () => {
+it("puts a new frame where it's saved to go, and doesn't save that again", async () => {
   vi.useFakeTimers();
   try {
     const onLayoutsChange = vi.fn();
@@ -710,7 +710,8 @@ it("saves a frame put where it's saved to go, though its component never sizes i
     const canvas = await renderCanvas(onLayoutsChange, undefined, { strict: true });
     await canvas.setComponents([{ name: "Card" }, { name: "Hero Card" }, { name: "CardCopy" }], [CARD, CARD_COPY]);
     await act(async () => vi.advanceTimersByTime(500));
-    expect(onLayoutsChange.mock.calls.at(-1)?.[0].at(-1)).toEqual(CARD_COPY);
+    expect(positions()["CardCopy-1"]).toBe(`translate(${CARD_COPY.x}px,${CARD_COPY.y}px)`);
+    expect(onLayoutsChange.mock.calls.flat(2).map((l) => l.componentName)).not.toContain("CardCopy");
   } finally {
     vi.useRealTimers();
   }
