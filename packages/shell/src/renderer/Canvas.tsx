@@ -5,7 +5,7 @@ import type { Page } from "@/main/api";
 import { usePagesStore } from "./store/pages";
 import { useWorkspaceStore } from "./store/workspace";
 import type { CommentList } from "./lib/api";
-import { usePages } from "./lib/page-ops";
+import { openPageOf, usePages } from "./lib/page-ops";
 import { queryKeys } from "./lib/query-keys";
 import { useDevServerStatus, useAutoStartDevServer } from "./lib/workspace-ops";
 import { useFrameLayouts, useFrameNames, usePlaceFrames } from "./lib/frame-ops";
@@ -193,7 +193,7 @@ const WorkspaceCanvas = ({
   const queryClient = useQueryClient();
   const dashboardShown = useWorkspaceStore((s) => s.dashboardShown);
   const picked = usePagesStore((s) => s.picked[workspaceId]);
-  const openPage = pages.find((p) => p.id === picked)?.id ?? pages[0]!.id;
+  const openPage = openPageOf(pages, picked).id;
 
   // The pages loaded: the open one, and those hidden since, until each has
   // been for long enough. In the order they were opened, not the pages' own:

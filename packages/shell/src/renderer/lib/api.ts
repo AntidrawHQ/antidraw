@@ -452,28 +452,51 @@ export const getComponentSource = async (
   }
 };
 
-// The canvas's own new frames (a paste, a duplicate, an undone delete): all
-// or none. A taken name is a 409, never overwritten.
-export const listPages = async (workspaceId: string) => {
+// A workspace's pages. Every call to them answers the same way.
+const pagesRequest = async <T>(workspaceId: string, path: string, failure: string, method = "GET", body?: unknown) => {
   try {
-    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/pages`);
+    const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/pages${path}`, {
+      method,
+      ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    });
 
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({}));
       return err({
-        status: response.status as 404 | 500,
+        status: response.status as 400 | 404 | 409 | 500,
         code: (errorBody?.error?.code as string) ?? "FETCH_ERROR",
         message: (errorBody?.error?.message as string) ?? response.statusText,
       });
     }
 
-    const data: Page[] = await response.json();
+    const data: T = await response.json();
     return ok(data);
   } catch (_e) {
-    return err({ status: 500 as const, code: "NETWORK_ERROR", message: "Failed to list pages" });
+    return err({ status: 500 as const, code: "NETWORK_ERROR", message: failure });
   }
 };
 
+type Done = { ok: true };
+
+export const listPages = (workspaceId: string) => pagesRequest<Page[]>(workspaceId, "", "Failed to list pages");
+
+export const createPage = (workspaceId: string) =>
+  pagesRequest<Page>(workspaceId, "", "Failed to create the page", "POST", {});
+
+export const renamePage = (workspaceId: string, page: string, name: string) =>
+  pagesRequest<Done>(workspaceId, `/${page}`, "Failed to rename the page", "PATCH", { name });
+
+export const movePage = (workspaceId: string, page: string, before: string | null) =>
+  pagesRequest<Done>(workspaceId, `/${page}/move`, "Failed to move the page", "POST", { before });
+
+export const deletePage = (workspaceId: string, page: string) =>
+  pagesRequest<Done>(workspaceId, `/${page}`, "Failed to delete the page", "DELETE");
+
+export const moveFramesToPage = (workspaceId: string, page: string, names: string[]) =>
+  pagesRequest<Done>(workspaceId, `/${page}/frames`, "Failed to move frames to the page", "POST", { names });
+
+// The canvas's own new frames (a paste, a duplicate, an undone delete): all
+// or none. A taken name is a 409, never overwritten.
 export const createFrames = async (workspaceId: string, frames: NewFrame[], page: string) => {
   try {
     const response = await apiFetch(`antidraw://app/api/workspaces/${workspaceId}/frames`, {

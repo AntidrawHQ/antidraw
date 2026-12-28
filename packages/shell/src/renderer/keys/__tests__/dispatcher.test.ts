@@ -36,7 +36,7 @@ beforeEach(() => {
       <aside><input id="width" /><button id="hide">Hide panel</button></aside>
     </div>`;
   uninstall = installKeys();
-  for (const id of ["canvas.delete", "canvas.selectAll", "canvas.deselect", "tool.pointer", "inspect.escape", "panels.toggleSide"] as const) {
+  for (const id of ["canvas.delete", "canvas.selectAll", "canvas.deselect", "tool.pointer", "inspect.escape", "panels.toggleChat"] as const) {
     command(id);
   }
 });
@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   uninstall();
   useCanvasToolStore.setState({ tool: "pointer" });
-  useWorkspaceStore.setState({ dashboardShown: false, uiHidden: false, sidePanelOpen: true });
+  useWorkspaceStore.setState({ dashboardShown: false, uiHidden: false, sidePanels: { chat: true, pages: true } });
 });
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -142,10 +142,10 @@ it("leaves a key to a text field and a menu, but not Mod+B", () => {
   expect({ typing, typingWhy, typingModB, inMenu, inMenuWhy, inMenuModB }).toEqual({
     typing: "page",
     typingWhy: "typing",
-    typingModB: "panels.toggleSide",
+    typingModB: "panels.toggleChat",
     inMenu: "page",
     inMenuWhy: "in a dialog or menu",
-    inMenuModB: "panels.toggleSide",
+    inMenuModB: "panels.toggleChat",
   });
 });
 

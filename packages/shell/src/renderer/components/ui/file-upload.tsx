@@ -55,19 +55,21 @@ function FileUpload({
       e.preventDefault()
       e.stopPropagation()
     }
+    // Not a page dragged in its list, or text dragged from a field.
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files")
 
     // Disabled, a drop is still swallowed (or the window would navigate to
     // the file), but shows nothing and adds nothing.
     const handleDragIn = (e: DragEvent) => {
       handleDrag(e)
-      if (disabled) return
+      if (disabled || !hasFiles(e)) return
       dragCounter.current++
-      if (e.dataTransfer?.items.length) setIsDragging(true)
+      setIsDragging(true)
     }
 
     const handleDragOut = (e: DragEvent) => {
       handleDrag(e)
-      if (disabled) return
+      if (disabled || !hasFiles(e)) return
       dragCounter.current--
       if (dragCounter.current === 0) setIsDragging(false)
     }

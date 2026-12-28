@@ -1,4 +1,4 @@
-import { useWorkspaceStore } from "@/renderer/store/workspace";
+import { isPanelShown, useWorkspaceStore, type SidePanel } from "@/renderer/store/workspace";
 import { track } from "@/renderer/lib/analytics";
 import { useCommand } from "./react";
 
@@ -6,11 +6,12 @@ import { useCommand } from "./react";
 // the view is mounted (App), so they're nowhere else: not on the login or
 // onboarding pages, a published site, or a frame's own window.
 
-// Mod+B: the side panel. With the UI hidden (Mod+\), it comes back with the side panel open.
-export const toggleSide = () => {
+// Mod+B: the chat. Mod+Shift+B: the pages. With the UI hidden (Mod+\), it
+// comes back with that panel open.
+export const togglePanel = (panel: SidePanel) => () => {
   const s = useWorkspaceStore.getState();
-  track("panel_toggled", { panel: "side", open: s.uiHidden || !s.sidePanelOpen, via: "shortcut" });
-  s.toggleSidePanel();
+  track("panel_toggled", { panel, open: !isPanelShown(s, panel), via: "shortcut" });
+  s.toggleSidePanel(panel);
 };
 
 // Mod+\: all the UI around the canvas, as Figma's Show/Hide UI. Held down, it
@@ -23,7 +24,8 @@ export const toggleAll = (e: KeyboardEvent) => {
 };
 
 export const WorkspaceKeys = () => {
-  useCommand("panels.toggleSide", toggleSide);
+  useCommand("panels.toggleChat", togglePanel("chat"));
+  useCommand("panels.togglePages", togglePanel("pages"));
   useCommand("panels.toggleAll", toggleAll);
   return null;
 };

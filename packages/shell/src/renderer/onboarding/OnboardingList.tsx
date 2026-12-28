@@ -259,11 +259,10 @@ const useRunPrompt = () => {
     sendingRef.current = true;
     setSending(true);
     setSelected(p);
-    // Bring the chat into view, over the panel's chat list or the
-    // Components panel, unfolded.
-    const { showConversation, setActiveSidePanel } = useWorkspaceStore.getState();
+    // Bring the chat into view, over the panel's chat list, unfolded.
+    const { showConversation, showSidePanel } = useWorkspaceStore.getState();
     if (activeConversationId) showConversation(activeConversationId);
-    else setActiveSidePanel("chat");
+    else showSidePanel("chat");
     try {
       await sendToChat.send({
         prompt: p.prompt,

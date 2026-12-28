@@ -14,7 +14,7 @@
  *   ↵              goes to the highlighted match.
  *   click a row    goes to that match.
  *   Esc / ×        closes; the camera stays where it is.
- *   "Goes to" = what clicking a row in the Components tab does: the camera
+ *   "Goes to" = what clicking a component in the Pages panel does: the camera
  *   frames it (here at once, not flying), selecting nothing. With no query,
  *   or no matches, only the field shows. The focus stays in the field
  *   throughout, so its keys stay its own.
@@ -118,7 +118,7 @@ export function ComponentSearch({
   /** Names of the components on the canvas. */
   components: string[]
   initialQuery?: string
-  /** Go to this component (frame it, as a Components tab row does). */
+  /** Go to this component (frame it, as a row in the Pages panel does). */
   onGoTo?: (name: string) => void
   onClose?: () => void
 }) {

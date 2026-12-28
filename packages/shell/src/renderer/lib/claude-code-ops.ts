@@ -62,9 +62,9 @@ export const useConversationMessages = (conversationId: string | null) => {
 // the app root, because that is the only place with the right lifetime: the
 // subscription belongs to the open conversation, and no component that renders
 // the conversation lives exactly that long. AppChat is the cautionary case —
-// opening the conversation list or switching to the Components panel unmounts
-// it while the very same conversation is still open, and an owner that lets go
-// there drops a subscription on a conversation the user is still in.
+// opening the conversation list unmounts it while the very same conversation
+// is still open, and an owner that lets go there drops a subscription on a
+// conversation the user is still in.
 export const useConversationSubscription = () => {
   const conversationId = useWorkspaceStore((s) => s.activeConversationId);
   const queryClient = useQueryClient();

@@ -7,7 +7,7 @@ import { cn } from "@/renderer/lib/utils";
 import { ComponentSearch } from "./ComponentSearch";
 
 // ⌘F (Ctrl+F off macOS) finds a component, on any page, and goes to it, as a
-// Components tab row does: at once, no flight. Rendered over the canvases, so
+// Pages panel's component row does: at once, no flight. Rendered over the canvases, so
 // it stays open as it goes from page to page.
 //
 // Open, it stays open (like a browser's find) until Esc, × or a click outside

@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import type { PublishedSite } from "@/main/api";
 
-export type SidePanel = "chat" | "components";
+// The panels beside the canvas, in the order they're in.
+export type SidePanel = "chat" | "pages";
+// Both can be open, or one takes the other's place.
+export type PanelLayout = "both" | "one";
 
 type WorkspaceStore = {
   activeWorkspaceId: string | null;
@@ -22,13 +25,14 @@ type WorkspaceStore = {
   // requests: the panel closes its list on each.
   showConversation: (id: string) => void;
   conversationShown: number;
-  activeSidePanel: SidePanel;
-  setActiveSidePanel: (panel: SidePanel) => void;
-  // Folded away with Mod+B; picking a panel unfolds it.
-  sidePanelOpen: boolean;
-  toggleSidePanel: () => void;
+  // Which are open. In the "one" layout, never both.
+  sidePanels: Record<SidePanel, boolean>;
+  panelLayout: PanelLayout;
+  setPanelLayout: (layout: PanelLayout) => void;
+  showSidePanel: (panel: SidePanel) => void;
+  toggleSidePanel: (panel: SidePanel) => void;
   // Mod+\ hides the chrome around the canvas, as Figma's Show/Hide UI: the
-  // icon strip, the side panel, the right panel and the tool rail. Each keeps
+  // icon strip, the side panels, the right panel and the tool rail. Each keeps
   // its own open or folded state under it, and is as it was when shown again.
   uiHidden: boolean;
   setUiHidden: (hidden: boolean) => void;
@@ -39,6 +43,16 @@ type WorkspaceStore = {
   codePanelComponentName: string | null;
   setCodePanelComponentName: (name: string | null) => void;
 };
+
+type Panels = Pick<WorkspaceStore, "sidePanels" | "panelLayout" | "uiHidden">;
+
+// Hidden with the rest of the chrome, a panel isn't open to whoever looks.
+export const isPanelShown = (s: Panels, panel: SidePanel) => s.sidePanels[panel] && !s.uiHidden;
+
+const withPanel = (s: Panels, panel: SidePanel) => ({
+  sidePanels: { ...(s.panelLayout === "one" ? { chat: false, pages: false } : s.sidePanels), [panel]: true },
+  uiHidden: false,
+});
 
 export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
   activeWorkspaceId: null,
@@ -51,19 +65,28 @@ export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
   setActiveConversationId: (id) => set({ activeConversationId: id }),
   showConversation: (id) =>
     set((s) => ({
+      ...withPanel(s, "chat"),
       activeConversationId: id,
-      activeSidePanel: "chat",
-      sidePanelOpen: true,
-      uiHidden: false,
       conversationShown: s.conversationShown + 1,
     })),
   conversationShown: 0,
-  activeSidePanel: "chat",
-  setActiveSidePanel: (panel) => set({ activeSidePanel: panel, sidePanelOpen: true, uiHidden: false }),
-  sidePanelOpen: true,
-  // With the chrome hidden, Mod+B brings it back with the side panel open.
-  toggleSidePanel: () =>
-    set((s) => (s.uiHidden ? { uiHidden: false, sidePanelOpen: true } : { sidePanelOpen: !s.sidePanelOpen })),
+  sidePanels: { chat: true, pages: true },
+  panelLayout: "both",
+  // To one: the chat stays if it's open, or else the pages. To both: both open.
+  setPanelLayout: (layout) =>
+    set((s) => {
+      if (layout === s.panelLayout) return s;
+      const { chat, pages } = s.sidePanels;
+      return {
+        panelLayout: layout,
+        sidePanels: layout === "both" ? { chat: true, pages: true } : { chat, pages: pages && !chat },
+        uiHidden: false,
+      };
+    }),
+  showSidePanel: (panel) => set((s) => withPanel(s, panel)),
+  // With the chrome hidden, it comes back with the panel open.
+  toggleSidePanel: (panel) =>
+    set((s) => (isPanelShown(s, panel) ? { sidePanels: { ...s.sidePanels, [panel]: false } } : withPanel(s, panel))),
   uiHidden: false,
   setUiHidden: (hidden) => set({ uiHidden: hidden }),
   focusComponentName: null,

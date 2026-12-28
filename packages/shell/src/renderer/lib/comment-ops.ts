@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { Result } from "neverthrow";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Comment, EffortLevel } from "@/main/api";
 import type { ElementContext, ElementInfo } from "@/agent/protocol";
@@ -7,6 +6,7 @@ import type { CommentContext } from "@/shared/utils/canvas-comments";
 import { frameUrl, getElementContext } from "@/renderer/inspector/bridge";
 import { describeContext, describeLastSeen, usableContext } from "@/renderer/inspector/tags";
 import { queryKeys } from "./query-keys";
+import { unwrap } from "./unwrap";
 import { useSendToChat } from "@/renderer/hooks/use-send-to-chat";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
 import {
@@ -49,12 +49,6 @@ const useCommentMutation = <V, R>(
       else void queryClient.invalidateQueries({ queryKey });
     },
   });
-};
-
-const unwrap = async <T>(result: Promise<Result<T, { message: string }>>) => {
-  const r = await result;
-  if (r.isErr()) throw new Error(r.error.message);
-  return r.value;
 };
 
 // A comment's element with what its frame says about it now (`seen`, null if
