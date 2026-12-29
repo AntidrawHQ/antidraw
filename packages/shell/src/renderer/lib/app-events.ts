@@ -9,10 +9,13 @@ import { requestThumbnail } from "./thumbnail";
 
 // A load already under way may have read main before the change, so it's
 // dropped for a new one. invalidateQueries alone does that only once there's
-// data: a first load would go on, and its old answer would stand.
-const reload = async (queryClient: QueryClient, queries: QueryFilters) => {
-  await queryClient.cancelQueries(queries);
-  await queryClient.invalidateQueries(queries);
+// data: a first load would go on, and its old answer would stand. Silent, and
+// the new one started at once (no await between), so whoever awaits the old one
+// (CommentFlow's send) gets the new one's answer, not the list from before
+// (needs query-core 5.105.2).
+const reload = (queryClient: QueryClient, queries: QueryFilters) => {
+  void queryClient.cancelQueries(queries, { silent: true });
+  void queryClient.invalidateQueries(queries);
 };
 
 // The edits, but for a workspace whose writes from here are on their way:
@@ -25,15 +28,15 @@ const reloadEdits = (queryClient: QueryClient, queryKey: QueryKey) =>
 export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
   switch (event.type) {
     case "stream.ready": {
-      void reload(queryClient, { queryKey: queryKeys.userComponents.all });
-      void reload(queryClient, { queryKey: queryKeys.comments.all });
-      void reloadEdits(queryClient, queryKeys.edits.all);
+      reload(queryClient, { queryKey: queryKeys.userComponents.all });
+      reload(queryClient, { queryKey: queryKeys.comments.all });
+      reloadEdits(queryClient, queryKeys.edits.all);
       const { activeWorkspaceId } = useWorkspaceStore.getState();
       if (activeWorkspaceId) requestThumbnail(activeWorkspaceId);
       return;
     }
     case "frames.changed":
-      void reload(queryClient, { queryKey: queryKeys.userComponents.byWorkspace(event.workspaceId) });
+      reload(queryClient, { queryKey: queryKeys.userComponents.byWorkspace(event.workspaceId) });
       // A component gone takes its frame without a load or a resize.
       requestThumbnail(event.workspaceId);
       return;
@@ -41,10 +44,10 @@ export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
       requestThumbnail(event.workspaceId);
       return;
     case "comments.changed":
-      void reload(queryClient, { queryKey: queryKeys.comments.byWorkspace(event.workspaceId) });
+      reload(queryClient, { queryKey: queryKeys.comments.byWorkspace(event.workspaceId) });
       return;
     case "edits.changed":
-      void reloadEdits(queryClient, queryKeys.edits.byWorkspace(event.workspaceId));
+      reloadEdits(queryClient, queryKeys.edits.byWorkspace(event.workspaceId));
   }
 };
 
