@@ -38,11 +38,13 @@ vi.mock("@/renderer/lib/api", async (original) => {
       await late(null);
       return ok(await late(putEdit(id, input)._unsafeUnwrap()));
     },
+    // It reaches main at once: ahead of any edit it's sent alongside.
+    removeEdits: async (id: string) => ok(await late(removeEdits(id)._unsafeUnwrap())),
   };
 });
 const { watchAppEvents } = await import("@/renderer/lib/api");
 const { onAppEvent } = await import("@/renderer/lib/app-events");
-const { editsOnTheirWay, editsSettled, saveEdit } = await import("@/renderer/lib/edit-ops");
+const { editsOnTheirWay, editsSettled, resetEdits, saveEdit } = await import("@/renderer/lib/edit-ops");
 const { queryKeys } = await import("@/renderer/lib/query-keys");
 
 beforeAll(() => migrate(db, { migrationsFolder: MIGRATIONS }));
@@ -173,6 +175,8 @@ const loc = fc.constantFrom(...ELEMENTS);
 const step = fc.oneof(
   // The user drags a slider here (0: back where it started).
   { weight: 4, arbitrary: fc.record({ do: fc.constant("drag" as const), loc, gap: fc.nat(3) }) },
+  // Reset, here.
+  { weight: 1, arbitrary: fc.record({ do: fc.constant("undo" as const) }) },
   // An outside agent writes an edit into the code, or it's Reset elsewhere.
   { weight: 2, arbitrary: fc.record({ do: fc.constant("written" as const), loc }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("reset" as const) }) },
@@ -183,7 +187,7 @@ const step = fc.oneof(
 
 // Whatever the user drags here while main's news comes in: a value being
 // dragged never jumps back to an older one while it's on its way to main,
-// and once it all settles the window shows main's edits.
+// nor does one that was Reset come back, and once it all settles the window shows main's edits.
 test("a drag never jumps back, and the window always ends up with main's edits", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const pass = async (ms: number) => {
@@ -200,18 +204,29 @@ test("a drag never jumps back, and the window always ends up with main's edits",
       let settled = true;
       let drags = 0;
       const dragged: Record<string, number> = {};
+      // Reset here, and not dragged since.
+      const undone = new Set<string>();
       const steady = (when: string) => {
         if (settled) return;
         for (const [key, gap] of Object.entries(dragged)) expect(gaps(shown())?.[key] ?? 0, `${key} ${when}`).toBe(gap);
       };
       try {
         for (const s of steps) {
-          if (s.do === "drag") {
+          if (s.do === "drag" || s.do === "undo") {
             if (settled) for (const key of ELEMENTS) delete dragged[key];
             settled = false;
             const mine = ++drags;
-            saveEdit(queryClient, ws, input(s.loc, s.gap));
-            dragged[s.loc] = s.gap;
+            if (s.do === "drag") {
+              saveEdit(queryClient, ws, input(s.loc, s.gap));
+              dragged[s.loc] = s.gap;
+              undone.delete(s.loc);
+            } else {
+              resetEdits(queryClient, ws);
+              for (const key of ELEMENTS) {
+                dragged[key] = 0;
+                undone.add(key);
+              }
+            }
             void editsSettled(ws).then(() => {
               if (mine === drags) settled = true;
             });
@@ -231,6 +246,7 @@ test("a drag never jumps back, and the window always ends up with main's edits",
         for (let i = 0; i < 10; i++) await pass(4000);
         expect(settled).toBe(true);
         expect(gaps(shown())).toEqual(gaps(inMain()));
+        for (const key of undone) expect(gaps(inMain()), `${key} stays undone`).not.toHaveProperty(key);
       } finally {
         closeAll();
         await pass(0);
