@@ -152,8 +152,46 @@ const url = new URL(Astro.url.pathname, Astro.site).href
   main :global(ul) {
     margin: 0 0 16px;
   }
+  main :global(ol) {
+    margin: 0 0 16px;
+    padding-left: 20px;
+    list-style: decimal;
+  }
   main :global(ul) {
     padding-left: 20px;
+    list-style: disc;
+  }
+  /* A prompt to copy. */
+  main :global(blockquote) {
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 10px;
+    color: rgb(255 255 255 / 0.85);
+  }
+  main :global(blockquote p) {
+    margin: 0;
+  }
+  /* Scrolls in its own box where the screen is narrow. */
+  main :global(table) {
+    display: block;
+    overflow-x: auto;
+    margin: 0 0 16px;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  main :global(th),
+  main :global(td) {
+    min-width: 140px;
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+    text-align: left;
+    vertical-align: top;
+  }
+  main :global(th) {
+    color: #fff;
+    font-weight: 500;
   }
   main :global(li) {
     margin-bottom: 8px;

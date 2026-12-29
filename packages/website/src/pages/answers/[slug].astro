@@ -16,26 +16,50 @@ interface Props {
 }
 
 const { answer, related } = Astro.props
-const { title, description, updated, sources } = answer.data
+const { title, description, summary, faq, updated, sources } = answer.data
 const { Content } = await render(answer)
 const url = new URL(`/answers/${answer.id}/`, Astro.site).href
 const date = updated.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })
 const publisher = { "@type": "Organization", name: "Antidraw", url: Astro.site?.href }
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "Article",
-  headline: title,
-  description,
-  url,
-  mainEntityOfPage: url,
-  dateModified: updated.toISOString().slice(0, 10),
-  author: publisher,
-  publisher,
+  "@graph": [
+    {
+      "@type": "Article",
+      headline: title,
+      description,
+      url,
+      mainEntityOfPage: url,
+      dateModified: updated.toISOString().slice(0, 10),
+      author: publisher,
+      publisher,
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [{ q: title, a: summary }, ...faq].map(({ q, a }) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: { "@type": "Answer", text: a },
+      })),
+    },
+  ],
 }
 ---
 
 <Legal title={title} description={description} updated={date} jsonLd={jsonLd}>
+  <p class="summary"><strong>Short answer:</strong> {summary}</p>
+
   <Content />
+
+  <h2>Common questions</h2>
+  {
+    faq.map(({ q, a }) => (
+      <>
+        <h3>{q}</h3>
+        <p>{a}</p>
+      </>
+    ))
+  }
 
   <h2>Try Antidraw</h2>
   <p>
@@ -75,3 +99,13 @@ const jsonLd = {
     )
   }
 </Legal>
+
+<style>
+  .summary {
+    margin-bottom: 32px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.05);
+    color: rgb(255 255 255 / 0.85);
+  }
+</style>

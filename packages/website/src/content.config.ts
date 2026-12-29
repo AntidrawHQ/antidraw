@@ -8,6 +8,9 @@ const answers = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string(),
+    // The answer in a sentence or two, at the top of the page.
+    summary: z.string(),
+    faq: z.array(z.object({ q: z.string(), a: z.string() })),
     topic: z.enum(["Your components", "Coding agents", "The canvas", "Working together", "Pricing and security", "Comparisons"]),
     order: z.number(),
     updated: z.coerce.date(),
