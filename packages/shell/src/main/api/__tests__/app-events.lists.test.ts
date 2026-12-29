@@ -136,6 +136,21 @@ const input = (loc: string, gap: number): EditInput => ({
 });
 const gaps = (list: EditList | undefined) => list && Object.fromEntries(list.edits.map((e) => [e.element.ref.loc, e.now.gap]));
 
+// The property below can't get here: its edits are all made in the window,
+// whose list then has them before main has anything to say.
+test("an edit written into the code during the list's first load goes", async () => {
+  const ws = crypto.randomUUID();
+  const edit = putEdit(ws, input("L0", 2))._unsafeUnwrap()!;
+  lateBy = 100;
+  const { shown } = openWindow(queryKeys.edits.byWorkspace(ws), () => listEdits(ws)._unsafeUnwrap());
+  await until(() => expect(appEvents.listenerCount("event")).toBe(1));
+  // The stream's own reload is under way, and has read the edit.
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  expect(shown()).toBeUndefined();
+  markEditsWritten(ws, [{ id: edit.id, rev: editRev(edit) }])._unsafeUnwrap();
+  await until(() => expect(gaps(shown())).toEqual({}));
+});
+
 const loc = fc.constantFrom(...ELEMENTS);
 const step = fc.oneof(
   // The user drags a slider here (0: back where it started).
