@@ -1,11 +1,12 @@
 import type { APIRoute } from "astro"
 import { getCollection } from "astro:content"
 
-// The answers' own sitemap, listed in robots.txt beside the site's.
+// Every page on the site: an answer is listed once its file is added, any other
+// page is added here.
 export const GET: APIRoute = async ({ site }) => {
   const answers = (await getCollection("answers")).sort((a, b) => a.data.order - b.data.order)
   const urls = [
-    `  <url><loc>${new URL("/answers/", site).href}</loc></url>`,
+    ...["/", "/privacy/", "/terms/", "/answers/"].map((path) => `  <url><loc>${new URL(path, site).href}</loc></url>`),
     ...answers.map(
       (a) =>
         `  <url><loc>${new URL(`/answers/${a.id}/`, site).href}</loc><lastmod>${a.data.updated.toISOString().slice(0, 10)}</lastmod></url>`,
