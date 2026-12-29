@@ -35,7 +35,6 @@ vi.mock("@/renderer/design/RightPanel", () => ({
 }));
 vi.mock("@/renderer/store/userComponents", () => ({
   useUserComponents: () => ({ data: [{ name: "Card" }], isPending: false, isError: false }),
-  useUserComponentsWatcher: () => {},
 }));
 vi.mock("@/renderer/lib/workspace-ops", () => ({
   useDevServerStatus: () => ({ data: { running: true, port: 5173 }, isPending: false }),

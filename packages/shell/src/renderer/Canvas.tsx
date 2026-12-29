@@ -1,6 +1,6 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect } from "react";
-import { useUserComponents, useUserComponentsWatcher } from "./store/userComponents";
+import { useUserComponents } from "./store/userComponents";
 import { useWorkspaceStore } from "./store/workspace";
 import { useDevServerStatus, useAutoStartDevServer } from "./lib/workspace-ops";
 import { useFrameLayouts, useSaveFrameLayouts } from "./lib/frame-layout-ops";
@@ -161,15 +161,11 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
   // Auto-start dev server when workspace is selected
   useAutoStartDevServer(activeWorkspaceId);
 
-  // Subscribe to component file changes and invalidate the list query
-  useUserComponentsWatcher(activeWorkspaceId);
-
   const { data: devServer, isPending: isDevServerPending } =
     useDevServerStatus(activeWorkspaceId);
   const {
     data: userComponents,
     isPending: isComponentsPending,
-    isError,
   } = useUserComponents(activeWorkspaceId);
   const { data: frameLayouts, isPending: isLayoutsPending } =
     useFrameLayouts(activeWorkspaceId);
@@ -191,7 +187,9 @@ export const AppCanvas = ({ className }: AppCanvasProps) => {
     return <CanvasPlaceholder subtitle="Loading components..." className={className} />;
   }
 
-  if (isError || !userComponents) {
+  // Only with no list at all: a reload that fails keeps the one it had, and
+  // the frames, live and with their state, stay up on it.
+  if (!userComponents) {
     return <CanvasPlaceholder subtitle="Error loading components" className={className} />;
   }
 

@@ -1,9 +1,9 @@
 import path from "node:path";
 import fs from "node:fs/promises";
-import { EventEmitter } from "node:events";
 import chokidar, { type FSWatcher } from "chokidar";
 import { ok, err } from "neverthrow";
 import { getWorkspaceSourcePath } from "@/main/api/init";
+import { announce } from "@/main/lib/app-events";
 import { track } from "@/main/lib/posthog";
 
 const USER_COMPONENTS_DIR = "src/components/user-components";
@@ -19,20 +19,6 @@ export type ComponentSource = {
   source: string;
 };
 
-// `changed`: a component came or went. `edited`: a file under src changed
-// (a component, one of its parts, a style or helper), which the frames show
-// by HMR, without a load.
-export type ComponentStreamEvent = { type: "changed" } | { type: "edited" };
-
-type ComponentEvents = {
-  changed: [workspaceId: string];
-  edited: [workspaceId: string];
-};
-
-class ComponentEventEmitter extends EventEmitter<ComponentEvents> {}
-
-export const componentEvents = new ComponentEventEmitter();
-
 const componentWatchers = new Map<string, FSWatcher>();
 
 const getComponentsDir = (workspaceId: string) =>
@@ -41,7 +27,12 @@ const getComponentsDir = (workspaceId: string) =>
 export const listComponents = async (workspaceId: string) => {
   try {
     const dir = getComponentsDir(workspaceId);
-    const files = await fs.readdir(dir).catch(() => [] as string[]);
+    // No folder is no components. One that can't be read isn't: an empty list
+    // would take every frame off the canvas.
+    const files = await fs.readdir(dir).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return [] as string[];
+      throw e;
+    });
 
     const components: ComponentListItem[] = files
       .filter((f) => f.endsWith(".tsx"))
@@ -255,7 +246,10 @@ export const startComponentWatcher = async (workspaceId: string) => {
     path.dirname(filePath) === dir && filePath.endsWith(".tsx");
 
   const onAddOrUnlink = (filePath: string) => {
-    componentEvents.emit(isComponent(filePath) ? "changed" : "edited", workspaceId);
+    // A frame's own file: the list of frames is different now.
+    if (isComponent(filePath)) announce({ type: "frames.changed", workspaceId });
+    // Anything else they're built from: the list is the same.
+    else announce({ type: "source.changed", workspaceId });
   };
 
   // A frame that came or went, with how many the canvas has now.
@@ -272,7 +266,10 @@ export const startComponentWatcher = async (workspaceId: string) => {
     onAddOrUnlink(filePath);
     if (isComponent(filePath)) trackFrame("frame_deleted");
   });
-  watcher.on("change", () => componentEvents.emit("edited", workspaceId));
+  watcher.on("change", () => announce({ type: "source.changed", workspaceId }));
+  // What came or went before it was watching (the dev server takes a while to
+  // start) got no event of its own.
+  watcher.on("ready", () => announce({ type: "frames.changed", workspaceId }));
   watcher.on("error", (error) => {
     console.error(`[component-watcher:${workspaceId}]`, error);
   });
