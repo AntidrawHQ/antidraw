@@ -2,7 +2,7 @@
 title: "Antidraw vs Paper: which design canvas works with your React components?"
 description: "Paper's canvas is built on HTML and CSS. Antidraw's canvas runs your real React components, with their logic and state."
 topic: "Comparisons"
-order: 22
+order: 122
 updated: 2026-12-29
 sources:
   - https://paper.design/roadmap

@@ -2,7 +2,7 @@
 title: "Antidraw vs Claude Design: which is better for React teams?"
 description: "In Claude Design, your screens are HTML. In Antidraw, they're React files in a real project."
 topic: "Comparisons"
-order: 21
+order: 121
 updated: 2026-12-29
 sources:
   - https://claude.com/changelog/claude-design-built-into-claude

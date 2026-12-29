@@ -11,7 +11,7 @@ const answers = defineCollection({
     // The answer in a sentence or two, at the top of the page.
     summary: z.string(),
     faq: z.array(z.object({ q: z.string(), a: z.string() })),
-    topic: z.enum(["Your components", "Coding agents", "The canvas", "Working together", "Pricing and security", "Comparisons"]),
+    topic: z.enum(["Your components", "Coding agents", "The canvas", "Working together", "Demos and launches", "Pricing and security", "Comparisons"]),
     order: z.number(),
     updated: z.coerce.date(),
     // Pages the answer's claims about other tools come from.

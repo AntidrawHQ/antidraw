@@ -2,7 +2,7 @@
 title: "Antidraw vs Figma and Figma Make: which should a product team use?"
 description: "Antidraw designs in your real React project. How that compares with Figma files, Figma's MCP server and Figma Make."
 topic: "Comparisons"
-order: 19
+order: 119
 updated: 2026-12-29
 sources:
   - https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/

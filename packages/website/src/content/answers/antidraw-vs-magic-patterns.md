@@ -2,7 +2,7 @@
 title: "Antidraw vs Magic Patterns: which is better for designing with real components?"
 description: "Magic Patterns is a cloud workspace you import your design system into. Antidraw is your real React project on a local canvas."
 topic: "Comparisons"
-order: 20
+order: 120
 updated: 2026-12-29
 sources:
   - https://www.magicpatterns.com/pricing
