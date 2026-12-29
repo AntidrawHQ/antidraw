@@ -1,5 +1,5 @@
 ---
-// The privacy policy's and terms' page: the landing's background and type, a narrow column of prose, and a
+// The page of the privacy policy, the terms and the answers: the landing's background and type, a narrow column of prose, and a
 // way back to the landing. No scripts, so the page is the HTML alone.
 import { PAGE_BG, SCROLL } from "@/components/user-components/AntidrawLandingCanvas"
 import { fontStack } from "@/components/user-components/landing/LandingFonts"
@@ -10,10 +10,13 @@ import "@/styles/global.css"
 interface Props {
   title: string
   description: string
-  updated: string
+  // Left out where the page has no date of its own.
+  updated?: string
+  // Structured data for search engines.
+  jsonLd?: Record<string, unknown>
 }
 
-const { title, description, updated } = Astro.props
+const { title, description, updated, jsonLd } = Astro.props
 const url = new URL(Astro.url.pathname, Astro.site).href
 ---
 
@@ -25,6 +28,13 @@ const url = new URL(Astro.url.pathname, Astro.site).href
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
     <meta name="theme-color" content={PAGE_BG.dark} />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Antidraw" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL("/og.png", Astro.site).href} />
+    {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -39,12 +49,13 @@ const url = new URL(Astro.url.pathname, Astro.site).href
     </header>
     <main>
       <h1>{title}</h1>
-      <p class="updated">Last updated {updated}</p>
+      {updated ? <p class="updated">Last updated {updated}</p> : <div class="updated" />}
       <slot />
     </main>
     <footer>
       <span>© 2026 Antidraw</span>
       <nav>
+        <a href="/answers/">Answers</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
         <a href="mailto:hello@antidraw.com">hello@antidraw.com</a>
@@ -141,8 +152,46 @@ const url = new URL(Astro.url.pathname, Astro.site).href
   main :global(ul) {
     margin: 0 0 16px;
   }
+  main :global(ol) {
+    margin: 0 0 16px;
+    padding-left: 20px;
+    list-style: decimal;
+  }
   main :global(ul) {
     padding-left: 20px;
+    list-style: disc;
+  }
+  /* A prompt to copy. */
+  main :global(blockquote) {
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 10px;
+    color: rgb(255 255 255 / 0.85);
+  }
+  main :global(blockquote p) {
+    margin: 0;
+  }
+  /* Scrolls in its own box where the screen is narrow. */
+  main :global(table) {
+    display: block;
+    overflow-x: auto;
+    margin: 0 0 16px;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  main :global(th),
+  main :global(td) {
+    min-width: 140px;
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+    text-align: left;
+    vertical-align: top;
+  }
+  main :global(th) {
+    color: #fff;
+    font-weight: 500;
   }
   main :global(li) {
     margin-bottom: 8px;

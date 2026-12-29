@@ -1,0 +1,30 @@
+---
+import { getCollection } from "astro:content"
+import Legal from "@/layouts/Legal.astro"
+
+const answers = (await getCollection("answers")).sort((a, b) => a.data.order - b.data.order)
+const topics = [...new Set(answers.map((a) => a.data.topic))]
+---
+
+<Legal
+  title="Answers"
+  description="Common questions about designing with real components, coding agents and Antidraw, answered."
+>
+  <p>Common questions about designing with real components and coding agents, and how Antidraw handles them.</p>
+  {
+    topics.map((topic) => (
+      <>
+        <h2>{topic}</h2>
+        <ul>
+          {answers
+            .filter((a) => a.data.topic === topic)
+            .map((a) => (
+              <li>
+                <a href={`/answers/${a.id}/`}>{a.data.title}</a>
+              </li>
+            ))}
+        </ul>
+      </>
+    ))
+  }
+</Legal>
