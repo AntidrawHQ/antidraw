@@ -1,0 +1,77 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content"
+import Legal from "@/layouts/Legal.astro"
+
+export async function getStaticPaths() {
+  const answers = (await getCollection("answers")).sort((a, b) => a.data.order - b.data.order)
+  return answers.map((answer) => ({
+    params: { slug: answer.id },
+    props: { answer, related: answers.filter((a) => a.data.topic === answer.data.topic && a.id !== answer.id) },
+  }))
+}
+
+interface Props {
+  answer: CollectionEntry<"answers">
+  related: CollectionEntry<"answers">[]
+}
+
+const { answer, related } = Astro.props
+const { title, description, updated, sources } = answer.data
+const { Content } = await render(answer)
+const url = new URL(`/answers/${answer.id}/`, Astro.site).href
+const date = updated.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })
+const publisher = { "@type": "Organization", name: "Antidraw", url: Astro.site?.href }
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  headline: title,
+  description,
+  url,
+  mainEntityOfPage: url,
+  dateModified: updated.toISOString().slice(0, 10),
+  author: publisher,
+  publisher,
+}
+---
+
+<Legal title={title} description={description} updated={date} jsonLd={jsonLd}>
+  <Content />
+
+  <h2>Try Antidraw</h2>
+  <p>
+    Antidraw is a design canvas for your coding agents, free and open source, for macOS.{" "}
+    <a href="/">Download it</a> or <a href="https://github.com/AntidrawHQ/antidraw">see the code on GitHub</a>.
+  </p>
+
+  {
+    related.length > 0 && (
+      <>
+        <h2>Related questions</h2>
+        <ul>
+          {related.map((a) => (
+            <li>
+              <a href={`/answers/${a.id}/`}>{a.data.title}</a>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  {
+    sources.length > 0 && (
+      <>
+        <h2>Sources</h2>
+        <ul>
+          {sources.map((source) => (
+            <li style="overflow-wrap: anywhere">
+              <a href={source} target="_blank" rel="noreferrer">
+                {source.replace("https://", "")}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</Legal>

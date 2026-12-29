@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://antidraw.com/sitemap.xml
+Sitemap: https://antidraw.com/answers/sitemap.xml
