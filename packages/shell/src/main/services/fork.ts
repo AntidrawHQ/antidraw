@@ -4,17 +4,19 @@ import path from "node:path";
 import git, { Errors } from "isomorphic-git";
 import { z } from "zod";
 import type { NpmOutput } from "@/main/lib/package-manager";
+import type { SitePage } from "@/renderer/canvas/canvas-file";
+import { readCanvasFile } from "@/shared/utils/read-canvas-file";
 import { gitAuthorization, gitHttp, type GitCache } from "./source";
 
 // Forking a published site: a new workspace made from the source its live
 // version was built from. The server says which commit that is and hands out
 // a token that can only read the site's repo (@antidraw/server's POST
 // /api/sites/:id/fork); the commit's files are written into the new
-// workspace's folder, npm installs what they ask for, and the frames go where
-// the site's canvas.json has them. The fork is its own workspace: it isn't
-// tied to the site, and publishing it makes a new one. Its chats don't come
-// along; they were never published. No Electron or DB here; fork.service.ts
-// supplies those.
+// workspace's folder, npm installs what they ask for, and its pages and
+// frames are as the site's canvas.json has them. The fork is its own
+// workspace: it isn't tied to the site, and publishing it makes a new one. Its
+// chats don't come along; they were never published. No Electron or DB here;
+// fork.service.ts supplies those.
 
 export type ForkStatus = "FETCHING_SOURCE" | "INSTALLING_DEPENDENCIES" | "SAVING_WORKSPACE";
 
@@ -35,16 +37,14 @@ export type ForkEvent<Workspace> =
   | { type: "done"; workspace: Workspace }
   | { type: "error"; error: { code: ForkErrorCode; message: string } };
 
-export type ForkLayout = { componentName: string; x: number; y: number; width: number; height: number };
-
 /** What the new workspace is saved with. */
 export type ForkedWorkspace = {
   name: string;
   /** The site it was forked from, and which of its versions. */
   siteId: string;
   version: number;
-  /** Where the site's canvas had its frames; empty when that couldn't be read. */
-  layouts: ForkLayout[];
+  /** The site's pages, with the site's ids; empty when they couldn't be read. */
+  pages: SitePage[];
 };
 
 export type ForkOptions<Workspace> = {
@@ -129,34 +129,19 @@ const forkAccess = async ({ request, siteId, signal }: ForkOptions<unknown>): Pr
   throw new Failure("SERVER_ERROR", message ?? `The server answered ${response.status}`);
 };
 
-const canvasFile = z.object({
-  layouts: z.array(
-    z.object({
-      componentName: z.string(),
-      x: z.number(),
-      y: z.number(),
-      width: z.number(),
-      height: z.number(),
-    }),
-  ),
-});
-
-// Where the site's canvas has its frames. The fork is worth having without
-// them (the canvas lays out frames it has no place for), so this never fails
-// it.
-const siteLayouts = async (
+// The pages of the site's canvas, with their frames and where those are. The
+// fork is worth having without them (the canvas lays out frames it has no
+// place for, on one page), so this never fails it.
+const publishedPages = async (
   fetch: typeof globalThis.fetch,
   filesUrl: string,
   signal?: AbortSignal,
-): Promise<ForkLayout[]> => {
+): Promise<SitePage[]> => {
   try {
     const response = await fetch(new URL("canvas.json", `${filesUrl.replace(/\/$/, "")}/`).href, {
       signal: timeout(signal),
     });
-    if (!response.ok) return [];
-    const { layouts } = canvasFile.parse(await response.json());
-    // One place per frame, as the workspace keeps them.
-    return [...new Map(layouts.map((layout) => [layout.componentName, layout])).values()];
+    return response.ok ? readCanvasFile(await response.json()) : [];
   } catch {
     return [];
   }
@@ -322,7 +307,7 @@ export async function* forkSite<Workspace>(options: ForkOptions<Workspace>): Asy
     } finally {
       await fs.rm(gitDir, { recursive: true, force: true });
     }
-    const layouts = await siteLayouts(options.fetch, source.filesUrl, signal);
+    const pages = await publishedPages(options.fetch, source.filesUrl, signal);
     signal?.throwIfAborted();
 
     yield { type: "status", status: "INSTALLING_DEPENDENCIES" };
@@ -342,7 +327,7 @@ export async function* forkSite<Workspace>(options: ForkOptions<Workspace>): Asy
       name: forkName(source.title),
       siteId,
       version: source.version,
-      layouts,
+      pages,
     });
     yield { type: "done", workspace };
   } catch (error) {

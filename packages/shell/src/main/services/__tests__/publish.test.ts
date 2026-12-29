@@ -68,10 +68,17 @@ const workspace = (files: Record<string, string> = {}) => {
 };
 
 const canvas: PublishOptions["canvas"] = {
-  version: 1,
+  version: 2,
   name: "Paper Shaders",
-  components: [{ name: "Card" }, { name: "Hero Card" }],
-  layouts: [{ componentName: "Card", x: 10, y: 20, width: 300, height: 200 }],
+  pages: [
+    {
+      id: "page-1",
+      name: "Page 1",
+      components: [{ name: "Card" }, { name: "Hero Card" }],
+      layouts: [{ componentName: "Card", x: 10, y: 20, width: 300, height: 200 }],
+    },
+    { id: "page-2", name: "Ideas", components: [], layouts: [] },
+  ],
 };
 
 /** Each source repo's main, by its remote. */
@@ -278,25 +285,37 @@ it("builds the workspace, makes its site, pushes its source and uploads it", asy
   expect(await liveFiles(first.id).then(({ files, canvasFile, development }) => ({ files, canvasFile, development }))).toMatchInlineSnapshot(`
     {
       "canvasFile": {
-        "components": [
-          {
-            "name": "Card",
-          },
-          {
-            "name": "Hero Card",
-          },
-        ],
-        "layouts": [
-          {
-            "componentName": "Card",
-            "height": 200,
-            "width": 300,
-            "x": 10,
-            "y": 20,
-          },
-        ],
         "name": "Paper Shaders",
-        "version": 1,
+        "pages": [
+          {
+            "components": [
+              {
+                "name": "Card",
+              },
+              {
+                "name": "Hero Card",
+              },
+            ],
+            "id": "page-1",
+            "layouts": [
+              {
+                "componentName": "Card",
+                "height": 200,
+                "width": 300,
+                "x": 10,
+                "y": 20,
+              },
+            ],
+            "name": "Page 1",
+          },
+          {
+            "components": [],
+            "id": "page-2",
+            "layouts": [],
+            "name": "Ideas",
+          },
+        ],
+        "version": 2,
       },
       "development": false,
       "files": {

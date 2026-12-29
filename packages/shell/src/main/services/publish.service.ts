@@ -4,7 +4,7 @@ import { err, type Result } from "neverthrow";
 import path from "node:path";
 import { getWorkspacePath, getWorkspaceSourcePath } from "@/main/api/init";
 import { workspaces } from "@/main/api/models/workspace.model";
-import { listFrames } from "@/main/api/services/frames.service";
+import { listFramesByPage } from "@/main/api/services/frames.service";
 import { getWorkspace } from "@/main/api/services/workspace.service";
 import { db } from "@/main/db";
 import { spawnNpm } from "@/main/lib/package-manager";
@@ -61,8 +61,8 @@ const run = async (
 ): Promise<Result<{ url: string }, PublishWorkspaceError>> => {
   const workspace = await getWorkspace(workspaceId);
   if (workspace.isErr()) return err(workspace.error);
-  const frames = await listFrames(workspaceId);
-  if (frames.isErr()) return err(frames.error);
+  const pages = await listFramesByPage(workspaceId);
+  if (pages.isErr()) return err(pages.error);
 
   const { name, siteId, siteUrl } = workspace.value;
   const gitDir = path.join(getWorkspacePath(workspaceId), "publish.git");
@@ -80,10 +80,14 @@ const run = async (
         fetch: (url, init) => net.fetch(String(url), { ...init, credentials: "omit", redirect: "error" }),
       }),
     canvas: {
-      version: 1,
+      version: 2,
       name,
-      components: frames.value.map(({ name }) => ({ name })),
-      layouts: frames.value.flatMap(({ layout }) => (layout ? [canvasLayout(layout)] : [])),
+      pages: pages.value.map(({ id, name, frames }) => ({
+        id,
+        name,
+        components: frames.map(({ name }) => ({ name })),
+        layouts: frames.flatMap(({ layout }) => (layout ? [canvasLayout(layout)] : [])),
+      })),
     },
     site: siteId && siteUrl ? { id: siteId, url: siteUrl } : null,
     // cloudFetch as fetch: signed out is the server's 401 (the token is
