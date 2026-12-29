@@ -55,8 +55,8 @@ export const CoversCanvas = () => {
   return null;
 };
 
-// An edit to one of the workspace's components: a capture once it settles,
-// if the workspace is on screen.
+// News of the workspace's components (an edit, one that came or went): a
+// capture once it settles, if the workspace is on screen with a frame loaded.
 export const requestThumbnail = (workspaceId: string) => {
   if (shown?.workspaceId === workspaceId) shown.captureSoon(EDIT_SETTLE_MS);
 };
@@ -85,6 +85,9 @@ export const useCanvasThumbnail = (workspaceId: string) => {
   const held = useRef(false);
   // The switch waiting on that capture.
   const flushed = useRef<() => void>(undefined);
+  // Whether a frame has loaded or reported its size on this canvas. Until
+  // then there's nothing to picture, and the last cover stays.
+  const active = useRef(false);
 
   const capture = useCallback(async () => {
     clearTimeout(timer.current);
@@ -124,7 +127,9 @@ export const useCanvasThumbnail = (workspaceId: string) => {
   useEffect(() => {
     const canvas: ShownCanvas = {
       workspaceId,
-      captureSoon,
+      captureSoon: (delay) => {
+        if (active.current) captureSoon(delay);
+      },
       flush: () => {
         if (timer.current === undefined && !held.current) return Promise.resolve();
         if (covers === 0) return capture();
@@ -146,10 +151,14 @@ export const useCanvasThumbnail = (workspaceId: string) => {
       clearTimeout(timer.current);
       timer.current = undefined;
       held.current = false;
+      active.current = false;
       flushed.current = undefined;
       if (shown === canvas) shown = null;
     };
   }, [workspaceId, captureSoon, capture]);
 
-  return useCallback(() => captureSoon(SETTLE_MS), [captureSoon]);
+  return useCallback(() => {
+    active.current = true;
+    captureSoon(SETTLE_MS);
+  }, [captureSoon]);
 };
