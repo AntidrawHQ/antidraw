@@ -76,7 +76,7 @@ test("a publish leaves out the places kept for frames that are gone", async () =
   await place(ws, at("Card", 1), at("Gone", 1));
   publishSite.mockResolvedValue(ok({ url: "https://site.test" }));
   await publishWorkspace(ws);
-  expect(publishSite.mock.calls[0]![0].canvas.layouts).toEqual([at("Card", 1)]);
+  expect(publishSite.mock.calls[0]![0].canvas.pages[0].layouts).toEqual([at("Card", 1)]);
 });
 
 test("lists each frame with its place, and one that's not been put anywhere without", async () => {

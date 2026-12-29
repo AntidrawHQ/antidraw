@@ -10,7 +10,7 @@ import {
 } from "./component.service";
 import { getFrameLayouts, saveFrameLayouts, type FramePlace } from "./frame-layout.service";
 import { inTurn } from "./in-turn";
-import { listPages, putOnPage, readPages, type Page } from "./pages.service";
+import { putOnPage, readPages, type Page } from "./pages.service";
 
 // A workspace's frames: each its file (component.service), its page
 // (pages.service) and where it is on that page's canvas (frame-layout.service),
@@ -28,48 +28,55 @@ const openPageIn = (workspaceId: string, pages: Page[]) => openPageOf(pages, get
 // file and however. That's decided here, as it's first read: whatever says a
 // file came, this is how anyone hears of it, so none has it on another page
 // first. New is never put on a page, nor placed on a canvas: a file written
-// again keeps its page.
+// again keeps its page. For within a turn.
+const readFrames = async (workspaceId: string) => {
+  const [components, layouts, pages] = await Promise.all([
+    listComponents(workspaceId),
+    getFrameLayouts(workspaceId),
+    readPages(workspaceId),
+  ]);
+  if (components.isErr()) return err(components.error);
+  if (layouts.isErr()) return err(layouts.error);
+  if (pages.isErr()) return err(pages.error);
+  const byName = new Map(layouts.value.map((l) => [l.componentName, l]));
+  const { list, pageOf, wasPut } = pages.value;
+  const fresh = new Set(components.value.map((c) => c.name).filter((name) => !wasPut(name) && !byName.has(name)));
+  const freshPage = openPageIn(workspaceId, list);
+  const put = await putOnPage(workspaceId, freshPage, [...fresh]);
+  if (put.isErr()) return err(put.error);
+  const frames = components.value.map(
+    ({ name }): Frame => ({
+      name,
+      page: fresh.has(name) ? freshPage : pageOf(name),
+      layout: byName.get(name) ?? null,
+    }),
+  );
+  return ok({ pages: list, frames });
+};
+
 export const listFrames = (workspaceId: string) =>
-  inTurn(workspaceId, async () => {
-    const [components, layouts, pages] = await Promise.all([
-      listComponents(workspaceId),
-      getFrameLayouts(workspaceId),
-      readPages(workspaceId),
-    ]);
-    if (components.isErr()) return err(components.error);
-    if (layouts.isErr()) return err(layouts.error);
-    if (pages.isErr()) return err(pages.error);
-    const byName = new Map(layouts.value.map((l) => [l.componentName, l]));
-    const { list, pageOf, wasPut } = pages.value;
-    const fresh = new Set(components.value.map((c) => c.name).filter((name) => !wasPut(name) && !byName.has(name)));
-    const freshPage = openPageIn(workspaceId, list);
-    const put = await putOnPage(workspaceId, freshPage, [...fresh]);
-    if (put.isErr()) return err(put.error);
-    return ok(
-      components.value.map(
-        ({ name }): Frame => ({
-          name,
-          page: fresh.has(name) ? freshPage : pageOf(name),
-          layout: byName.get(name) ?? null,
-        }),
-      ),
-    );
-  });
+  inTurn(workspaceId, async () => (await readFrames(workspaceId)).map(({ frames }) => frames));
+
+// The pages in order, each with its frames. Read in one turn, so every frame is
+// on a page that's in the list.
+export const listFramesByPage = (workspaceId: string) =>
+  inTurn(workspaceId, async () =>
+    (await readFrames(workspaceId)).map(({ pages, frames }) =>
+      pages.map((page) => ({ ...page, frames: frames.filter((f) => f.page === page.id) })),
+    ),
+  );
 
 // The pages as agents are told of them.
-export const describePages = async (workspaceId: string) => {
-  const frames = await listFrames(workspaceId);
-  if (frames.isErr()) return err(frames.error);
-  return (await listPages(workspaceId)).map((pages) => {
+export const describePages = async (workspaceId: string) =>
+  (await listFramesByPage(workspaceId)).map((pages) => {
     const open = openPageIn(workspaceId, pages);
-    return pages.map(({ id, name }) => ({
+    return pages.map(({ id, name, frames }) => ({
       id,
       name,
       open: id === open,
-      components: frames.value.filter((f) => f.page === id).map((f) => f.name),
+      components: frames.map((f) => f.name),
     }));
   });
-};
 
 // New frames from the canvas (a paste, a duplicate, an undone delete), each
 // where it's given: all of them or none. On `page`, or without it on the one a

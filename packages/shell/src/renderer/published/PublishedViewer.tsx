@@ -3,11 +3,10 @@ import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useQuery } from "@tanstack/react-query";
-import { z } from "zod";
 import type { ForkStatus, PublishedSite } from "@/main/api";
 import { PageSwitcher } from "@/renderer/canvas/PageSwitcher";
 import { SiteCanvases } from "@/renderer/canvas/SiteCanvases";
-import { sitePages } from "@/renderer/canvas/canvas-file";
+import { readCanvasFile } from "@/shared/utils/read-canvas-file";
 import { Btn, Svg, ic } from "@/renderer/dashboard/kit";
 import { ago } from "@/renderer/dashboard/LocalList";
 import { queryKeys } from "@/renderer/lib/query-keys";
@@ -28,29 +27,6 @@ import { openPageOf } from "@/shared/utils/pages";
 // titlebar, and the whole of it is in the workspace view's colours (theme.css):
 // --ad-chrome bar, --ad-divider rule, --ad-canvas canvas, --ad-popover
 // surfaces over it.
-
-// The parts of canvas.json the canvas reads. The file is the site's, so it's
-// checked: the canvas takes it as it comes.
-const frames = z.object({
-  components: z.array(z.object({ name: z.string() })),
-  layouts: z.array(
-    z.object({
-      componentName: z.string(),
-      x: z.number(),
-      y: z.number(),
-      width: z.number(),
-      height: z.number(),
-      // Its size was set by hand: what its component reports doesn't change it.
-      sized: z.boolean().optional(),
-      autoHeight: z.boolean().optional(),
-    }),
-  ),
-});
-const canvasFile = z.union([
-  z.object({ pages: z.array(frames.extend({ id: z.string(), name: z.string() })).min(1) }),
-  // From before there were pages.
-  frames,
-]);
 
 // Where the site's files are, as the share page finds them (its site.ts).
 const siteFiles = (site: PublishedSite) => {
@@ -83,7 +59,7 @@ const SiteCanvas = ({ site, keysOff }: { site: PublishedSite; keysOff: boolean }
     queryFn: async () => {
       const response = await fetch(files.canvasFile, { credentials: "omit" });
       if (!response.ok) throw new Error(`canvas.json: ${response.status}`);
-      return sitePages(canvasFile.parse(await response.json()));
+      return readCanvasFile(await response.json());
     },
     // A version's canvas doesn't change.
     staleTime: Infinity,

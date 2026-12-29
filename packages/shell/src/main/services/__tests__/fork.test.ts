@@ -378,15 +378,20 @@ describe("forkSite", () => {
       ...more,
     });
 
-  it("makes a workspace of the live version's source, with its frames where the site had them", async () => {
+  it("makes a workspace of the live version's source, with the site's pages", async () => {
     const repo = await site();
     const commit = await repo.commit({ "package.json": "{}", "src/Hero.tsx": "hero" });
-    const layout = { componentName: "Hero", x: 10, y: 20, width: 300, height: 200 };
+    const layout = { componentName: "Hero", x: 10, y: 20, width: 300, height: 200, sized: true };
     expect(
       await fork({
         answer: () => forkable(repo, commit),
-        // Each frame once, and nothing else of the file is kept.
-        canvas: () => Response.json({ version: 1, name: "My Site", layouts: [layout, layout], components: [] }),
+        // Nothing else of the file is kept.
+        canvas: () =>
+          Response.json({
+            version: 2,
+            name: "My Site",
+            pages: [{ id: "p1", name: "Landing", components: [{ name: "Hero", by: "x" }], layouts: [layout] }],
+          }),
       }),
     ).toMatchInlineSnapshot(`
       {
@@ -421,16 +426,28 @@ describe("forkSite", () => {
           {
             "type": "done",
             "workspace": {
-              "layouts": [
+              "name": "My Site (fork)",
+              "pages": [
                 {
-                  "componentName": "Hero",
-                  "height": 200,
-                  "width": 300,
-                  "x": 10,
-                  "y": 20,
+                  "components": [
+                    {
+                      "name": "Hero",
+                    },
+                  ],
+                  "id": "p1",
+                  "layouts": [
+                    {
+                      "componentName": "Hero",
+                      "height": 200,
+                      "sized": true,
+                      "width": 300,
+                      "x": 10,
+                      "y": 20,
+                    },
+                  ],
+                  "name": "Landing",
                 },
               ],
-              "name": "My Site (fork)",
               "siteId": "site-1",
               "version": 5,
             },
@@ -456,7 +473,7 @@ describe("forkSite", () => {
     const { events } = await fork({ answer: () => forkable(repo, commit), canvas: () => Response.json({ nope: true }) });
     expect(events.at(-1)).toEqual({
       type: "done",
-      workspace: { name: "My Site (fork)", siteId: "site-1", version: 5, layouts: [] },
+      workspace: { name: "My Site (fork)", siteId: "site-1", version: 5, pages: [] },
     });
   });
 
