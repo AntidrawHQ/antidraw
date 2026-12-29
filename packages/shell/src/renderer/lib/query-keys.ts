@@ -34,6 +34,8 @@ export const queryKeys = {
     all: ["userComponents"] as const,
     byWorkspace: (workspaceId: string) =>
       ["userComponents", workspaceId] as const,
+    sources: (workspaceId: string) =>
+      ["userComponents", "source", workspaceId] as const,
     source: (workspaceId: string, componentName: string) =>
       ["userComponents", "source", workspaceId, componentName] as const,
   },
