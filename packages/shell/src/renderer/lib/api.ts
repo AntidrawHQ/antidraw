@@ -1163,52 +1163,36 @@ export const commentsPrompt = (
 // resume, so a drop loses nothing: `stream.ready` comes first on every
 // (re)connect, and has the window reload whatever went by.
 export const watchAppEvents = (onEvent: (event: AppEvent) => void) => {
-  let stopped = false;
-  let attempt: AbortController | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const abort = new AbortController();
   let delay = 1000;
-
-  const connect = () => {
-    const abort = new AbortController();
-    attempt = abort;
-    let ended = false;
-    // One retry per attempt, from whichever ending gets there first. The
-    // abort cancels the body, which is what detaches the route's listeners
-    // (see /chat/:id/stream), before the next attempt attaches its own.
-    const retry = () => {
-      if (ended) return;
-      ended = true;
-      abort.abort();
-      if (stopped) return;
-      timer = setTimeout(connect, delay);
-      delay = Math.min(delay * 2, 30_000);
-    };
-    fetchEventSource("antidraw://app/api/events", {
-      headers: appKeyHeader(),
-      signal: abort.signal,
-      openWhenHidden: true,
-      onopen: async (response) => {
-        if (!response.ok) throw new Error(response.statusText);
-      },
-      onmessage: ({ data }) => {
-        delay = 1000;
+  void fetchEventSource("antidraw://app/api/events", {
+    headers: appKeyHeader(),
+    signal: abort.signal,
+    openWhenHidden: true,
+    onopen: async (response) => {
+      if (!response.ok) throw new Error(response.statusText);
+    },
+    onmessage: ({ data }) => {
+      delay = 1000;
+      // Caught: the library would connect again with this stream still open.
+      try {
         onEvent(JSON.parse(data) as AppEvent);
-      },
-      // Thrown, so the library doesn't retry on its own: retry() does.
-      onerror: (error) => {
-        retry();
-        throw error;
-      },
-      onclose: retry,
-    }).catch(() => {});
-  };
-
-  connect();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    attempt?.abort();
-  };
+      } catch (error) {
+        console.error("Failed to handle an app event:", error);
+      }
+    },
+    // Thrown, so an ordinary close reconnects like a failure does.
+    onclose: () => {
+      throw new Error("The event stream closed");
+    },
+    // What it returns is how long the library waits to reconnect.
+    onerror: () => {
+      const wait = delay;
+      delay = Math.min(delay * 2, 30_000);
+      return wait;
+    },
+  });
+  return () => abort.abort();
 };
 
 // ============================================================================

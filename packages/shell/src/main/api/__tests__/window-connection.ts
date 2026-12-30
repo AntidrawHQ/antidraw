@@ -11,8 +11,9 @@ export const connectWindow = () => {
   vi.stubGlobal("document", { addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal("window", {
     electronAPI: { appKey: APP_KEY },
-    setTimeout,
-    clearTimeout,
+    // Looked up when called, so a test's fake timers are the window's too.
+    setTimeout: (run: () => void, ms?: number) => setTimeout(run, ms),
+    clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
     fetch: async (url: string, init: RequestInit) => {
       if (down) throw new TypeError("Failed to fetch");
       const connection = new AbortController();
