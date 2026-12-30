@@ -58,11 +58,12 @@ test("a workspace that's gone has no frames to place", async () => {
 test("a window that's closing is answered once its frames are placed, and always, in 2 seconds", async () => {
   const ws = await newWorkspace();
   const mainWindow = {} as WebContents;
-  const close = async (sender: WebContents, ...args: unknown[]) => {
-    const event = { sender, returnValue: undefined as unknown };
-    await placeFramesAtClose(event, mainWindow, args[0], args[1]);
-    return event.returnValue;
-  };
+  // The window goes as soon as it's answered: so does this.
+  const close = (sender: WebContents, ...args: unknown[]) =>
+    new Promise((resolve) => {
+      const event = { sender, set returnValue(answer: unknown) { resolve(answer); } };
+      void placeFramesAtClose(event, mainWindow, args[0], args[1]);
+    });
   expect(await close(mainWindow, ws, [at("Card", 1)])).toBeNull();
   expect(await places(ws)).toEqual({ Card: row });
 

@@ -257,12 +257,12 @@ it("saves a pasted frame's place, though the canvas goes before it's there", asy
   // This workspace's: an earlier test's save may still be on its way.
   await vi.waitFor(() =>
     expect(api.placeFrames.mock.calls.filter(([ws]) => ws === `ws-${workspace}`)).toEqual([
-      [`ws-${workspace}`, [{ componentName: "CardCopy", x: 50, y: 60, width: 300, height: 200 }]],
+      [`ws-${workspace}`, [{ componentName: "CardCopy", x: 50, y: 60, width: 300, height: 200, sized: false, autoHeight: false }]],
     ]),
   );
 });
 
-it("saves a pasted frame where it's been moved to, by the time its file's write is answered", async () => {
+it.each(["up", "gone", "back"])("saves a pasted frame where it's been moved to by the time its file's write is answered, its canvas %s", async (then) => {
   const canvas = await renderEditing();
   const write = api.createComponents.getMockImplementation()!;
   let answer = () => {};
@@ -279,6 +279,11 @@ it("saves a pasted frame where it's been moved to, by the time its file's write 
   await pick("CardCopy");
   await press("ArrowRight");
   expect(positions()["CardCopy-1"]).toBe("translate(55px,60px)");
+  if (then === "back") await canvas.remount();
+  if (then === "gone") {
+    act(() => root!.unmount());
+    root = undefined;
+  }
   answer();
   await settle();
   expect(canvas.places().CardCopy).toBe("55,60");

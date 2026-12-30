@@ -209,10 +209,17 @@ export const useFrameEdits = (workspaceId: string) => {
         setPlaces(names, before);
         throw new Error(result.error.message);
       }
-      // Saved from here: the canvas may be gone before it shows them. One it
-      // shows already is saved where it is: it may have moved since.
-      const shownAt = layoutsOf(names);
-      placeFrames(queryClient, workspaceId, places.map((p) => shownAt.get(p.componentName) ?? p));
+      // Saved from here: the canvas may be gone before it shows them. Each is
+      // saved where the app has it now: it may have been shown, and moved.
+      const now = queryClient.getQueryData<FrameLayoutData[]>(layoutsKey) ?? [];
+      placeFrames(
+        queryClient,
+        workspaceId,
+        places.map((p) => {
+          const { workspaceId: _, ...place } = now.find((l) => l.componentName === p.componentName) ?? layoutData(workspaceId, p);
+          return place;
+        }),
+      );
       await setListed((list) => {
         const listed = new Set(list.map((c) => c.name));
         return [...list, ...names.filter((name) => !listed.has(name)).map((name) => ({ name }))];
