@@ -38,6 +38,8 @@ const namesOf = (frames: Frame[]) => frames.map(({ name }) => ({ name }));
 export const useFrameNames = (workspaceId: string | null) =>
   useQuery({ ...framesQuery(workspaceId), select: namesOf });
 
+// Only for the canvas, beside useFrameNames: this alone doesn't render for a
+// change, a new frame's or a move's, and what it gave last would be old.
 const layoutsOf = (frames: Frame[]) => frames.flatMap(({ layout }) => layout ?? []);
 export const useFrameLayouts = (workspaceId: string | null) =>
   useQuery({
