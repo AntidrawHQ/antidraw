@@ -13,6 +13,8 @@ declare global {
       /** A content-free analytics event; see renderer/lib/analytics.ts. */
       track: (event: string, properties?: Record<string, unknown>) => void;
       sendFeedback: (message: string, email?: string) => Promise<void>;
+      /** In the main window, as it closes: saves where frames are before it returns. */
+      placeFramesNow: (workspaceId: string, layouts: import("@/renderer/canvas/Canvas").FrameLayout[]) => void;
       /** In the main window: its canvas as it is now, for agents outside the app (main/mcp). */
       mirrorCanvas: (state: import("@/shared/canvas-mirror").CanvasMirror) => void;
       /** In the main window: an outside agent's open_workspace. */

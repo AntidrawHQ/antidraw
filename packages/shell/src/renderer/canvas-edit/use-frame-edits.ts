@@ -16,7 +16,7 @@ import {
   getComponentSource,
   type FrameLayoutData,
 } from "@/renderer/lib/api";
-import { layoutData } from "@/renderer/lib/frame-layout-ops";
+import { layoutData, placeFrames } from "@/renderer/lib/frame-layout-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { track } from "@/renderer/lib/analytics";
 import { centredOn, copyName, offsetBy, PASTE_OFFSET } from "./frames";
@@ -197,7 +197,8 @@ export const useFrameEdits = (workspaceId: string) => {
     // they're on the canvas.
     const create = async (frames: ClipFrame[]) => {
       const names = frames.map((f) => f.name);
-      const before = setPlaces(names, frames.map((f) => ({ ...f.layout, componentName: f.name })));
+      const places = frames.map((f) => ({ ...f.layout, componentName: f.name }));
+      const before = setPlaces(names, places);
       const result = await createComponents(
         workspaceId,
         frames.map(({ name, source }) => ({ name, source })),
@@ -208,6 +209,17 @@ export const useFrameEdits = (workspaceId: string) => {
         setPlaces(names, before);
         throw new Error(result.error.message);
       }
+      // Saved from here: the canvas may be gone before it shows them. Each is
+      // saved where the app has it now: it may have been shown, and moved.
+      const now = queryClient.getQueryData<FrameLayoutData[]>(layoutsKey) ?? [];
+      placeFrames(
+        queryClient,
+        workspaceId,
+        places.map((p) => {
+          const { workspaceId: _, ...place } = now.find((l) => l.componentName === p.componentName) ?? layoutData(workspaceId, p);
+          return place;
+        }),
+      );
       await setListed((list) => {
         const listed = new Set(list.map((c) => c.name));
         return [...list, ...names.filter((name) => !listed.has(name)).map((name) => ({ name }))];
@@ -233,7 +245,6 @@ export const useFrameEdits = (workspaceId: string) => {
       const gone = [...deleted.map((d) => d.name), ...missing];
       if (gone.length === 0) throw new Error(`Couldn't move ${refused.join(", ")} to the trash`);
       if (refused.length > 0) toast(`Couldn't move ${refused.join(", ")} to the trash`);
-      setPlaces(gone);
       await setListed((list) => list.filter((c) => !gone.includes(c.name)));
       await shown(gone, false);
       return deleted.map(

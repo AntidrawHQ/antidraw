@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // What was written in the Feedback panel. Rejects when it didn't send.
   sendFeedback: (message: string, email?: string): Promise<void> =>
     ipcRenderer.invoke("feedback:send", message, email),
+  // Saves where frames are before it returns, for a window that's closing.
+  placeFramesNow: (workspaceId: string, layouts: unknown[]) => {
+    ipcRenderer.sendSync("frames:place", workspaceId, layouts);
+  },
   // For agents outside the app (main/mcp): the main window's canvas as it
   // is now, and their asks of it.
   mirrorCanvas: (state: unknown) => ipcRenderer.send("canvas:mirror", state),

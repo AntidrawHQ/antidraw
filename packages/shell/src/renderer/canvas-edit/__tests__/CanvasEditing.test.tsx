@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   createComponents: vi.fn(),
   deleteComponents: vi.fn(),
   getComponentSource: vi.fn(),
-  saveFrameLayouts: vi.fn(),
+  placeFrames: vi.fn(),
 }));
 vi.mock("@/renderer/lib/api", async (original) => ({ ...(await original<object>()), ...api }));
 
@@ -52,7 +52,7 @@ beforeEach(() => {
   api.getComponentSource.mockImplementation(async (_ws: string, name: string) =>
     files.has(name) ? ok({ name, source: files.get(name)! }) : err({ status: 404, code: "NOT_FOUND", message: "gone" }),
   );
-  api.saveFrameLayouts.mockImplementation(async () => ok(undefined));
+  api.placeFrames.mockImplementation(async () => ok(undefined));
   api.createComponents.mockImplementation(async (_ws: string, components: { name: string; source: string }[]) => {
     const taken = components.find((c) => files.has(c.name));
     if (taken) return err({ status: 409, code: "EXISTS", message: `${taken.name} is already on the canvas` });
@@ -87,7 +87,7 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
   const { Canvas } = await import("@/renderer/canvas/Canvas");
   const { CanvasEditing } = await import("../CanvasEditing");
   const { CanvasFind } = await import("@/renderer/canvas-find/CanvasFind");
-  const { useSaveFrameLayouts } = await import("@/renderer/lib/frame-layout-ops");
+  const { usePlaceFrames } = await import("@/renderer/lib/frame-layout-ops");
   // Each test its own workspace: the undo stacks are the app's.
   const workspaceId = `ws-${++workspace}`;
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
@@ -106,7 +106,7 @@ async function renderEditing({ withFind = false }: { withFind?: boolean } = {}) 
     const { data: components = [] } = useQuery({ queryKey: listKey, queryFn: async () => listed() });
     const { data: layouts } = useQuery<FrameLayout[]>({ queryKey: layoutsKey, queryFn: async () => [] });
     // As the shell saves them: a move is still made when the canvas is next up.
-    const saveLayouts = useSaveFrameLayouts(workspaceId);
+    const saveLayouts = usePlaceFrames(workspaceId);
     return (
       <Canvas
         components={components}
@@ -238,6 +238,55 @@ it("copies the selected frame and pastes it beside it, as a new file, selected",
       ],
     }
   `);
+});
+
+it("saves a pasted frame's place, though the canvas goes before it's there", async () => {
+  await renderEditing();
+  const write = api.createComponents.getMockImplementation()!;
+  let written = () => {};
+  api.createComponents.mockImplementationOnce(async (...args) => {
+    await new Promise<void>((resolve) => (written = resolve));
+    return write(...args);
+  });
+  await pick("Card");
+  await press("d", { ctrlKey: true });
+  await settle();
+  act(() => root!.unmount());
+  root = undefined;
+  written();
+  // This workspace's: an earlier test's save may still be on its way.
+  await vi.waitFor(() =>
+    expect(api.placeFrames.mock.calls.filter(([ws]) => ws === `ws-${workspace}`)).toEqual([
+      [`ws-${workspace}`, [{ componentName: "CardCopy", x: 50, y: 60, width: 300, height: 200, sized: false, autoHeight: false }]],
+    ]),
+  );
+});
+
+it.each(["up", "gone", "back"])("saves a pasted frame where it's been moved to by the time its file's write is answered, its canvas %s", async (then) => {
+  const canvas = await renderEditing();
+  const write = api.createComponents.getMockImplementation()!;
+  let answer = () => {};
+  api.createComponents.mockImplementationOnce(async (...args) => {
+    const result = await write(...args);
+    await new Promise<void>((resolve) => (answer = resolve));
+    return result;
+  });
+  await pick("Card");
+  await press("d", { ctrlKey: true });
+  await settle();
+  await canvas.sync();
+  await settle();
+  await pick("CardCopy");
+  await press("ArrowRight");
+  expect(positions()["CardCopy-1"]).toBe("translate(55px,60px)");
+  if (then === "back") await canvas.remount();
+  if (then === "gone") {
+    act(() => root!.unmount());
+    root = undefined;
+  }
+  answer();
+  await settle();
+  expect(canvas.places().CardCopy).toBe("55,60");
 });
 
 it("leaves the page's clipboard be with nothing selected, and text copied since", async () => {
@@ -595,6 +644,19 @@ it("keeps a cut's frames to paste, though it's cut again before it's gone", asyn
     deleted: api.deleteComponents.mock.calls.map(([, names]) => names),
     pasted: api.createComponents.mock.calls.map(([, c]) => c.map((x: { name: string }) => x.name)),
   }).toEqual({ second: [], deleted: [["Card"]], pasted: [["Card"]] });
+});
+
+it("has a deleted frame back in its place when its file is written again", async () => {
+  const canvas = await renderEditing();
+  const at = positions()["Card-1"];
+  await pick("Card");
+  await press("Delete");
+  await settle();
+  expect(positions()["Card-1"]).toBeUndefined();
+  files.set("Card", "// the agent's\n");
+  await canvas.sync();
+  await settle();
+  expect(positions()["Card-1"]).toBe(at);
 });
 
 it("leaves a frame its place when an undo that would write over it is refused", async () => {

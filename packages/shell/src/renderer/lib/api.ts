@@ -1029,7 +1029,8 @@ export const getFrameLayouts = async (workspaceId: string) => {
   }
 };
 
-export const saveFrameLayouts = async (
+// The frames given, put there; the others stay where they are.
+export const placeFrames = async (
   workspaceId: string,
   layouts: {
     componentName: string;
@@ -1045,7 +1046,7 @@ export const saveFrameLayouts = async (
     const response = await apiFetch(
       `antidraw://app/api/workspaces/${workspaceId}/frame-layouts`,
       {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ layouts }),
       },
@@ -1054,7 +1055,7 @@ export const saveFrameLayouts = async (
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({}));
       return err({
-        status: response.status as 500,
+        status: response.status as 404 | 500,
         code: errorBody?.error?.code ?? "FETCH_ERROR",
         message: errorBody?.error?.message ?? response.statusText,
       });
@@ -1065,7 +1066,7 @@ export const saveFrameLayouts = async (
     return err({
       status: 500 as const,
       code: "NETWORK_ERROR",
-      message: "Failed to save frame layouts",
+      message: "Failed to place frames",
     });
   }
 };

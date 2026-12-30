@@ -24,6 +24,7 @@ import {
   stopAllDevServers,
 } from "./services/dev-server.service";
 import { installNodeShim } from "./lib/node-shim";
+import { placeFramesAtClose } from "./lib/place-frames-at-close";
 import { installThemeIpc, windowBackground } from "./lib/theme";
 import { runMigrations } from "./db/migrate";
 import { isNewInstall, sendFeedback, shutdownPostHog, track } from "./lib/posthog";
@@ -231,6 +232,10 @@ app.whenReady().then(async () => {
     if (!isRendererEvent(name)) return;
     track(name, toAnalyticsProperties(properties));
   });
+
+  ipcMain.on("frames:place", (event, workspaceId: unknown, layouts: unknown) =>
+    placeFramesAtClose(event, mainWindow?.webContents, workspaceId, layouts),
+  );
 
   // The Feedback panel's message. Rejects when it didn't send.
   ipcMain.handle("feedback:send", async (event, message: unknown, email: unknown) => {
