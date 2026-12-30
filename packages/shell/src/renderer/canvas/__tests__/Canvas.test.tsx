@@ -366,6 +366,9 @@ it("tells the host of the frames that changed, and no others, on the callback it
     ],
     after: [],
   });
+  // Back to the size it had: news too.
+  await postSize(SITE, 300, 200);
+  expect(after.mock.lastCall?.[0]).toContainEqual({ componentName: "Card", x: 10, y: 20, width: 300, height: 200 });
 });
 
 it("takes a deleted component's frame off the canvas and out of the row, and isn't told of again", async () => {

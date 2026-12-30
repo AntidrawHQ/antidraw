@@ -7,8 +7,6 @@ import path from "path";
 import { pathToFileURL } from "url";
 
 import { app as HonoAPI } from "./api";
-import { placeFramesSchema } from "./api/controllers/workspace.controller";
-import { placeFrames } from "./api/services/frame-layout.service";
 
 // Increase file descriptor limit for POSIX systems (macOS/Linux)
 // Each network connection uses a file descriptor - with many iframes
@@ -26,6 +24,7 @@ import {
   stopAllDevServers,
 } from "./services/dev-server.service";
 import { installNodeShim } from "./lib/node-shim";
+import { placeFramesAtClose } from "./lib/place-frames-at-close";
 import { installThemeIpc, windowBackground } from "./lib/theme";
 import { runMigrations } from "./db/migrate";
 import { isNewInstall, sendFeedback, shutdownPostHog, track } from "./lib/posthog";
@@ -234,21 +233,9 @@ app.whenReady().then(async () => {
     track(name, toAnalyticsProperties(properties));
   });
 
-  // The window's frames' places not saved yet, as it closes or reloads
-  // (renderer/lib/frame-layout-ops.ts). It waits for the answer, so there
-  // always is one, and soon.
-  ipcMain.on("frames:place", async (event, workspaceId: unknown, layouts: unknown) => {
-    try {
-      const places = placeFramesSchema.safeParse({ layouts });
-      if (event.sender !== mainWindow?.webContents || typeof workspaceId !== "string" || !places.success) return;
-      await Promise.race([
-        placeFrames(workspaceId, places.data.layouts),
-        new Promise((resolve) => setTimeout(resolve, 2000)),
-      ]);
-    } finally {
-      event.returnValue = null;
-    }
-  });
+  ipcMain.on("frames:place", (event, workspaceId: unknown, layouts: unknown) =>
+    placeFramesAtClose(event, mainWindow?.webContents, workspaceId, layouts),
+  );
 
   // The Feedback panel's message. Rejects when it didn't send.
   ipcMain.handle("feedback:send", async (event, message: unknown, email: unknown) => {

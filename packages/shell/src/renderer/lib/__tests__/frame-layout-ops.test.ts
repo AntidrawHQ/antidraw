@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { QueryClient } from "@tanstack/react-query";
 import fc from "fast-check";
 import { err, ok } from "neverthrow";
@@ -31,14 +34,15 @@ vi.mock("../api", () => ({
     return fails ? failed : ok(true);
   },
   getFrameLayouts: async (ws: string) => {
-    const { before, after } = answers.shift() ?? {};
+    const { before, after, fails } = answers.shift() ?? {};
     await wait(before);
     const read = [...main].filter(([key]) => key.startsWith(`${ws} `)).map(([, l]) => ({ ...l, workspaceId: ws }));
     await wait(after);
-    return ok(read);
+    return fails ? failed : ok(read);
   },
 }));
-const toasts = vi.hoisted(() => ({ shown: null as null | { action: { onClick: () => void } } }));
+type Toast = { action: { onClick: (event: { preventDefault: () => void }) => void } };
+const toasts = vi.hoisted(() => ({ shown: null as null | Toast }));
 vi.mock("sonner", () => ({
   toast: Object.assign((_text: string, options: typeof toasts.shown) => (toasts.shown = options), {
     dismiss: () => (toasts.shown = null),
@@ -46,7 +50,7 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/renderer/comments/pieces", () => ({ FLOAT: "", floatShadow: {} }));
 
-const { frameLayoutsQuery, placeFrames, savePlacesNow } = await import("../frame-layout-ops");
+const { frameLayoutsQuery, placeFrames, useSavePlacesOnClose } = await import("../frame-layout-ops");
 
 let queryClient: QueryClient;
 let workspace = 0;
@@ -74,6 +78,13 @@ const place = (...places: FrameLayout[]) => placeFrames(queryClient, ws, places)
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const read = () => queryClient.fetchQuery(frameLayoutsQuery(ws)).catch(() => {}); // Dropped by a move.
 const xs = (list: Iterable<FrameLayout>) => Object.fromEntries([...list].map((l) => [l.componentName, l.x]).sort());
+// As sonner has it: a click closes the toast, whatever's shown in it since,
+// unless it's told not to.
+const tryAgain = () => {
+  let closes = true;
+  toasts.shown?.action.onClick({ preventDefault: () => (closes = false) });
+  if (closes) setTimeout(() => (toasts.shown = null), 200);
+};
 const shown = () => xs(queryClient.getQueryData<FrameLayoutData[]>(frameLayoutsQuery(ws).queryKey) ?? []);
 const saved = () => xs(main.values());
 
@@ -112,7 +123,7 @@ it("saves a move made during a save after it, not beside it", async () => {
 
 it("says so when a save fails, leaves the frames be, and saves them on Try again or the next move", async () => {
   await read();
-  answers = [{ fails: "before" }, { fails: "before" }];
+  answers = [{ fails: "before" }, { fails: "before" }, { fails: "before" }];
   place(at("Card", 1), at("Menu", 1));
   await pass(500);
   expect(toasts.shown).not.toBeNull();
@@ -121,9 +132,13 @@ it("says so when a save fails, leaves the frames be, and saves them on Try again
   place(at("Card", 2));
   await pass(500);
   expect(saves[1]).toEqual([`${ws} Card 2`, `${ws} Menu 1`]);
-  expect(saved()).toEqual({});
 
-  toasts.shown!.action.onClick();
+  tryAgain();
+  await pass(1000);
+  expect(saved()).toEqual({});
+  expect(toasts.shown).not.toBeNull();
+
+  tryAgain();
   await pass(0);
   expect(saved()).toEqual({ Card: 2, Menu: 1 });
   expect(toasts.shown).toBeNull();
@@ -151,17 +166,23 @@ it("lets go of a deleted workspace's places", async () => {
 
 it("saves what's waiting, and what's on its way, as the window closes", async () => {
   const placeFramesNow = vi.fn();
-  vi.stubGlobal("window", { electronAPI: { placeFramesNow } });
+  vi.stubGlobal("electronAPI", { placeFramesNow });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const Window = () => (useSavePlacesOnClose(), null);
+  act(() => root.render(createElement(Window)));
+  const close = () => window.dispatchEvent(new Event("beforeunload"));
   answers = [{ before: 1000 }];
   place(at("Card", 1), at("Menu", 1));
   await pass(500);
   place(at("Card", 2));
-  savePlacesNow();
+  close();
   expect(placeFramesNow.mock.calls).toEqual([[ws, [at("Card", 2), at("Menu", 1)]]]);
   await pass(5000);
   placeFramesNow.mockClear();
-  savePlacesNow();
+  close();
   expect(placeFramesNow).not.toHaveBeenCalled();
+  act(() => root.unmount());
 });
 
 // However the moves, the reads and main's answers fall: what's on screen is
@@ -195,13 +216,13 @@ it("ends with what's on screen saved", async () => {
           place(...s.move.map((n) => at(n, x)));
         } else if ("pass" in s) await pass(s.pass);
         else if ("read" in s) void read();
-        else toasts.shown?.action.onClick();
+        else tryAgain();
         expect(shown()).toEqual(Object.fromEntries(Object.entries(moved).sort()));
       }
       // What's under way ends as planned; then main is well.
       await pass(60_000);
       answers = [];
-      toasts.shown?.action.onClick();
+      tryAgain();
       await pass(60_000);
       expect(shown()).toEqual(saved());
       expect(saved()).toEqual(Object.fromEntries(Object.entries(moved).sort()));

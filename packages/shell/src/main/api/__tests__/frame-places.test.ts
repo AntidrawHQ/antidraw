@@ -3,12 +3,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import type { WebContents } from "electron";
 import { ok } from "neverthrow";
 import { beforeAll, expect, test, vi } from "vitest";
 import { app } from "@/main/api";
 import { workspaces } from "@/main/api/models/workspace.model";
 import { getFrameLayouts } from "@/main/api/services/frame-layout.service";
 import { db } from "@/main/db";
+import { placeFramesAtClose } from "@/main/lib/place-frames-at-close";
 import { withAppKey } from "./with-app-key";
 
 const publishSite = vi.hoisted(() => vi.fn());
@@ -51,6 +53,32 @@ test("places the frames given, all of each, and leaves the rest and the other wo
 
 test("a workspace that's gone has no frames to place", async () => {
   expect((await place(crypto.randomUUID(), at("Card", 1))).status).toBe(404);
+});
+
+test("a window that's closing is answered once its frames are placed, and always, in 2 seconds", async () => {
+  const ws = await newWorkspace();
+  const mainWindow = {} as WebContents;
+  const close = async (sender: WebContents, ...args: unknown[]) => {
+    const event = { sender, returnValue: undefined as unknown };
+    await placeFramesAtClose(event, mainWindow, args[0], args[1]);
+    return event.returnValue;
+  };
+  expect(await close(mainWindow, ws, [at("Card", 1)])).toBeNull();
+  expect(await places(ws)).toEqual({ Card: row });
+
+  // Another window's, and what isn't places: answered, not placed.
+  expect(await close({} as WebContents, ws, [at("Card", 2)])).toBeNull();
+  expect(await close(mainWindow, ws, [{ componentName: "Card" }])).toBeNull();
+  expect(await close(mainWindow, undefined, [at("Card", 2)])).toBeNull();
+  expect(await places(ws)).toEqual({ Card: row });
+
+  vi.useFakeTimers();
+  const select = vi.spyOn(db, "select").mockReturnValue({ from: () => ({ where: () => new Promise(() => {}) }) } as never);
+  const answer = close(mainWindow, ws, [at("Card", 2)]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(await answer).toBeNull();
+  select.mockRestore();
+  vi.useRealTimers();
 });
 
 test("a publish leaves out the places kept for frames that are gone", async () => {

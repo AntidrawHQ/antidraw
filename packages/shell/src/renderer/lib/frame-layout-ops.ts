@@ -98,7 +98,14 @@ const sayNotSaved = () =>
     className: `${FLOAT} flex items-center gap-3 px-3 py-2 text-[13px] text-(--ad-text-2)`,
     classNames: { actionButton: "cursor-pointer font-medium text-(--ad-text-0)" },
     style: floatShadow,
-    action: { label: "Try again", onClick: () => [...unsaved.keys()].forEach((id) => void save(id)) },
+    action: {
+      label: "Try again",
+      onClick: (event) => {
+        // Not closed by the click, but by the save, once it's worked.
+        event.preventDefault();
+        for (const id of unsaved.keys()) void save(id);
+      },
+    },
   });
 
 export const placeFrames = (queryClient: QueryClient, workspaceId: string, places: FrameLayout[]) => {

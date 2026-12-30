@@ -240,6 +240,28 @@ it("copies the selected frame and pastes it beside it, as a new file, selected",
   `);
 });
 
+it("saves a pasted frame's place, though the canvas goes before it's there", async () => {
+  await renderEditing();
+  const write = api.createComponents.getMockImplementation()!;
+  let written = () => {};
+  api.createComponents.mockImplementationOnce(async (...args) => {
+    await new Promise<void>((resolve) => (written = resolve));
+    return write(...args);
+  });
+  await pick("Card");
+  await press("d", { ctrlKey: true });
+  await settle();
+  act(() => root!.unmount());
+  root = undefined;
+  written();
+  // This workspace's: an earlier test's save may still be on its way.
+  await vi.waitFor(() =>
+    expect(api.placeFrames.mock.calls.filter(([ws]) => ws === `ws-${workspace}`)).toEqual([
+      [`ws-${workspace}`, [{ componentName: "CardCopy", x: 50, y: 60, width: 300, height: 200 }]],
+    ]),
+  );
+});
+
 it("leaves the page's clipboard be with nothing selected, and text copied since", async () => {
   await renderEditing();
   await pick("Card");

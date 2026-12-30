@@ -16,7 +16,7 @@ import {
   getComponentSource,
   type FrameLayoutData,
 } from "@/renderer/lib/api";
-import { layoutData } from "@/renderer/lib/frame-layout-ops";
+import { layoutData, placeFrames } from "@/renderer/lib/frame-layout-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
 import { track } from "@/renderer/lib/analytics";
 import { centredOn, copyName, offsetBy, PASTE_OFFSET } from "./frames";
@@ -197,7 +197,8 @@ export const useFrameEdits = (workspaceId: string) => {
     // they're on the canvas.
     const create = async (frames: ClipFrame[]) => {
       const names = frames.map((f) => f.name);
-      const before = setPlaces(names, frames.map((f) => ({ ...f.layout, componentName: f.name })));
+      const places = frames.map((f) => ({ ...f.layout, componentName: f.name }));
+      const before = setPlaces(names, places);
       const result = await createComponents(
         workspaceId,
         frames.map(({ name, source }) => ({ name, source })),
@@ -208,6 +209,8 @@ export const useFrameEdits = (workspaceId: string) => {
         setPlaces(names, before);
         throw new Error(result.error.message);
       }
+      // Saved from here: the canvas may be gone before it shows them.
+      placeFrames(queryClient, workspaceId, places);
       await setListed((list) => {
         const listed = new Set(list.map((c) => c.name));
         return [...list, ...names.filter((name) => !listed.has(name)).map((name) => ({ name }))];
