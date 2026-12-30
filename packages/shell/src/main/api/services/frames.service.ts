@@ -16,9 +16,9 @@ import { getFrameLayouts, saveFrameLayouts, type FramePlace } from "./frame-layo
 export type Frame = { name: string; layout: FramePlace | null };
 export type NewFrame = NewComponent & { layout: Omit<FramePlace, "componentName"> };
 
-// A workspace's reads and changes, one after the other as they came: no read
-// finds a new frame's file without its place, and a move sent before a frame
-// was made can't land on it after.
+// A workspace's reads, new frames and moves, one after the other as they
+// came: no read finds a new frame's file without its place, and a move sent
+// before a frame was made can't land on it after.
 const turns = new Map<string, Promise<unknown>>();
 const inTurn = <T>(workspaceId: string, work: () => Promise<T>): Promise<T> => {
   const mine = (turns.get(workspaceId) ?? Promise.resolve()).then(work);
@@ -59,9 +59,10 @@ export const createFrames = (workspaceId: string, frames: NewFrame[]) =>
   });
 
 // To the trash (deleteComponents). Their places are kept: written again (as an
-// agent does to a file), or put back, a frame is where it was.
-export const deleteFrames = (...args: Parameters<typeof deleteComponents>) =>
-  inTurn(args[0], () => deleteComponents(...args));
+// agent does to a file), or put back, a frame is where it was. Not in turn: it
+// changes no place, and the OS trash can take longer than a closing window
+// waits for its moves to be saved.
+export const deleteFrames = deleteComponents;
 
 // Puts these frames where they're given, and leaves the others where they are.
 export const placeFrames = (workspaceId: string, places: FramePlace[]) =>

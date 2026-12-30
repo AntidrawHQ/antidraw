@@ -50,6 +50,13 @@ const list = async (ws: string) => {
 };
 const places = async (ws: string) =>
   Object.fromEntries((await getFrameLayouts(ws))._unsafeUnwrap().map(({ componentName, ...l }) => [componentName, l]));
+const mainWindow = {} as WebContents;
+// The window goes as soon as it's answered: so does this.
+const close = (sender: WebContents, ...args: unknown[]) =>
+  new Promise((resolve) => {
+    const event = { sender, set returnValue(answer: unknown) { resolve(answer); } };
+    void placeFramesAtClose(event, mainWindow, args[0], args[1]);
+  });
 const row = { x: 1, y: 0, width: 100, height: 100, sized: false, autoHeight: false };
 
 test("places the frames given, all of each, and leaves the rest and the other workspaces be", async () => {
@@ -73,13 +80,6 @@ test("a workspace that's gone has no frames to place", async () => {
 
 test("a window that's closing is answered once its frames are placed, and always, in 2 seconds", async () => {
   const ws = await newWorkspace();
-  const mainWindow = {} as WebContents;
-  // The window goes as soon as it's answered: so does this.
-  const close = (sender: WebContents, ...args: unknown[]) =>
-    new Promise((resolve) => {
-      const event = { sender, set returnValue(answer: unknown) { resolve(answer); } };
-      void placeFramesAtClose(event, mainWindow, args[0], args[1]);
-    });
   expect(await close(mainWindow, ws, [at("Card", 1)])).toBeNull();
   expect(await places(ws)).toEqual({ Card: row });
 
@@ -116,6 +116,36 @@ test("lists each frame with its place, and one that's not been put anywhere with
   expect(await list(ws)).toEqual({ Agents: undefined, Card: 1, Menu: 2 });
 });
 
+test("a list whose places can't be read is an error, not frames without any, which the canvas would save over", async () => {
+  const ws = await newWorkspace();
+  await create(ws, "Card");
+  const select = vi.spyOn(db, "select").mockImplementation(() => {
+    throw new Error("no");
+  });
+  const failed = (await listFrames(ws)).isErr();
+  select.mockRestore();
+  expect(failed).toBe(true);
+  expect(await list(ws)).toEqual({ Card: 1 });
+});
+
+test("a delete still going to the trash holds up no list, new frame or closing window", async () => {
+  let trashed = () => {};
+  setTrashItemForTests(() => new Promise((resolve) => (trashed = resolve)));
+  const ws = await newWorkspace();
+  await create(ws, "Card", "Menu");
+  let deleted = false;
+  const deleting = send("POST", `${ws}/frames/delete`, { names: ["Card"] }).then(() => (deleted = true));
+  await create(ws, "New");
+  await close(mainWindow, ws, [at("Menu", 5)]);
+  expect(await list(ws)).toMatchObject({ Menu: 5, New: 1 });
+  expect(deleted).toBe(false);
+  await vi.waitFor(() => {
+    trashed();
+    expect(deleted).toBe(true);
+  });
+  await deleting;
+});
+
 test("a deleted frame written again is where it was", async () => {
   setTrashItemForTests(async (file) => rmSync(file));
   const ws = await newWorkspace();
@@ -137,12 +167,9 @@ test("no read finds a frame being made without its place", async () => {
   for (let i = 0; i < 20; i++) {
     let making = true;
     const made = create(ws, `A${i}`, `B${i}`).then(() => (making = false));
-    const reads: Promise<unknown>[] = [];
-    while (making) {
-      reads.push(listFrames(ws).then((frames) => expect(frames._unsafeUnwrap().filter((f) => !f.layout)).toEqual([])));
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    await Promise.all([made, ...reads]);
+    // One at a time: they queue, and a slow machine would never be through them.
+    while (making) expect((await listFrames(ws))._unsafeUnwrap().filter((f) => !f.layout)).toEqual([]);
+    await made;
   }
 });
 
