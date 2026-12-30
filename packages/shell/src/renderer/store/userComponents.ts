@@ -26,6 +26,8 @@ export const useComponentSource = (componentName: string | null) => {
   return useQuery({
     queryKey: queryKeys.userComponents.source(workspaceId!, componentName!),
     placeholderData: keepPreviousData,
+    // A file that can't be read is read again when it changes (lib/app-events).
+    retry: false,
     queryFn:
       workspaceId && componentName
         ? async () => {

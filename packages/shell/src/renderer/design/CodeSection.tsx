@@ -72,7 +72,8 @@ export const CodeSection = () => {
         body="Select a frame on the canvas and choose Code in its toolbar to read its source here, and copy it or a prompt for your agent."
       />
     );
-  if (isError)
+  // Code that's been read stays up when a later read fails.
+  if (isError && !data)
     return (
       <Empty
         icon={FileWarning}

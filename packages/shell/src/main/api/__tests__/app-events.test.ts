@@ -4,7 +4,7 @@ import path from "node:path";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { app } from "@/main/api";
-import { listComponents, startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
+import { getComponentSource, listComponents, startComponentWatcher, stopComponentWatcher } from "@/main/api/services/component.service";
 import { announce, appEvents } from "@/main/lib/app-events";
 import type { AppEvent } from "@/shared/app-events";
 import { connectWindow } from "./window-connection";
@@ -96,6 +96,36 @@ test("a frame added while the stream is down shows when it's back", async () => 
   connection.up();
   await until(() => expect(frames()).toEqual(["Card", "Menu"]));
   expect(events).toEqual([{ type: "stream.ready" }, { type: "stream.ready" }]);
+});
+
+test("the source in the Code panel follows its file: edited, gone (its last code stays) and back", async () => {
+  add("Card");
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const panel = new QueryObserver(queryClient, {
+    queryKey: queryKeys.userComponents.source(workspaceId, "Card"),
+    queryFn: async () => (await getComponentSource(workspaceId, "Card"))._unsafeUnwrap().source,
+  });
+  const unsubscribe = panel.subscribe(() => {});
+  const events: AppEvent[] = [];
+  const stopWatching = watchAppEvents((event) => {
+    events.push(event);
+    onAppEvent(queryClient, event);
+  });
+  stop = () => {
+    stopWatching();
+    unsubscribe();
+  };
+  await until(() => expect(events).toEqual([{ type: "stream.ready" }]));
+  await startComponentWatcher(workspaceId);
+  await until(() => expect(events.at(-1)).toEqual({ type: "frames.changed", workspaceId }));
+  await until(() => expect(panel.getCurrentResult()).toMatchObject({ data: "// Card\n", isFetching: false }));
+
+  writeFileSync(path.join(dir, "Card.tsx"), "// Card, edited\n");
+  await until(() => expect(panel.getCurrentResult().data).toBe("// Card, edited\n"));
+  rmSync(path.join(dir, "Card.tsx"));
+  await until(() => expect(panel.getCurrentResult()).toMatchObject({ data: "// Card, edited\n", isError: true }));
+  add("Card");
+  await until(() => expect(panel.getCurrentResult()).toMatchObject({ data: "// Card\n", isError: false }));
 });
 
 // Both ways a window leaves: the request's signal, and the body cancelled,

@@ -37,10 +37,14 @@ export const onAppEvent = (queryClient: QueryClient, event: AppEvent) => {
     }
     case "frames.changed":
       reload(queryClient, { queryKey: queryKeys.userComponents.byWorkspace(event.workspaceId) });
+      // The one the Code panel shows may be what went, or came back.
+      reload(queryClient, { queryKey: queryKeys.userComponents.sources(event.workspaceId) });
       // A component gone takes its frame without a load or a resize.
       requestThumbnail(event.workspaceId);
       return;
     case "source.changed":
+      // The Code panel's. The frames show it themselves.
+      reload(queryClient, { queryKey: queryKeys.userComponents.sources(event.workspaceId) });
       requestThumbnail(event.workspaceId);
       return;
     case "comments.changed":
