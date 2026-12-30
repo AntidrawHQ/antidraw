@@ -81,8 +81,9 @@ const xs = (list: Iterable<FrameLayout>) => Object.fromEntries([...list].map((l)
 // As sonner has it: a click closes the toast, whatever's shown in it since,
 // unless it's told not to.
 const tryAgain = () => {
+  if (!toasts.shown) return;
   let closes = true;
-  toasts.shown?.action.onClick({ preventDefault: () => (closes = false) });
+  toasts.shown.action.onClick({ preventDefault: () => (closes = false) });
   if (closes) setTimeout(() => (toasts.shown = null), 200);
 };
 const shown = () => xs(queryClient.getQueryData<FrameLayoutData[]>(frameLayoutsQuery(ws).queryKey) ?? []);

@@ -262,6 +262,28 @@ it("saves a pasted frame's place, though the canvas goes before it's there", asy
   );
 });
 
+it("saves a pasted frame where it's been moved to, by the time its file's write is answered", async () => {
+  const canvas = await renderEditing();
+  const write = api.createComponents.getMockImplementation()!;
+  let answer = () => {};
+  api.createComponents.mockImplementationOnce(async (...args) => {
+    const result = await write(...args);
+    await new Promise<void>((resolve) => (answer = resolve));
+    return result;
+  });
+  await pick("Card");
+  await press("d", { ctrlKey: true });
+  await settle();
+  await canvas.sync();
+  await settle();
+  await pick("CardCopy");
+  await press("ArrowRight");
+  expect(positions()["CardCopy-1"]).toBe("translate(55px,60px)");
+  answer();
+  await settle();
+  expect(canvas.places().CardCopy).toBe("55,60");
+});
+
 it("leaves the page's clipboard be with nothing selected, and text copied since", async () => {
   await renderEditing();
   await pick("Card");
