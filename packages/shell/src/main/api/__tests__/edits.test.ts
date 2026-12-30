@@ -131,7 +131,12 @@ describe("edits", () => {
     markEditsApplied(ws, "chat-5", [card.id, title.id], "withdrawn")._unsafeUnwrap();
     // Edited again while queued: from 24, as the preview showed it.
     const later = edit(ws, TITLE, { gap: 8 }, { ...base, gap: 4 })!;
+    const news: AppEvent[] = [];
+    const listen = (event: AppEvent) => news.push(event);
+    appEvents.on("event", listen);
     restoreApplied("withdrawn");
+    appEvents.off("event", listen);
+    expect(news).toEqual([{ type: "edits.changed", workspaceId: ws }]);
     expect(list(ws).applied).toEqual([]);
     expect(list(ws).edits).toEqual([{ ...later, base }, card]);
   });

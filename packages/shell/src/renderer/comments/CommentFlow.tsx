@@ -138,6 +138,9 @@ export const CommentFlow = () => {
         const { commentId, send, chat } = request;
         void (async () => {
           const queryKey = queryKeys.comments.byWorkspace(workspaceId);
+          // The list as it is from here: its first load, if it's still going,
+          // may have read main before the comment, and a refetch would join it.
+          void queryClient.cancelQueries({ queryKey }, { silent: true });
           await queryClient.refetchQueries({ queryKey });
           const list = queryClient.getQueryData<CommentList>(queryKey);
           // On the comment's own chat, where it asked for that (Open chat).

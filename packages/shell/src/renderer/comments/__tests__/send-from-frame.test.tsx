@@ -93,6 +93,7 @@ it.each<{ name: string; loaded: boolean; news: AppEvent[] }>([
   { name: "no news", loaded: true, news: [] },
   { name: "news", loaded: true, news: [changed] },
   { name: "news twice", loaded: true, news: [changed, changed] },
+  { name: "no news, in the list's first load", loaded: false, news: [] },
   { name: "news, in the list's first load", loaded: false, news: [changed] },
   { name: "the stream opening, in the list's first load", loaded: false, news: [ready] },
   { name: "the stream opening, then news, in the list's first load", loaded: false, news: [ready, changed] },

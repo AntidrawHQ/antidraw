@@ -192,6 +192,27 @@ describe("comments", () => {
     expect((await list()).comments.some((c) => c.id === sent.id)).toBe(false);
   });
 
+  // The window that made the change shows it anyway: the others go by the news.
+  test("a comment edited, sent, removed or cleared is news", async () => {
+    const draft = await add("draft");
+    const sent = await add("sent");
+    const done = await add("done");
+    const newsOf = async (change: () => Promise<{ isOk: () => boolean }>) => {
+      const news = hearNews();
+      expect((await change()).isOk()).toBe(true);
+      return news.stop();
+    };
+    const once = [{ type: "comments.changed", workspaceId }];
+    const chat = (await createConversation(workspaceId))._unsafeUnwrap().id;
+
+    expect(await newsOf(() => editComment(workspaceId, draft.id, "reworded"))).toEqual(once);
+    expect(await newsOf(() => markCommentsSent(workspaceId, chat, [sent.id, done.id]))).toEqual(once);
+    expect(await newsOf(() => removeComment(workspaceId, draft.id))).toEqual(once);
+    expect(await newsOf(() => removeComment(workspaceId, sent.id))).toEqual(once);
+    (await completeComment(chat, done.id, "Done"))._unsafeUnwrap();
+    expect(await newsOf(() => clearCompleted(workspaceId))).toEqual(once);
+  });
+
   test("text spanning lines, and markup in it, reads back as written", async () => {
     const c = await add("first <b>line</b>\nsecond");
     const { prompt } = await send([c.id], "<element>\nelement: div\n</element>");

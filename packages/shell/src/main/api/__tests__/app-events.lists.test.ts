@@ -42,7 +42,7 @@ vi.mock("@/renderer/lib/api", async (original) => {
 });
 const { watchAppEvents } = await import("@/renderer/lib/api");
 const { onAppEvent } = await import("@/renderer/lib/app-events");
-const { editsSettled, saveEdit } = await import("@/renderer/lib/edit-ops");
+const { editsOnTheirWay, editsSettled, saveEdit } = await import("@/renderer/lib/edit-ops");
 const { queryKeys } = await import("@/renderer/lib/query-keys");
 
 beforeAll(() => migrate(db, { migrationsFolder: MIGRATIONS }));
@@ -149,6 +149,24 @@ test("an edit written into the code during the list's first load goes", async ()
   expect(shown()).toBeUndefined();
   markEditsWritten(ws, [{ id: edit.id, rev: editRev(edit) }])._unsafeUnwrap();
   await until(() => expect(gaps(shown())).toEqual({}));
+});
+
+test("news of one workspace's edits doesn't wait for another's write", async () => {
+  const [here, there] = [crypto.randomUUID(), crypto.randomUUID()];
+  const edit = putEdit(here, input("L0", 2))._unsafeUnwrap()!;
+  const { queryClient, shown } = openWindow(queryKeys.edits.byWorkspace(here), () => listEdits(here)._unsafeUnwrap());
+  await until(() => expect(gaps(shown())).toEqual({ L0: 2 }));
+  await until(() => expect(appEvents.listenerCount("event")).toBe(1));
+
+  // The other's write takes its time; the list here is read at once.
+  lateBy = 500;
+  saveEdit(queryClient, there, input("L0", 1));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  lateBy = 0;
+  markEditsWritten(here, [{ id: edit.id, rev: editRev(edit) }])._unsafeUnwrap();
+  await until(() => expect(gaps(shown())).toEqual({}));
+  expect(editsOnTheirWay(there)).toBe(true);
+  await editsSettled(there);
 });
 
 const loc = fc.constantFrom(...ELEMENTS);
