@@ -7,15 +7,13 @@ import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import type { ElementInfo } from "@/agent/protocol";
 
 // The Design panel's writes: each lands in the cache at once and goes to the
-// API after, one request at a time per element. However the user drags
-// (several elements, back and forth, back to where it started) and however
-// the API answers (late, out of order across elements, failing), the cache
-// always shows the latest of each element, an element never has two
-// requests out, its requests carry its values in the order they were made,
-// the last one sent is its latest, and "settled" means nothing is out.
-// A Reset empties the cache and goes to the API alone: after the requests
-// already out, before any made since, and nothing from before it is sent
-// after it.
+// API after, one request at a time. However the user drags (several
+// elements, back and forth, back to where it started) and however the API
+// answers (late, failing), the cache always shows the latest of each
+// element, its requests carry its values in the order they were made, the
+// last one sent is its latest, and "settled" means nothing is out.
+// A Reset empties the cache and goes to the API in its turn: before any made
+// since, and nothing from before it is sent after it.
 
 const RESET = "reset";
 type Request = { key: string; gap: number; answer: (okay: boolean) => void };
@@ -66,7 +64,7 @@ const step = fc.oneof(
   // A slider moved (0: back where it started).
   { weight: 6, arbitrary: fc.record({ kind: fc.constant("save" as const), key: fc.constantFrom(...ELEMENTS), gap: fc.nat(3) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant("reset" as const) }) },
-  // The API answers one element's request, or the Reset's.
+  // The API answers the request that's out, if it's this one.
   { weight: 4, arbitrary: fc.record({ kind: fc.constant("answer" as const), key: fc.constantFrom(...ELEMENTS, RESET), okay: fc.boolean() }) },
 );
 
@@ -76,7 +74,7 @@ const flush = async () => {
 };
 let run = 0;
 
-test("the cache shows the latest, one request per element at a time, in order, the last one the latest", async () => {
+test("the cache shows the latest, one request at a time, in order, the last one the latest", async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 25 }), async (steps) => {
       const ws = `ws-${run++}`;
@@ -98,9 +96,8 @@ test("the cache shows the latest, one request per element at a time, in order, t
       const out = (key: string) => requests.filter((r) => r.key === key && !answered.has(r));
       const check = () => {
         const list = queryClient.getQueryData<EditList>(queryKeys.edits.byWorkspace(ws));
-        if (out(RESET).length) expect(requests.filter((r) => !answered.has(r)), "a Reset is out alone").toHaveLength(1);
+        expect(requests.filter((r) => !answered.has(r)).length, "requests out").toBeLessThanOrEqual(1);
         for (const key of ELEMENTS) {
-          expect(out(key).length, `${key} in flight`).toBeLessThanOrEqual(1);
           const values = saved[key] ?? [];
           // Its requests: its values, in the order made (a later one may be
           // skipped over while one is out, never an earlier one sent again).
