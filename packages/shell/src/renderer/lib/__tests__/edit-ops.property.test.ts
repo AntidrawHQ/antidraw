@@ -84,7 +84,8 @@ test("the cache shows the latest, one request at a time, in order, the last one 
       // Since the last Reset: what was saved, and which requests were made.
       let saved: Record<string, number[]> = {};
       let since = 0;
-      let resets = 0;
+      // The requests already checked.
+      let checked = 0;
       // Waiting for the writes, now: done in a moment exactly when none is out.
       const settles = async () => {
         let done = false;
@@ -97,6 +98,10 @@ test("the cache shows the latest, one request at a time, in order, the last one 
       const check = () => {
         const list = queryClient.getQueryData<EditList>(queryKeys.edits.byWorkspace(ws));
         expect(requests.filter((r) => !answered.has(r)).length, "requests out").toBeLessThanOrEqual(1);
+        // One just sent has its element's latest value: one that was still
+        // waiting when a newer one came is never sent.
+        for (const { key, gap } of requests.slice(checked)) if (key !== RESET) expect(gap, `${key} sent`).toBe(saved[key]?.at(-1));
+        checked = requests.length;
         for (const key of ELEMENTS) {
           const values = saved[key] ?? [];
           // Its requests: its values, in the order made (a later one may be
@@ -124,7 +129,6 @@ test("the cache shows the latest, one request at a time, in order, the last one 
           resetEdits(queryClient, ws);
           saved = {};
           since = requests.length;
-          resets++;
         } else {
           const r = out(s.key)[0];
           if (!r) continue;
@@ -150,7 +154,6 @@ test("the cache shows the latest, one request at a time, in order, the last one 
         const sent = requests.filter((r) => r.key === key);
         expect(sent.at(-1)?.gap, `${key}'s last request is its latest`).toBe(values.at(-1));
       }
-      expect(requests.filter((r) => r.key === RESET), "every Reset is sent").toHaveLength(resets);
       // What the API is left with, having handled them in order.
       const main: Record<string, number> = {};
       for (const { key, gap } of requests) {

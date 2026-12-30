@@ -108,8 +108,7 @@ export const saveEdit = (queryClient: QueryClient, workspaceId: string, input: E
 // dropped; one already on its way is answered first.
 export const resetEdits = (queryClient: QueryClient, workspaceId: string) => {
   write(queryClient, workspaceId, (list) => ({ ...list, edits: [] }));
-  const resets = (waiting.get(workspaceId) ?? []).filter((w) => w.key === null);
-  void sendInTurn(queryClient, workspaceId, [...resets, { key: null, send: () => unwrap(removeEdits(workspaceId)) }]);
+  void sendInTurn(queryClient, workspaceId, [{ key: null, send: () => unwrap(removeEdits(workspaceId)) }]);
 };
 
 // The workspace's writes, one at a time, so they reach main in order.
