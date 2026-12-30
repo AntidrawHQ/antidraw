@@ -6,7 +6,6 @@ import { useWorkspaceStore } from "@/renderer/store/workspace";
 import { useComposerModel } from "@/renderer/hooks/use-composer-model";
 import { useConversationMessages } from "@/renderer/lib/claude-code-ops";
 import { queryKeys } from "@/renderer/lib/query-keys";
-import { useCommentsChanged } from "@/renderer/lib/comment-ops";
 import type { CommentList } from "@/renderer/lib/api";
 import { CommentBoxAt, FrameCommentTarget, useCloseOnClickAway } from "./pieces";
 import { CommentCard, PlacementContext, Pins, useBeside, type Placement } from "./placed";
@@ -83,7 +82,6 @@ export const CommentFlow = () => {
   const { setBox, setOpened } = useCommentStore.getState();
   const queryClient = useQueryClient();
 
-  useCommentsChanged(workspaceId);
   // Sends from here (the box's ⌘↵, a frame window's) go to the chat that's
   // open, with its model and effort, as its composer's would.
   const activeConversationId = useWorkspaceStore((s) => s.activeConversationId);
@@ -140,6 +138,9 @@ export const CommentFlow = () => {
         const { commentId, send, chat } = request;
         void (async () => {
           const queryKey = queryKeys.comments.byWorkspace(workspaceId);
+          // The list as it is from here: its first load, if it's still going,
+          // may have read main before the comment, and a refetch would join it.
+          void queryClient.cancelQueries({ queryKey }, { silent: true });
           await queryClient.refetchQueries({ queryKey });
           const list = queryClient.getQueryData<CommentList>(queryKey);
           // On the comment's own chat, where it asked for that (Open chat).

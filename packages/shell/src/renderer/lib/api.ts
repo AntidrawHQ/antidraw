@@ -1158,66 +1158,41 @@ export const commentsPrompt = (
     { method: "POST", body: params },
   );
 
-// Calls `onChange` whenever the workspace's comments may have changed, and
-// once on every (re)connect. Reconnects on its own, backing off, until the
-// returned stop is called. Nothing rides on the events, so a drop loses
-// nothing: the change on reconnect makes up for whatever went by.
-export const watchComments = (workspaceId: string, onChange: () => void) =>
-  keepStreamOpen(commentsUrl(workspaceId, "/events"), onChange);
-
 // Main's news for the whole window (shared/app-events), kept open until the
-// returned stop is called. `stream.ready` comes first on every (re)connect.
-export const watchAppEvents = (onEvent: (event: AppEvent) => void) =>
-  keepStreamOpen("antidraw://app/api/events", (data) => onEvent(JSON.parse(data) as AppEvent));
-
-// An event stream with nothing to resume, kept open as watchComments says.
-const keepStreamOpen = (url: string, onData: (data: string) => void) => {
-  let stopped = false;
-  let attempt: AbortController | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+// returned stop is called: it reconnects on its own, backing off. Nothing to
+// resume, so a drop loses nothing: `stream.ready` comes first on every
+// (re)connect, and has the window reload whatever went by.
+export const watchAppEvents = (onEvent: (event: AppEvent) => void) => {
+  const abort = new AbortController();
   let delay = 1000;
-
-  const connect = () => {
-    const abort = new AbortController();
-    attempt = abort;
-    let ended = false;
-    // One retry per attempt, from whichever ending gets there first. The
-    // abort cancels the body, which is what detaches the route's listeners
-    // (see /chat/:id/stream), before the next attempt attaches its own.
-    const retry = () => {
-      if (ended) return;
-      ended = true;
-      abort.abort();
-      if (stopped) return;
-      timer = setTimeout(connect, delay);
+  void fetchEventSource("antidraw://app/api/events", {
+    headers: appKeyHeader(),
+    signal: abort.signal,
+    openWhenHidden: true,
+    onopen: async (response) => {
+      if (!response.ok) throw new Error(response.statusText);
+    },
+    onmessage: ({ data }) => {
+      delay = 1000;
+      // Caught: the library would connect again with this stream still open.
+      try {
+        onEvent(JSON.parse(data) as AppEvent);
+      } catch (error) {
+        console.error("Failed to handle an app event:", error);
+      }
+    },
+    // Thrown, so an ordinary close reconnects like a failure does.
+    onclose: () => {
+      throw new Error("The event stream closed");
+    },
+    // What it returns is how long the library waits to reconnect.
+    onerror: () => {
+      const wait = delay;
       delay = Math.min(delay * 2, 30_000);
-    };
-    fetchEventSource(url, {
-      headers: appKeyHeader(),
-      signal: abort.signal,
-      openWhenHidden: true,
-      onopen: async (response) => {
-        if (!response.ok) throw new Error(response.statusText);
-      },
-      onmessage: ({ data }) => {
-        delay = 1000;
-        onData(data);
-      },
-      // Thrown, so the library doesn't retry on its own: retry() does.
-      onerror: (error) => {
-        retry();
-        throw error;
-      },
-      onclose: retry,
-    }).catch(() => {});
-  };
-
-  connect();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    attempt?.abort();
-  };
+      return wait;
+    },
+  });
+  return () => abort.abort();
 };
 
 // ============================================================================
@@ -1256,9 +1231,6 @@ export const editsPrompt = (workspaceId: string, params: { context: EditContext[
     method: "POST",
     body: params,
   });
-
-export const watchEdits = (workspaceId: string, onChange: () => void) =>
-  keepStreamOpen(editsUrl(workspaceId, "/events"), onChange);
 
 // ============================================================================
 // Cloud account API

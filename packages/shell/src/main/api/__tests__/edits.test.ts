@@ -4,7 +4,8 @@ import type { Style } from "@/shared/design";
 import { addPending, conversationEvents, openHandle, releaseHandle, resolvePending, setCliState } from "@/main/lib/conversation-store";
 import type { PromptStream } from "@/main/api/claude-code-ops";
 import { editController } from "@/main/api/controllers/edit.controller";
-import { editEvents } from "@/main/lib/edit-events";
+import { appEvents } from "@/main/lib/app-events";
+import type { AppEvent } from "@/shared/app-events";
 import {
   describePendingEdits,
   listEdits,
@@ -79,8 +80,8 @@ describe("edits", () => {
   test("a set is shown until its chat's turn ends, or it's let go", () => {
     const ws = crypto.randomUUID();
     const seen: string[] = [];
-    const on = (id: string) => id === ws && seen.push(id);
-    editEvents.on("changed", on);
+    const on = (event: AppEvent) => event.type === "edits.changed" && event.workspaceId === ws && seen.push(event.type);
+    appEvents.on("event", on);
     try {
       markEditsApplied(ws, "chat-2", [edit(ws, CARD, { radius: 24 })!.id], "m-2")._unsafeUnwrap();
       markEditsApplied(ws, "chat-3", [edit(ws, TITLE, { gap: 4 })!.id], "m-3")._unsafeUnwrap();
@@ -98,7 +99,7 @@ describe("edits", () => {
       conversationEvents.emit("error", "chat-4", { error: "CLI exited" });
       expect(list(ws).applied).toEqual([]);
     } finally {
-      editEvents.off("changed", on);
+      appEvents.off("event", on);
     }
   });
 
@@ -130,7 +131,12 @@ describe("edits", () => {
     markEditsApplied(ws, "chat-5", [card.id, title.id], "withdrawn")._unsafeUnwrap();
     // Edited again while queued: from 24, as the preview showed it.
     const later = edit(ws, TITLE, { gap: 8 }, { ...base, gap: 4 })!;
+    const news: AppEvent[] = [];
+    const listen = (event: AppEvent) => news.push(event);
+    appEvents.on("event", listen);
     restoreApplied("withdrawn");
+    appEvents.off("event", listen);
+    expect(news).toEqual([{ type: "edits.changed", workspaceId: ws }]);
     expect(list(ws).applied).toEqual([]);
     expect(list(ws).edits).toEqual([{ ...later, base }, card]);
   });

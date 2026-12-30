@@ -35,7 +35,6 @@ vi.mock("../api", () => ({
   }),
   removeEdits: vi.fn(),
   releaseApplied: vi.fn(),
-  watchEdits: vi.fn(() => () => {}),
 }));
 
 const { saveEdit } = await import("../edit-ops");

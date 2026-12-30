@@ -10,8 +10,8 @@ import {
 import { ok, err } from "neverthrow";
 import { db } from "@/main/db";
 import { comments, type Comment } from "@/main/api/models/comment.model";
-import { getCliState } from "@/main/lib/conversation-store";
-import { commentEvents } from "@/main/lib/comment-events";
+import { conversationEvents, getCliState } from "@/main/lib/conversation-store";
+import { announce } from "@/main/lib/app-events";
 import {
   commentRev,
   describeComments,
@@ -87,7 +87,7 @@ export const addComment = async (
       .insert(comments)
       .values({ workspaceId, ...input, text: input.text.trim() })
       .returning();
-    commentEvents.emit("changed", workspaceId);
+    announce({ type: "comments.changed", workspaceId });
     return ok(row!);
   } catch (_e) {
     return dbError("Failed to add comment");
@@ -109,7 +109,7 @@ export const editComment = async (workspaceId: string, id: number, text: string)
       )
       .returning();
     if (!row) return notFound("No such comment to edit");
-    commentEvents.emit("changed", workspaceId);
+    announce({ type: "comments.changed", workspaceId });
     return ok(row);
   } catch (_e) {
     return dbError("Failed to edit comment");
@@ -132,7 +132,7 @@ export const removeComment = async (workspaceId: string, id: number) => {
           .where(and(where, isNull(comments.clearedAt)))
           .returning();
     if (!cleared) return notFound("No such comment");
-    commentEvents.emit("changed", workspaceId);
+    announce({ type: "comments.changed", workspaceId });
     return ok(true);
   } catch (_e) {
     return dbError("Failed to remove comment");
@@ -161,7 +161,7 @@ export const clearCompleted = async (workspaceId: string) => {
         .update(comments)
         .set({ clearedAt: new Date() })
         .where(inArray(comments.id, ids));
-      commentEvents.emit("changed", workspaceId);
+      announce({ type: "comments.changed", workspaceId });
     }
     return ok(true);
   } catch (_e) {
@@ -230,7 +230,7 @@ export const markCommentsSent = async (
         .returning({ id: comments.id });
       if (rows.length !== new Set(ids).size) tx.rollback();
     });
-    commentEvents.emit("changed", workspaceId);
+    announce({ type: "comments.changed", workspaceId });
     return ok(true);
   } catch (e) {
     if (e instanceof TransactionRollbackError)
@@ -254,7 +254,7 @@ export const completeComment = async (
       .where(and(eq(comments.id, id), eq(comments.conversationId, conversationId)))
       .returning();
     if (!row) return notFound(`Comment ${id} isn't one of this chat's`);
-    commentEvents.emit("changed", row.workspaceId);
+    announce({ type: "comments.changed", workspaceId: row.workspaceId });
     return ok(row);
   } catch (_e) {
     return dbError("Failed to complete comment");
@@ -305,7 +305,7 @@ const closeOutside = async (
       .where(and(open, eq(comments.text, read.text)))
       .returning();
     if (!row) return reworded;
-    commentEvents.emit("changed", workspaceId);
+    announce({ type: "comments.changed", workspaceId });
     return ok(row);
   } catch (_e) {
     return dbError("Failed to close comment");
@@ -318,19 +318,20 @@ export const completeCommentOutside = (workspaceId: string, id: number, rev: str
 export const dismissCommentOutside = (workspaceId: string, id: number, rev: string, reason: string) =>
   closeOutside(workspaceId, id, rev, "dismissed", reason);
 
-// Whether a conversation is one of the workspace's comment chats: its phase
-// is part of the list, so its state changes are the list's news too.
-export const isCommentChat = async (workspaceId: string, conversationId: string) => {
+// A comment chat moving on is the list's news too: a set shows its chat's
+// phase. Failing included: a turn that fails says only `error`, and its chat
+// has ended.
+const announceChat = async (conversationId: string) => {
   try {
     const [row] = await db
-      .select({ id: comments.id })
+      .select({ workspaceId: comments.workspaceId })
       .from(comments)
-      .where(
-        and(eq(comments.workspaceId, workspaceId), eq(comments.conversationId, conversationId)),
-      )
+      .where(eq(comments.conversationId, conversationId))
       .limit(1);
-    return ok(!!row);
-  } catch (_e) {
-    return dbError("Failed to look up the chat's comments");
+    if (row) announce({ type: "comments.changed", workspaceId: row.workspaceId });
+  } catch (e) {
+    console.error("Failed to look up the chat's comments:", e);
   }
 };
+conversationEvents.on("state", (conversationId) => void announceChat(conversationId));
+conversationEvents.on("error", (conversationId) => void announceChat(conversationId));

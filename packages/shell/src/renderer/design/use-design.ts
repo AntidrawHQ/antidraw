@@ -5,7 +5,7 @@ import { changesOf, previewCss, previewText, type Change, type Style } from "@/s
 import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import { editsPrompt } from "@/renderer/lib/api";
 import { queryKeys } from "@/renderer/lib/query-keys";
-import { editsSettled, elementKey, keyOf, resetEdits, saveEdit, stopPreviewing, useEdits, useEditsChanged } from "@/renderer/lib/edit-ops";
+import { editsOnTheirWay, editsSettled, elementKey, keyOf, resetEdits, saveEdit, stopPreviewing, useEdits } from "@/renderer/lib/edit-ops";
 import { frameUrl, getElementContext, getStyle, previewStyles } from "@/renderer/inspector/bridge";
 import { useInspectorStore } from "@/renderer/inspector/store";
 import { describeContext, describeLastSeen, usableContext } from "@/renderer/inspector/tags";
@@ -126,7 +126,11 @@ export const useDesign = () => {
           target,
           title: taken.flatMap((e) => changesOf(e.base, e.now).map((c) => `${e.name} ${c.group.label}: ${c.from} → ${c.to}`)).join("\n"),
         })
-        .finally(() => void queryClient.invalidateQueries({ queryKey }));
+        // Edits made meanwhile may not be in main yet: the last one's end reads
+        // the list again.
+        .finally(() => {
+          if (!editsOnTheirWay(workspaceId)) void queryClient.invalidateQueries({ queryKey });
+        });
       track("design_edits_sent", {
         workspace_id: workspaceId,
         element_count: taken.length,
@@ -172,7 +176,6 @@ export const useNotShowing = (edits: EditedElement[]) => {
 // start from.
 export const DesignSync = () => {
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  useEditsChanged(workspaceId);
   const { data = EMPTY } = useEdits(workspaceId);
 
   const shown = useRef(new Set<string>());
