@@ -7,13 +7,15 @@ import type { EditedElement, EditList } from "@/shared/utils/canvas-edits";
 import type { ElementInfo } from "@/agent/protocol";
 
 // The Design panel's writes: each lands in the cache at once and goes to the
-// API after, one request at a time per element. However the user drags
-// (several elements, back and forth, back to where it started) and however
-// the API answers (late, out of order across elements, failing), the cache
-// always shows the latest of each element, an element never has two
-// requests out, its requests carry its values in the order they were made,
-// the last one sent is its latest, and "settled" means nothing is out.
+// API after, one request at a time. However the user drags (several
+// elements, back and forth, back to where it started) and however the API
+// answers (late, failing), the cache always shows the latest of each
+// element, its requests carry its values in the order they were made, the
+// last one sent is its latest, and "settled" means nothing is out.
+// A Reset empties the cache and goes to the API in its turn: before any made
+// since, and nothing from before it is sent after it.
 
+const RESET = "reset";
 type Request = { key: string; gap: number; answer: (okay: boolean) => void };
 let requests: Request[] = [];
 
@@ -33,12 +35,17 @@ vi.mock("../api", () => ({
         });
       }),
   ),
-  removeEdits: vi.fn(async () => ok({ ok: true })),
+  removeEdits: vi.fn(
+    () =>
+      new Promise((resolve) => {
+        requests.push({ key: RESET, gap: 0, answer: (okay) => resolve(okay ? ok({ ok: true }) : err({ message: "offline" })) });
+      }),
+  ),
   releaseApplied: vi.fn(async () => ok({ ok: true })),
   listEdits: vi.fn(),
 }));
 
-const { editsSettled, saveEdit } = await import("../edit-ops");
+const { editsSettled, resetEdits, saveEdit } = await import("../edit-ops");
 const { queryKeys } = await import("../query-keys");
 
 const base = { gap: 0 } as Style;
@@ -55,25 +62,30 @@ const input = (key: string, gap: number): Omit<EditedElement, "id"> => ({
 
 const step = fc.oneof(
   // A slider moved (0: back where it started).
-  { weight: 3, arbitrary: fc.record({ kind: fc.constant("save" as const), key: fc.constantFrom(...ELEMENTS), gap: fc.nat(3) }) },
-  // The API answers one element's request.
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant("answer" as const), key: fc.constantFrom(...ELEMENTS), okay: fc.boolean() }) },
+  { weight: 6, arbitrary: fc.record({ kind: fc.constant("save" as const), key: fc.constantFrom(...ELEMENTS), gap: fc.nat(3) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant("reset" as const) }) },
+  // The API answers the request that's out, if it's this one.
+  { weight: 4, arbitrary: fc.record({ kind: fc.constant("answer" as const), key: fc.constantFrom(...ELEMENTS, RESET), okay: fc.boolean() }) },
 );
 
 // The promise hops a write takes to land and start the next.
 const flush = async () => {
-  for (let i = 0; i < 12; i++) await Promise.resolve();
+  for (let i = 0; i < 30; i++) await Promise.resolve();
 };
 let run = 0;
 
-test("the cache shows the latest, one request per element at a time, in order, the last one the latest", async () => {
+test("the cache shows the latest, one request at a time, in order, the last one the latest", async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 25 }), async (steps) => {
       const ws = `ws-${run++}`;
       const queryClient = new QueryClient();
       requests = [];
       const answered = new Set<Request>();
-      const saved: Record<string, number[]> = {};
+      // Since the last Reset: what was saved, and which requests were made.
+      let saved: Record<string, number[]> = {};
+      let since = 0;
+      // The requests already checked.
+      let checked = 0;
       // Waiting for the writes, now: done in a moment exactly when none is out.
       const settles = async () => {
         let done = false;
@@ -85,12 +97,16 @@ test("the cache shows the latest, one request per element at a time, in order, t
       const out = (key: string) => requests.filter((r) => r.key === key && !answered.has(r));
       const check = () => {
         const list = queryClient.getQueryData<EditList>(queryKeys.edits.byWorkspace(ws));
+        expect(requests.filter((r) => !answered.has(r)).length, "requests out").toBeLessThanOrEqual(1);
+        // One just sent has its element's latest value: one that was still
+        // waiting when a newer one came is never sent.
+        for (const { key, gap } of requests.slice(checked)) if (key !== RESET) expect(gap, `${key} sent`).toBe(saved[key]?.at(-1));
+        checked = requests.length;
         for (const key of ELEMENTS) {
-          expect(out(key).length, `${key} in flight`).toBeLessThanOrEqual(1);
           const values = saved[key] ?? [];
           // Its requests: its values, in the order made (a later one may be
           // skipped over while one is out, never an earlier one sent again).
-          const sent = requests.filter((r) => r.key === key).map((r) => r.gap);
+          const sent = requests.slice(since).filter((r) => r.key === key).map((r) => r.gap);
           let at = -1;
           for (const g of sent) {
             const next = values.indexOf(g, at + 1);
@@ -109,6 +125,10 @@ test("the cache shows the latest, one request per element at a time, in order, t
         if (s.kind === "save") {
           saveEdit(queryClient, ws, input(s.key, s.gap));
           (saved[s.key] ??= []).push(s.gap);
+        } else if (s.kind === "reset") {
+          resetEdits(queryClient, ws);
+          saved = {};
+          since = requests.length;
         } else {
           const r = out(s.key)[0];
           if (!r) continue;
@@ -134,6 +154,13 @@ test("the cache shows the latest, one request per element at a time, in order, t
         const sent = requests.filter((r) => r.key === key);
         expect(sent.at(-1)?.gap, `${key}'s last request is its latest`).toBe(values.at(-1));
       }
+      // What the API is left with, having handled them in order.
+      const main: Record<string, number> = {};
+      for (const { key, gap } of requests) {
+        if (key === RESET) for (const k of ELEMENTS) delete main[k];
+        else main[key] = gap;
+      }
+      expect(main).toEqual(Object.fromEntries(Object.entries(saved).map(([key, values]) => [key, values.at(-1)])));
     }),
     { numRuns: 300 },
   );
@@ -158,4 +185,45 @@ test("generates the cases that matter", () => {
   expect(seen((steps) => steps.some((s) => s.kind === "answer" && !s.okay))).toBeGreaterThan(25);
   expect(seen((steps) => steps.some((s) => s.kind === "save" && s.gap === 0))).toBeGreaterThan(25);
   expect(seen((steps) => new Set(steps.filter((s) => s.kind === "save").map((s) => s.key)).size >= 2)).toBeGreaterThan(25);
+  // A Reset with a value waiting behind one that's out, and an edit made
+  // before that Reset is answered.
+  expect(
+    seen((steps) => {
+      const pending: Record<string, number> = {};
+      let reset = false;
+      for (const s of steps) {
+        if (s.kind === "save" && reset) return true;
+        if (s.kind === "save") pending[s.key] = (pending[s.key] ?? 0) + 1;
+        if (s.kind === "answer") pending[s.key] = 0;
+        if (s.kind === "reset" && Object.values(pending).some((n) => n >= 2)) reset = true;
+        if (s.kind === "answer" && s.key === RESET) reset = false;
+      }
+      return false;
+    }),
+  ).toBeGreaterThan(25);
+});
+
+test("an edit made right after a Reset has the number main gave it, not the undone one's", async () => {
+  const ws = `ws-${run++}`;
+  const queryClient = new QueryClient();
+  requests = [];
+  const { putEdit } = await import("../api");
+  const ids = () => queryClient.getQueryData<EditList>(queryKeys.edits.byWorkspace(ws))?.edits.map((e) => [e.now.gap, e.id]);
+  const numbered = (id: number) => {
+    let answer!: () => void;
+    vi.mocked(putEdit).mockImplementationOnce((_ws, edit) => new Promise((resolve) => (answer = () => resolve(ok({ ...edit, id })))));
+    return () => answer();
+  };
+  const first = numbered(7);
+  saveEdit(queryClient, ws, input("L0", 1));
+  resetEdits(queryClient, ws);
+  const second = numbered(8);
+  saveEdit(queryClient, ws, input("L0", 2));
+  first();
+  await flush();
+  requests[0]!.answer(true);
+  await flush();
+  second();
+  await flush();
+  expect(ids()).toEqual([[2, 8]]);
 });

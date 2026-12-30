@@ -9,8 +9,8 @@ import { queryKeys } from "./query-keys";
 // The Design panel's edits, kept by the app's API in memory (GET
 // /workspaces/:id/edits) and read from there by whatever shows them. Each
 // write lands in the cache at once, so a drag is as quick as the page, and
-// goes to the API after: one at a time per element, the latest value when
-// the last one's done.
+// goes to the API after: one at a time, in order, an element's latest value
+// taking the place of one still waiting.
 
 export type EditInput = Omit<EditedElement, "id">;
 
@@ -39,8 +39,10 @@ export const keyOf = (e: Pick<EditedElement, "componentName" | "element">) => el
 // is, the list is read again.
 const inFlight = new Map<string, number>();
 const settledWaiters = new Map<string, (() => void)[]>();
-// Per element, the value to write once the one on its way is done.
-const queued = new Map<string, { next: EditInput | null }>();
+// Per workspace, the writes waiting their turn, in order: an element's latest
+// value, or (no key) a Reset.
+type Write = { key: string | null; send: () => Promise<unknown> };
+const waiting = new Map<string, Write[]>();
 // Ids for edits the API hasn't numbered yet.
 let tempId = -1;
 
@@ -86,41 +88,41 @@ export const saveEdit = (queryClient: QueryClient, workspaceId: string, input: E
     return { ...list, edits: was ? list.edits.map((e) => (e === was ? edit : e)) : [...list.edits, edit] };
   });
 
-  const slot = `${workspaceId}\n${key}`;
-  const q = queued.get(slot);
-  if (q) return void (q.next = input);
-  const mine = { next: null as EditInput | null };
-  queued.set(slot, mine);
-  const send = async (value: EditInput) => {
-    begin(workspaceId);
-    try {
-      const saved = await unwrap(putEdit(workspaceId, value));
-      // The API's number for one that had none here.
-      if (saved)
-        update(queryClient, workspaceId, (list) => ({
-          ...list,
-          edits: list.edits.map((e) => (keyOf(e) === key && e.id < 0 ? { ...e, id: saved.id } : e)),
-        }));
-    } catch (e) {
-      console.error(e);
-    } finally {
-      const next = mine.next;
-      mine.next = null;
-      if (next) void send(next);
-      else queued.delete(slot);
-      end(queryClient, workspaceId);
-    }
+  const send = async () => {
+    const saved = await unwrap(putEdit(workspaceId, input));
+    // The API's number for it: a new one, if the edit it had was undone or
+    // written into the code meanwhile.
+    if (saved)
+      update(queryClient, workspaceId, (list) => ({
+        ...list,
+        edits: list.edits.map((e) => (keyOf(e) === key ? { ...e, id: saved.id } : e)),
+      }));
   };
-  void send(input);
+  const queue = waiting.get(workspaceId) ?? [];
+  const put = { key, send };
+  const waits = queue.some((w) => w.key === key);
+  void sendInTurn(queryClient, workspaceId, waits ? queue.map((w) => (w.key === key ? put : w)) : [...queue, put]);
 };
 
-// Every edit not yet applied, undone: Reset.
+// Every edit not yet applied, undone: Reset. The values still waiting are
+// dropped; one already on its way is answered first.
 export const resetEdits = (queryClient: QueryClient, workspaceId: string) => {
   write(queryClient, workspaceId, (list) => ({ ...list, edits: [] }));
+  void sendInTurn(queryClient, workspaceId, [{ key: null, send: () => unwrap(removeEdits(workspaceId)) }]);
+};
+
+// The workspace's writes, one at a time, so they reach main in order.
+const sendInTurn = async (queryClient: QueryClient, workspaceId: string, queue: Write[]) => {
+  const sending = waiting.has(workspaceId);
+  waiting.set(workspaceId, queue);
+  if (sending) return;
   begin(workspaceId);
-  void unwrap(removeEdits(workspaceId))
-    .catch(console.error)
-    .finally(() => end(queryClient, workspaceId));
+  for (let next; (next = waiting.get(workspaceId)![0]); ) {
+    waiting.set(workspaceId, waiting.get(workspaceId)!.slice(1));
+    await next.send().catch(console.error);
+  }
+  waiting.delete(workspaceId);
+  end(queryClient, workspaceId);
 };
 
 // A set being applied, no longer shown.
