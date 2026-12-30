@@ -308,6 +308,14 @@ it("Code: how to pick a component, then See Code's source in the panel, shown if
   expect(text()).toContain("Card.tsx");
   expect(text()).toContain("export const Card = () => <div />;");
   expect(button("Copy Prompt For Agents")).toBeTruthy();
+  // Its file deleted, say: the code stays up.
+  vi.mocked(fetch).mockRejectedValueOnce(new Error("gone"));
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.userComponents.source(WS, "Card") });
+    await settle();
+  });
+  expect(client.getQueryState(queryKeys.userComponents.source(WS, "Card"))?.status).toBe("error");
+  expect(text()).toContain("export const Card = () => <div />;");
   // Another workspace's components are its own: the section starts over.
   act(() => useWorkspaceStore.getState().setActiveWorkspaceId("8a3c2f00-0000-4000-8000-000000000002"));
   expect(text()).toContain("Pick a component");

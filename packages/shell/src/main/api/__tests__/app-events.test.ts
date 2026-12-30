@@ -98,7 +98,7 @@ test("a frame added while the stream is down shows when it's back", async () => 
   expect(events).toEqual([{ type: "stream.ready" }, { type: "stream.ready" }]);
 });
 
-test("the source in the Code panel follows its file: edited, gone and back", async () => {
+test("the source in the Code panel follows its file: edited, gone (its last code stays) and back", async () => {
   add("Card");
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   const panel = new QueryObserver(queryClient, {
@@ -123,7 +123,7 @@ test("the source in the Code panel follows its file: edited, gone and back", asy
   writeFileSync(path.join(dir, "Card.tsx"), "// Card, edited\n");
   await until(() => expect(panel.getCurrentResult().data).toBe("// Card, edited\n"));
   rmSync(path.join(dir, "Card.tsx"));
-  await until(() => expect(panel.getCurrentResult().isError).toBe(true));
+  await until(() => expect(panel.getCurrentResult()).toMatchObject({ data: "// Card, edited\n", isError: true }));
   add("Card");
   await until(() => expect(panel.getCurrentResult()).toMatchObject({ data: "// Card\n", isError: false }));
 });
