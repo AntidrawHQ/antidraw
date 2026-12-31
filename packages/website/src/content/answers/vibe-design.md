@@ -67,6 +67,36 @@ The winner is rarely one of the first versions. Take the header from one and the
 
 Repeat until you stop finding things to change.
 
+## A real example: designing our own onboarding
+
+We needed a new step in Antidraw's onboarding, one that explains the two ways to use the canvas. Here's how it went, in about half an hour, with the prompts as we typed them.
+
+**1. Put the context on the canvas.** We pasted in the notes from the engineering work, so the agent knew what the feature does.
+
+**2. Bring in what already exists.** The new step had to fit with the screens around it.
+
+> alright, can you bring all our onboarding components 1-1 to the canvas
+
+**3. Describe the problem, not the layout.**
+
+> we should convey to the user that there are two ways to use the canvas. one is with the built in claude code chat, and the second is via an MCP server that they can use in any of their agents.
+
+**4. React to what comes back.** We pinned comments on the parts that weren't right. Some were about the design, some about the words.
+
+> drop this, dont need this.
+
+> we dont know if the user has claude code installed yet. we should not say nothing to setup.
+
+**5. Pick a baseline, then explore again.** Once one version worked, it became the starting point for the next round.
+
+> alright, now that's our baseline, make different variations of the component.
+
+**6. Keep going on the details.** Each round had a smaller, sharper problem to solve.
+
+> i cant figure out the agent from icons alone, we need better design here.
+
+None of these prompts is clever. Most are one plain sentence about what's wrong, and that's the skill: look closely, then say what you see.
+
 ## Why AI designs look generic
 
 Because people stop at the first result. **Never settle for a one-shot design.** If you can get it in one shot, so can everyone else.
