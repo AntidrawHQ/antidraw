@@ -7,7 +7,7 @@ updated: 2026-12-31
 summary: "Vibe design is designing by describing what you want to an AI agent and reacting to what it makes. It works best for exploring: research how others solved the problem, ask for many versions, then combine the best parts into one."
 faq:
   - q: "What is the difference between vibe design and vibe coding?"
-    a: "Vibe coding ends in code you keep, so sooner or later you have to care about the code. Vibe design ends in a decision about how something should look and work, so you can explore freely and throw most of it away."
+    a: "With vibe coding you usually work on one version, the finished product, in one browser window. With vibe design you explore many versions on a canvas and arrive at the final one. If the canvas runs real code, you have the code at that point too."
   - q: "Do I need to be a designer?"
     a: "No. You need to know the problem you're solving and be able to say what you like and what you don't. The agent makes the versions."
   - q: "How many versions should I ask for?"
@@ -24,14 +24,18 @@ That makes it very good for exploration. A version costs you a sentence, so you 
 
 ## Vibe design vs vibe coding
 
-They feel similar, because in both you describe what you want and AI builds it. The difference is what you keep.
+In both, you describe what you want and AI builds it. The difference is how much you explore before you settle on something.
+
+When you vibe code, you usually have one browser window open with one version in it: the finished product. Every prompt changes that one version, so you're polishing the first idea you had.
+
+When you vibe design, you work on a canvas. You explore many ideas next to each other, combine them, and arrive at the final one. If the canvas runs real code, you already have the code when you get there.
 
 | | Vibe coding | Vibe design |
 |---|---|---|
-| You're trying to | Build something that runs | Decide what to build |
-| You keep | The code | The decision |
-| You judge it by | Whether it works | How it looks, feels and flows |
-| A good session gives you | One working result | Many versions, and one clear winner |
+| Where you work | One browser window | A canvas |
+| What you see | The current version | Every version, side by side |
+| Each prompt | Changes the one version you have | Can start a new direction |
+| You end up with | The code | The design you chose, and its code |
 
 ## How to vibe design, step by step
 
@@ -130,4 +134,5 @@ Each version is its own frame, and each frame is a small running React app. Your
 - **Explore:** ask for ten versions and get ten live frames on one canvas.
 - **React:** press **C** and pin a comment on the exact part you want changed.
 - **Share:** publish the canvas and send one link, so others can try every version in their browser.
+- **Build:** the version you choose is already React code, ready for your agent to bring into your product.
 - **Teach:** Antidraw runs your own Claude Code, so your skills and MCP servers work here too.
