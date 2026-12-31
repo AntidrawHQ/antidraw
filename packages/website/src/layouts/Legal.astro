@@ -172,6 +172,13 @@ const url = new URL(Astro.url.pathname, Astro.site).href
   main :global(blockquote p) {
     margin: 0;
   }
+  main :global(video) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 24px;
+    border-radius: 10px;
+  }
   /* Scrolls in its own box where the screen is narrow. */
   main :global(table) {
     display: block;
