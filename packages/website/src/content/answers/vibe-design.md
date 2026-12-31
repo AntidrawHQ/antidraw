@@ -71,6 +71,8 @@ Repeat until you stop finding things to change.
 
 We needed a new step in Antidraw's onboarding, one that explains the two ways to use the canvas. Here's how it went, in about half an hour, with the prompts as we typed them.
 
+<video controls playsinline preload="none" width="1920" height="1080" poster="/vibe-design-onboarding.jpg" src="https://media.antidraw.com/vibe-design-onboarding-v1.mp4" aria-label="Designing a new onboarding step in Antidraw, from notes on the canvas to several versions, in 33 seconds"></video>
+
 **1. Put the context on the canvas.** We pasted in the notes from the engineering work, so the agent knew what the feature does.
 
 **2. Bring in what already exists.** The new step had to fit with the screens around it.
