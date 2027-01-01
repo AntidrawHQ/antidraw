@@ -209,7 +209,7 @@ export const createFrames = async (queryClient: QueryClient, workspaceId: string
   await setFrames(queryClient, workspaceId, (list) => {
     // There already, if main's news of them came first.
     const listed = new Set(list.map((f) => f.name));
-    const added = frames.filter((f) => !listed.has(f.name)).map(({ name }): Frame => ({ name, layout: null }));
+    const added = result.value.filter((f) => !listed.has(f.name));
     return putPlaces([...list, ...added], new Map([...made, ...placesByName(unsavedPlaces(workspaceId))]));
   });
   return result;

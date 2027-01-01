@@ -62,7 +62,7 @@ beforeEach(() => {
     files.has(name) ? ok({ name, source: files.get(name)! }) : err({ status: 404, code: "NOT_FOUND", message: "gone" }),
   );
   api.listFrames.mockImplementation(async () =>
-    ok([...files.keys()].map((name) => ({ name, layout: places.get(name) ?? null }))),
+    ok([...files.keys()].map((name) => ({ name, page: "p1", layout: places.get(name) ?? null }))),
   );
   api.placeFrames.mockImplementation(async (_ws: string, layouts: FrameLayout[]) => {
     for (const layout of layouts) places.set(layout.componentName, layout);
@@ -75,7 +75,7 @@ beforeEach(() => {
       files.set(name, source);
       places.set(name, { ...layout, componentName: name });
     }
-    return ok(frames.map((f) => f.name));
+    return ok(frames.map(({ name, layout }) => ({ name, page: "p1", layout: { ...layout, componentName: name } })));
   });
   api.deleteFrames.mockImplementation(async (_ws: string, names: string[]) => {
     const deleted = names.map((name) => ({ name, source: files.get(name)! }));

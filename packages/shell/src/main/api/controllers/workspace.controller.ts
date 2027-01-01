@@ -22,6 +22,7 @@ import { track } from "@/main/lib/posthog";
 import { listConversations } from "../services/chat.service";
 import { listComponents, getComponentSource } from "../services/component.service";
 import { createFrames, deleteFrames, listFrames, placeFrames } from "../services/frames.service";
+import { createPage, deletePage, listPages, moveFramesToPage, movePage, renamePage } from "../services/pages.service";
 
 export const workspaceController = new Hono();
 
@@ -341,6 +342,7 @@ workspaceController.get(
 
 const createFramesSchema = z.object({
   frames: z.array(z.object({ name: frameName, source: z.string(), layout: layoutSchema })).min(1),
+  page: z.uuid().optional(),
 });
 
 workspaceController.post(
@@ -349,8 +351,8 @@ workspaceController.post(
   zValidator("json", createFramesSchema),
   async (ctx) => {
     const { workspaceId } = ctx.req.valid("param");
-    const { frames } = ctx.req.valid("json");
-    const result = await createFrames(workspaceId, frames);
+    const { frames, page } = ctx.req.valid("json");
+    const result = await createFrames(workspaceId, frames, page);
 
     if (result.isErr()) {
       const { status, code, message } = result.error;
@@ -398,6 +400,117 @@ workspaceController.patch(
     const { workspaceId } = ctx.req.valid("param");
     const { layouts } = ctx.req.valid("json");
     const result = await placeFrames(workspaceId, layouts);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ ok: true });
+  },
+);
+
+// Page endpoints
+
+const pageName = z.string().trim().min(1).max(100);
+const pageParamSchema = workspaceIdParamSchema.extend({ pageId: z.uuid() });
+
+workspaceController.get(
+  "/:workspaceId/pages",
+  zValidator("param", workspaceIdParamSchema),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const result = await listPages(workspaceId);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json(result.value);
+  },
+);
+
+workspaceController.post(
+  "/:workspaceId/pages",
+  zValidator("param", workspaceIdParamSchema),
+  zValidator("json", z.object({ name: pageName.optional() })),
+  async (ctx) => {
+    const { workspaceId } = ctx.req.valid("param");
+    const { name } = ctx.req.valid("json");
+    const result = await createPage(workspaceId, name);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json(result.value);
+  },
+);
+
+workspaceController.patch(
+  "/:workspaceId/pages/:pageId",
+  zValidator("param", pageParamSchema),
+  zValidator("json", z.object({ name: pageName })),
+  async (ctx) => {
+    const { workspaceId, pageId } = ctx.req.valid("param");
+    const { name } = ctx.req.valid("json");
+    const result = await renamePage(workspaceId, pageId, name);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ ok: true });
+  },
+);
+
+// In the list: to just before another page, or to the end (null).
+workspaceController.post(
+  "/:workspaceId/pages/:pageId/move",
+  zValidator("param", pageParamSchema),
+  zValidator("json", z.object({ before: z.uuid().nullable() })),
+  async (ctx) => {
+    const { workspaceId, pageId } = ctx.req.valid("param");
+    const { before } = ctx.req.valid("json");
+    const result = await movePage(workspaceId, pageId, before);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ ok: true });
+  },
+);
+
+workspaceController.delete(
+  "/:workspaceId/pages/:pageId",
+  zValidator("param", pageParamSchema),
+  async (ctx) => {
+    const { workspaceId, pageId } = ctx.req.valid("param");
+    const result = await deletePage(workspaceId, pageId);
+
+    if (result.isErr()) {
+      const { status, code, message } = result.error;
+      return ctx.json({ error: { code, message } }, status);
+    }
+
+    return ctx.json({ ok: true });
+  },
+);
+
+// Frames from other pages, to this one.
+workspaceController.post(
+  "/:workspaceId/pages/:pageId/frames",
+  zValidator("param", pageParamSchema),
+  zValidator("json", z.object({ names: z.array(frameName).min(1) })),
+  async (ctx) => {
+    const { workspaceId, pageId } = ctx.req.valid("param");
+    const { names } = ctx.req.valid("json");
+    const result = await moveFramesToPage(workspaceId, pageId, names);
 
     if (result.isErr()) {
       const { status, code, message } = result.error;

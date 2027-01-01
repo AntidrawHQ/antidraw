@@ -24,6 +24,7 @@ export type {
   DeletedComponent,
 } from "./services/component.service";
 export type { Frame, NewFrame } from "./services/frames.service";
+export type { Page } from "./services/pages.service";
 import { zValidator } from "@hono/zod-validator";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
