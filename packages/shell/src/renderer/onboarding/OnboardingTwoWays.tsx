@@ -41,7 +41,7 @@ const OpenWorkspace = ({ onOpenWorkspace }: { onOpenWorkspace: () => void }) => 
 
 export const OnboardingTwoWays = ({ onOpenWorkspace }: { onOpenWorkspace: () => void }) => (
   // The page scrolls under the titlebar: an open row is taller than the window.
-  // font-[450]: a touch heavier than the app's 400, so small grey text on the
+  // font-[450]: a touch heavier than the app's 430, so small grey text on the
   // dark background reads without effort.
   <div
     className="h-full w-full overflow-y-auto font-[450] [color-scheme:dark] light:[color-scheme:light]"

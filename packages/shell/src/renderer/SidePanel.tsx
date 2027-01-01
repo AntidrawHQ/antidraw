@@ -169,7 +169,7 @@ export const ConversationList = ({ onClose }: ConversationListProps) => {
             className="group w-full flex flex-col items-start gap-0.5 py-2 px-2.5 border-none rounded-md text-left mb-0.5"
           >
             <div className="w-full flex items-center justify-between gap-2">
-              <span className="flex-1 text-[13px] font-medium overflow-hidden text-ellipsis whitespace-nowrap text-(--ad-text-2) group-data-[selected=true]:text-(--ad-text-1)">
+              <span className="flex-1 text-[13px] overflow-hidden text-ellipsis whitespace-nowrap text-(--ad-text-2) group-data-[selected=true]:text-(--ad-text-1)">
                 {title(conv)}
               </span>
               <span className="text-[11px] tabular-nums text-(--ad-text-4) shrink-0">
@@ -224,7 +224,7 @@ const ConversationView = ({ onShowList }: ConversationViewProps) => {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Breadcrumb Header: Chats / <title> */}
       <div className="p-2 border-b border-(--ad-divider) flex items-center gap-1">
-        <nav className="flex-1 flex items-center gap-1 min-w-0 text-[13px] font-medium">
+        <nav className="flex-1 flex items-center gap-1 min-w-0 text-[13px]">
           <button
             onClick={onShowList}
             className="flex items-center gap-1 h-6 pl-1.5 pr-2 rounded-md hover:bg-(--ad-w-06) text-(--ad-text-4) hover:text-(--ad-text-0) cursor-pointer shrink-0"
@@ -236,7 +236,7 @@ const ConversationView = ({ onShowList }: ConversationViewProps) => {
           <span className="text-(--ad-text-4) shrink-0">/</span>
           {/* pl-2 mirrors the button's pr-2 so the slash sits centered */}
           <span
-            className="pl-2 text-(--ad-text-2) overflow-hidden text-ellipsis whitespace-nowrap"
+            className="pl-2 font-medium text-(--ad-text-2) overflow-hidden text-ellipsis whitespace-nowrap"
             title={activeConversation?.title ?? undefined}
           >
             {activeConversation?.title ?? "Untitled Conversation"}

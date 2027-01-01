@@ -29,7 +29,7 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #1a1c1f; /* --ad-text-0: the chat's answers are set in it */
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -65,7 +65,7 @@
 
 .dark {
   --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
+  --foreground: #f5f5f5; /* --ad-text-0 */
   --card: oklch(0.145 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.145 0 0);
@@ -99,6 +99,9 @@
 }
 
 @theme inline {
+  /* Regular text, in both themes: a touch over 400, which reads thin in Geist
+     with the grayscale smoothing below. */
+  --font-weight-normal: 430;
   --font-sans: "Geist Sans", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   --color-background: var(--background);
@@ -199,7 +202,7 @@
     animation: tool-shimmer 1.8s linear infinite;
   }
   [data-theme="light"] [data-streaming] .tool-shimmer {
-    background-image: linear-gradient(90deg, #5c5c5c 0%, #5c5c5c 40%, #c4c4c4 50%, #5c5c5c 60%, #5c5c5c 100%);
+    background-image: linear-gradient(90deg, #6a6b6d 0%, #6a6b6d 40%, #c4c4c4 50%, #6a6b6d 60%, #6a6b6d 100%);
   }
   @media (prefers-reduced-motion: reduce) {
     [data-streaming] .tool-shimmer {
@@ -210,7 +213,7 @@
     /* background again: the light gradient above outranks the reset. */
     [data-theme="light"] [data-streaming] .tool-shimmer {
       background: none;
-      color: #5c5c5c;
+      color: #6a6b6d;
     }
   }
 }
@@ -220,7 +223,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans font-normal antialiased;
   }
 }
 
@@ -334,10 +337,10 @@ pre.shiki {
   scrollbar-color: var(--ad-scroll) transparent;
 }
 [data-theme="light"] .dk-shimmer {
-  background-image: linear-gradient(90deg, #5c5c5c 0%, #5c5c5c 40%, #c4c4c4 50%, #5c5c5c 60%, #5c5c5c 100%);
+  background-image: linear-gradient(90deg, #6a6b6d 0%, #6a6b6d 40%, #c4c4c4 50%, #6a6b6d 60%, #6a6b6d 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .dk-shimmer { animation: none; background: none; color: #a3a3a3; }
   /* background again: the light gradient above outranks the reset. */
-  [data-theme="light"] .dk-shimmer { background: none; color: #5c5c5c; }
+  [data-theme="light"] .dk-shimmer { background: none; color: #6a6b6d; }
 }

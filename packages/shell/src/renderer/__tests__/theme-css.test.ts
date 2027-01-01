@@ -20,3 +20,9 @@ it("clears each light shimmer's gradient under reduced motion, where its text is
     expect(rule, selector).toMatch(/background:\s*none/);
   }
 });
+
+it("sets type's weight and smoothing once, for both themes", () => {
+  expect(css("index.css")).toMatch(/--font-weight-normal:\s*430;/);
+  expect(css("index.css")).toMatch(/body\s*{\s*@apply [^;]*\bfont-normal antialiased;/);
+  expect(css("theme.css")).not.toMatch(/font-smoothing|font-weight/);
+});

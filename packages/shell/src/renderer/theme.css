@@ -1,12 +1,15 @@
 /* The app's colours, as tokens, in two themes (lib/theme.ts picks one and
    sets data-theme on <html>).
 
-   Dark is the app as it shipped: every dark value here is the literal it
-   replaces, so dark looks as it did. Antidraw Light follows Figma's light UI
+   Dark is the app as it shipped, but for its type, which is a step calmer.
+   Antidraw Light follows Figma's light UI
    (UI3): white panels on a #FAFAFA canvas, #E6E6E6 hairlines, borderless
    #F5F5F5 fields, near-black type in three greys, and one blue, the app
    icon's ocean #236CB6, for selection, the active tool, Publish, Apply to code
    and Send comments.
+
+   Type is set the same way in both themes, in index.css: weight 430, medium
+   for titles and buttons, grayscale smoothing. Only its colours are here.
 
    Use them as Tailwind arbitrary values: bg-(--ad-chrome), text-(--ad-ink-55).
    A colour used once, with no token, keeps its literal and takes its light
@@ -90,18 +93,18 @@ iframe {
   /* Text, solid */
   --ad-text-0: #f5f5f5; /* neutral-100 */
   --ad-text-1: #fafafa; /* neutral-50 */
-  --ad-text-2: #e5e5e5; /* neutral-200 */
+  --ad-text-2: #dfdfdf;
   --ad-text-3: #d4d4d4; /* neutral-300 */
   --ad-text-4: #a3a3a3; /* neutral-400 */
   --ad-text-5: #737373; /* neutral-500 */
   --ad-text-6: #525252; /* neutral-600 */
   --ad-text-strong: #e0e0e0;
-  --ad-text-hover: #e9e9e9;
+  --ad-text-hover: #dfdfdf;
   --ad-text-muted: #9b9b9b;
   --ad-text-dim: #9a9a9a;
-  --ad-tab-text: #b2b2b2;
-  --ad-tab-text-on: #ebebeb;
-  --ad-placeholder: #d4d4d4;
+  --ad-tab-text: #9f9f9f;
+  --ad-tab-text-on: #dfdfdf;
+  --ad-placeholder: #b0b0b0;
 
   /* Actions */
   --ad-primary: #fafafa; /* the one solid button: white on dark */
@@ -190,7 +193,7 @@ iframe {
 
   /* Ink: black, tuned so text keeps 4.5:1 on white and #F5F5F5 down to 55,
      and icons 3:1 down to 40. */
-  --ad-ink: #1e1e1e;
+  --ad-ink: #1a1c1f;
   --ad-ink-95: rgba(0, 0, 0, 0.88);
   --ad-ink-90: rgba(0, 0, 0, 0.86);
   --ad-ink-85: rgba(0, 0, 0, 0.84);
@@ -209,19 +212,19 @@ iframe {
   --ad-ink-20: rgba(0, 0, 0, 0.22);
 
   /* Text, solid */
-  --ad-text-0: #1e1e1e;
-  --ad-text-1: #1e1e1e;
-  --ad-text-2: #1e1e1e;
+  --ad-text-0: #1a1c1f;
+  --ad-text-1: #1a1c1f;
+  --ad-text-2: #1a1c1f;
   --ad-text-3: #3d3d3d;
-  --ad-text-4: #5c5c5c; /* 6.7:1 on white, 6.1:1 on #F5F5F5 */
+  --ad-text-4: #6a6b6d; /* 5.3:1 on white, 4.9:1 on #F5F5F5 */
   --ad-text-5: #707070; /* 4.9:1 on white, 4.5:1 on #F5F5F5 */
   --ad-text-6: #8a8a8a; /* decoration only */
-  --ad-text-strong: #1e1e1e;
-  --ad-text-hover: #1e1e1e;
-  --ad-text-muted: #5c5c5c;
-  --ad-text-dim: #5c5c5c;
-  --ad-tab-text: #5c5c5c;
-  --ad-tab-text-on: #1e1e1e;
+  --ad-text-strong: #1a1c1f;
+  --ad-text-hover: #1a1c1f;
+  --ad-text-muted: #6a6b6d;
+  --ad-text-dim: #6a6b6d;
+  --ad-tab-text: #6a6b6d;
+  --ad-tab-text-on: #1a1c1f;
   --ad-placeholder: #707070;
 
   /* Actions */
@@ -260,19 +263,4 @@ iframe {
     0 1px 3px rgba(0, 0, 0, 0.1);
   --ad-popover-shadow: 0 0 0.5px rgba(0, 0, 0, 0.15), 0 2px 5px rgba(0, 0, 0, 0.12),
     0 10px 24px rgba(0, 0, 0, 0.12);
-}
-
-/* Dark type on white reads thinner than light type on dark. macOS's own
-   smoothing (not grayscale "antialiased") keeps its stems full, and body
-   text sits at 450 rather than 400, as Figma's light UI does. */
-[data-theme="light"],
-[data-theme="light"] * {
-  -webkit-font-smoothing: auto !important;
-  -moz-osx-font-smoothing: auto !important;
-}
-[data-theme="light"] body {
-  font-weight: 450;
-}
-[data-theme="light"] .font-normal {
-  font-weight: 450;
 }

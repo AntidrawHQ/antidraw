@@ -360,7 +360,7 @@ const ToolBody = ({ toolPart }: { toolPart: ToolPart }) => {
   return (
     <div className="whitespace-pre-wrap break-all border-t border-(--ad-hair-06) px-2.5 py-2 font-mono text-[11px] leading-[1.6]">
       {input && (
-        <div className="text-(--ad-text-3)">
+        <div className="text-(--ad-text-4)">
           <ToolInput
             type={toolPart.type}
             input={input}
@@ -422,7 +422,7 @@ export const Tool = memo(function Tool({
           </span>
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-left text-[13px] text-(--ad-text-3)",
+              "min-w-0 flex-1 truncate text-left text-[13px] text-(--ad-text-4)",
               running && "tool-shimmer",
             )}
           >

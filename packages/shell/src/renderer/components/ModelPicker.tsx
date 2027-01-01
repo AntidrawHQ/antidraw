@@ -71,7 +71,7 @@ export default function ModelPicker({
           // Keeps its own click from bubbling to the composer's focus handler.
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "flex min-w-0 max-w-[200px] items-center gap-2 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm font-medium text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
+            "flex min-w-0 max-w-[200px] items-center gap-2 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
             className
           )}
         >
