@@ -1,9 +1,9 @@
 import type { IpcMainEvent, WebContents } from "electron";
 import { placeFramesSchema } from "@/main/api/controllers/workspace.controller";
-import { placeFrames } from "@/main/api/services/frame-layout.service";
+import { placeFrames } from "@/main/api/services/frames.service";
 
 // The main window's frames' places not saved yet, as it closes or reloads
-// (renderer/lib/frame-layout-ops.ts). It waits for the answer, so there
+// (renderer/lib/frame-ops.ts). It waits for the answer, so there
 // always is one, and soon.
 export const placeFramesAtClose = async (
   event: Pick<IpcMainEvent, "sender" | "returnValue">,

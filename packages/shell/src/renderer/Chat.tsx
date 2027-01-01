@@ -44,7 +44,7 @@ import { REPORT_CHANGES_TOOL } from "@/shared/utils/changed-components";
 import { AuthError } from "@/renderer/components/auth-error";
 import { StreamError } from "@/renderer/components/stream-error";
 import { useWorkspaceStore } from "./store/workspace";
-import { useUserComponents } from "./store/userComponents";
+import { useFrameNames } from "@/renderer/lib/frame-ops";
 import { ChatEmptyState } from "./components/ChatEmptyState";
 import ModelPicker from "@/renderer/components/ModelPicker";
 import EffortDropdown from "@/renderer/components/EffortDropdown";
@@ -463,7 +463,7 @@ const MessageList = memo(({ conversationId, onSignIn, onRetry, hiddenIds, reveal
   const { data: failedMessageIds } = useFailedMessageIds(conversationId);
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setFocusComponentName = useWorkspaceStore((s) => s.setFocusComponentName);
-  const { data: userComponents } = useUserComponents(workspaceId);
+  const { data: userComponents } = useFrameNames(workspaceId);
   const messages = conversation?.messages ?? [];
   const isStreaming = conversation?.streamStatus === "streaming";
 

@@ -1102,6 +1102,11 @@ export const Canvas = ({
     const layoutMap = new Map((savedLayoutsRef.current ?? []).map((l) => [l.componentName, l]));
     const shown = new Set(nodesRef.current.map((n) => n.data.componentName));
     const arriving = components.filter((c) => !shown.has(c.name));
+    // The host has these where it put them.
+    for (const c of arriving) {
+      const layout = layoutMap.get(c.name);
+      if (layout) toldRef.current!.set(frameNodeId(c.name), frameLayoutOf(placedFrame(c, layout, frameUrl)));
+    }
 
     setNodes((currentNodes) => {
       const componentNames = new Set(components.map((c) => c.name));

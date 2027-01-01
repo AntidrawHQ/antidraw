@@ -3,9 +3,13 @@ import "./e2e-env";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { fileURLToPath } from "node:url";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { workspaceController } from "@/main/api/controllers/workspace.controller";
+import { workspaces } from "@/main/api/models/workspace.model";
 import { setTrashItemForTests } from "@/main/api/services/component.service";
+import { db } from "@/main/db";
 
 // The canvas's own changes to its frames' files: new ones (a paste, a
 // duplicate, an undone delete) and deleted ones, which go to the trash.
@@ -28,6 +32,10 @@ setTrashItemForTests(async (filePath) => {
   rmSync(filePath);
 });
 
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../db/drizzle", import.meta.url)) });
+  await db.insert(workspaces).values({ id: workspaceId, name: "w" });
+});
 beforeEach(() => {
   rmSync(componentsDir, { recursive: true, force: true });
   mkdirSync(componentsDir, { recursive: true });
@@ -45,14 +53,16 @@ const post = (route: string, body: unknown) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-const create = (components: { name: string; source: string }[]) => post("/components", { components });
+const layout = { x: 0, y: 0, width: 100, height: 100 };
+const create = (frames: { name: string; source: string }[]) =>
+  post("/frames", { frames: frames.map((f) => ({ ...f, layout })) });
 const del = (names: string[], expected?: Record<string, string>) =>
-  post("/components/delete", {
+  post("/frames/delete", {
     names,
     expected: expected && Object.entries(expected).map(([name, source]) => ({ name, source })),
   });
 
-describe("POST /:workspaceId/components", () => {
+describe("POST /:workspaceId/frames", () => {
   test("writes each new component's file", async () => {
     const res = await create([
       { name: "CardCopy", source: "// one\n" },
@@ -127,7 +137,7 @@ describe("POST /:workspaceId/components", () => {
   });
 });
 
-describe("POST /:workspaceId/components/delete", () => {
+describe("POST /:workspaceId/frames/delete", () => {
   test("trashes each file and answers with its source", async () => {
     writeFileSync(file("Hero"), "// Hero\n");
     const res = await del(["Card", "Hero"]);

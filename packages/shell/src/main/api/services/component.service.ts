@@ -147,6 +147,13 @@ export const createComponents = async (workspaceId: string, components: NewCompo
   }
 };
 
+// Takes back files createComponents just wrote, for a caller whose own part
+// of making them then failed.
+export const discardComponents = async (workspaceId: string, names: string[]) => {
+  const paths = names.flatMap((name) => componentPath(workspaceId, name) ?? []);
+  await Promise.allSettled(paths.map((p) => fs.rm(p, { force: true })));
+};
+
 // The OS trash, so a frame deleted on the canvas can still be had back after
 // the app's own undo is gone (a restart). Electron's, loaded only when used.
 let trashItem = async (filePath: string) => {

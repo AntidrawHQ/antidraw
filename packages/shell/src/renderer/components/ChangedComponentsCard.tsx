@@ -3,7 +3,7 @@ import { ArrowUpRight, ChevronDown, Diamond } from "lucide-react";
 import { cn } from "@/renderer/lib/utils";
 import { Tool, type ToolPart } from "@/renderer/components/ui/tool";
 import { useWorkspaceStore } from "@/renderer/store/workspace";
-import { useUserComponents } from "@/renderer/store/userComponents";
+import { useFrameNames } from "@/renderer/lib/frame-ops";
 import { parseReportChangesInput } from "@/shared/utils/changed-components";
 
 /**
@@ -134,7 +134,7 @@ export function ChangedComponentsCard({
 export const ChangedComponents = memo(function ChangedComponents({ toolPart }: { toolPart: ToolPart }) {
   const workspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setFocusComponentName = useWorkspaceStore((s) => s.setFocusComponentName);
-  const { data: userComponents } = useUserComponents(workspaceId);
+  const { data: userComponents } = useFrameNames(workspaceId);
   const input = parseReportChangesInput(toolPart.input);
 
   if (toolPart.state === "input-streaming" || toolPart.state === "input-available") return null;

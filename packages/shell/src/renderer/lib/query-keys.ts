@@ -32,8 +32,6 @@ export const queryKeys = {
   },
   userComponents: {
     all: ["userComponents"] as const,
-    byWorkspace: (workspaceId: string) =>
-      ["userComponents", workspaceId] as const,
     sources: (workspaceId: string) =>
       ["userComponents", "source", workspaceId] as const,
     source: (workspaceId: string, componentName: string) =>
@@ -53,9 +51,10 @@ export const queryKeys = {
     // A site's canvas.json. A publish is a new version, so a new key.
     canvas: (siteId: string, version: number) => ["published-canvas", siteId, version] as const,
   },
-  frameLayouts: {
+  frames: {
+    all: ["frames"] as const,
     byWorkspace: (workspaceId: string | null) =>
-      ["frameLayouts", workspaceId] as const,
+      ["frames", workspaceId] as const,
   },
   comments: {
     all: ["comments"] as const,
