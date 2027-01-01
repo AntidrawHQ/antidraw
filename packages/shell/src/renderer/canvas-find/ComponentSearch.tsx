@@ -43,7 +43,7 @@
  *            current bg white/6%, icon #e0e0e0
  *   font     Geist
  *   (Dark's. In light, theme.css's tokens for the same: a white card with
- *   --ad-popover-shadow, #1e1e1e and #5c5c5c type, a #E6E6E6 divider.)
+ *   --ad-popover-shadow, #1a1c1f and #6a6b6d type, a #E6E6E6 divider.)
  */
 import { Blocks, Search, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"

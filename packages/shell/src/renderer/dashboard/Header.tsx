@@ -117,8 +117,8 @@ export const Header = (p: HeaderProps) => (
               key={s}
               value={s}
               className={cn(
-                // Medium, as the title bar's tabs are, and in both states.
-                "group relative flex items-center text-[13.5px] font-medium outline-none",
+                // Regular, as the title bar's tabs are, and in both states.
+                "group relative flex items-center text-[13.5px] outline-none",
                 on ? "text-(--ad-tab-text-on)" : "text-(--ad-text-muted) hover:text-(--ad-text-hover) focus-visible:text-(--ad-text-hover)",
               )}
             >
@@ -128,7 +128,7 @@ export const Header = (p: HeaderProps) => (
                 {p.counts[s] !== undefined && (
                   <span
                     className={cn(
-                      "min-w-[20px] rounded-[5px] px-1 text-center text-[11.5px] leading-[18px] font-medium tabular-nums",
+                      "min-w-[20px] rounded-[5px] px-1 text-center text-[11.5px] leading-[18px] tabular-nums",
                       on ? "bg-[#3D3D3D] text-(--ad-tab-text-on) light:bg-[#EBEBEB]" : "bg-(--ad-tab-hover) text-(--ad-tab-text)",
                     )}
                   >

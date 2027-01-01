@@ -15,7 +15,7 @@ import { parseReportChangesInput } from "@/shared/utils/changed-components";
  * its row, without a View.
  *
  * The rows are the transcript's tool rows: GROUP is Chat.tsx's TOOL_GROUP,
- * TITLE and the View button's classes are components/ui/tool.tsx's.
+ * The View button's classes are components/ui/tool.tsx's, and TITLE's but for its colour.
  */
 
 export type ChangedComponentsCardProps = {
@@ -35,7 +35,7 @@ export type ChangedComponentsCardProps = {
 // Chat.tsx's TOOL_GROUP, without the rules that join adjacent tool rows.
 const GROUP = "overflow-hidden rounded-md border border-(--ad-hair-05) divide-y divide-(--ad-hair-06)";
 
-// tool.tsx's TITLE.
+// tool.tsx's title, a step stronger: these are what the turn made.
 const TITLE = "min-w-0 flex-1 truncate text-left text-[13px] text-(--ad-text-3)";
 
 // tool.tsx's View button.

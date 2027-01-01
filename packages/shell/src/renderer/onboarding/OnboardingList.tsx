@@ -40,7 +40,7 @@ type OnPick = (p: Pick) => void;
 // The text greys: secondary text at 4.5:1 or better on every surface, titles
 // a step down.
 const TONES =
-  "[--c-title:var(--ad-text-2)] [--c-sub:#999999] [--c-em:var(--ad-text-3)] [--c-lead:#999999] light:[--c-sub:#5c5c5c] light:[--c-lead:#5c5c5c]";
+  "[--c-title:var(--ad-text-2)] [--c-sub:#999999] [--c-em:var(--ad-text-3)] [--c-lead:#999999] light:[--c-sub:#6a6b6d] light:[--c-lead:#6a6b6d]";
 
 // While a picked prompt is running, the other cards are locked and dimmed;
 // the picked one keeps its mark.

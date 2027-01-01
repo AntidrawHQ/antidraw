@@ -22,8 +22,8 @@ const NO_DRAG = { WebkitAppRegion: "no-drag" } as CSSProperties;
 const sendFeedback = (message: string, email?: string) => window.electronAPI.sendFeedback(message, email);
 
 // One of the window's tabs. Not a <button>: the workspace's holds its close
-// button. Its label is medium, as the rest of the bar's text is (the MCP
-// chip, Publish), and in both states: a tab keeps its width when it's picked.
+// button. Its label is regular, and in both states: a tab keeps its width when
+// it's picked. Medium is for the bar's buttons (the MCP chip, Publish).
 const Tab = ({
   on,
   onSelect,
@@ -45,7 +45,7 @@ const Tab = ({
     }}
     style={NO_DRAG}
     className={cn(
-      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] font-medium outline-none focus-visible:bg-(--ad-tab-hover) light:focus-visible:ring-1 light:focus-visible:ring-inset light:focus-visible:ring-(--ad-focus)",
+      "group flex h-[30px] cursor-default items-center gap-2 rounded-[8px] pr-2 pl-2.5 text-[13px] outline-none focus-visible:bg-(--ad-tab-hover) light:focus-visible:ring-1 light:focus-visible:ring-inset light:focus-visible:ring-(--ad-focus)",
       // In light --ad-tab-on looks the same as the hover fill on the white bar.
       on ? "bg-(--ad-tab-on) light:bg-[#EBEBEB] text-(--ad-tab-text-on)" : "text-(--ad-tab-text) hover:bg-(--ad-tab-hover)",
       className,

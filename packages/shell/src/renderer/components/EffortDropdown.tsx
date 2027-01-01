@@ -89,7 +89,7 @@ export default function EffortDropdown({
           type="button"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "flex items-center gap-1.5 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm font-medium text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
+            "flex items-center gap-1.5 rounded-lg border-none bg-(--ad-w-06) light:bg-transparent light:ring-1 light:ring-[#EFEFEF] light:ring-inset px-2.5 py-1 text-sm text-(--ad-text-2) transition-colors hover:bg-(--ad-w-10) disabled:pointer-events-none disabled:opacity-50",
             className
           )}
         >

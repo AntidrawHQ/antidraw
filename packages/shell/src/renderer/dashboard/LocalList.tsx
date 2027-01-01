@@ -146,8 +146,8 @@ const NOT_THE_ROWS = {
 };
 
 const COLS = "grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_40px]";
-// The name carries the row: medium, a step brighter and larger than what's beside it.
-export const NAME = "truncate text-[14px] font-medium text-(--ad-text-hover)";
+// The name carries the row by its colour and size, not its weight: stronger and larger than what's beside it.
+export const NAME = "truncate text-[14px] text-(--ad-text-hover)";
 export const META = "truncate text-[13px] text-(--ad-tab-text) tabular-nums";
 // The capture's tile is the canvas's colour (--ad-canvas), next to nothing against the page's: a
 // hairline, a card's line (--ad-line), says where it ends.
