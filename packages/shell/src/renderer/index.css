@@ -231,6 +231,14 @@ body {
   background-color: var(--ad-app) !important;
 }
 
+/* Bold, headings and links in the chat's text take its colour. The typography
+   plugin's own are a navy in light and pure white in dark. */
+.prose {
+  --tw-prose-bold: currentColor;
+  --tw-prose-headings: currentColor;
+  --tw-prose-links: currentColor;
+}
+
 pre.shiki {
   white-space: pre-wrap; /* Allows text to wrap */
   word-wrap: break-word; /* Ensures long words break and wrap */
